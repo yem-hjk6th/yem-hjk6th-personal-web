@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import MediaFrame from '../../components/MediaFrame.astro';
 import StoryFigure from '../../components/StoryFigure.astro';
 import Video from '../../components/Video.astro';
+import PointLoss from '../../components/PointLoss.astro';
 import { projects, publicationsFor, tagLabel, type Project } from '../../lib/content';
 import { resolveAudio, resolveImage, resolveVideo } from '../../lib/media';
 import '../../styles/theme.css';
@@ -52,6 +53,7 @@ const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.cred
       <div class="side-inner">
         <a class="back" href="/#work">Back to all projects</a>
         <h1 transition:name={`title-${p.slug}`}>{p.title} {p.status === 'draft' && <span class="draft-label">In progress</span>}</h1>
+        {p.key_result && <p class="key-result">{p.key_result}</p>}
         <dl class="facts">
           <div><dt>Years</dt><dd>{p.years}</dd></div>
           {p.meta.place && <div><dt>Place</dt><dd>{p.meta.place}</dd></div>}
@@ -86,12 +88,13 @@ const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.cred
       {story.map((s) => (
         <section id={s.id} class="story">
           <h2>{s.heading}</h2>
-          <p>{s.body}</p>
+          {s.body.split('\n\n').map((t) => <p>{t}</p>)}
           {s.images && s.images.length > 0 && (
-            <div class="figs">
+            <div class:list={['figs', s.images_layout === 'pair' && 'figs-pair']}>
               {s.images.map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} />)}
             </div>
           )}
+          {s.point_loss && <PointLoss data={s.point_loss} />}
           {s.videos.length > 0 && (
             <div class:list={['clips', s.videos.length > 1 && 'clips-multi']}>
               {s.videos.map((v) => (
@@ -182,6 +185,7 @@ const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.cred
   .back { justify-self: start; }
   h1 { font-variation-settings: 'wdth' 110; font-weight: 750; font-size: clamp(2rem, 5.5vw, 3.6rem); line-height: 1.04; letter-spacing: -.012em; margin: 0; max-width: 22ch; }
   @media (min-width: 64rem) { h1 { font-size: clamp(2rem, 2.6vw, 2.6rem); } }
+  .key-result { margin: 0; max-width: 40ch; font-size: 1.1875rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' 96; }
   .facts { margin: 0; display: grid; gap: .6rem; }
   .facts div { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; }
   .facts dt { color: var(--muted); font-size: .875rem; font-weight: 600; font-variation-settings: 'wdth' 82; }
@@ -214,6 +218,7 @@ const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.cred
   @media (min-width: 40rem) {
     .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .figs > :global(.landscape) { grid-column: 1 / -1; }
+    .figs-pair > :global(.landscape) { grid-column: auto; }
     .clips-multi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .clips-multi > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
   }

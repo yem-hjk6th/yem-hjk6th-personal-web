@@ -122,6 +122,13 @@ reference and no longer imported.
 
 It plays only while on screen.
 
+## Work strand
+
+In List view the rule above the project in view turns gold and takes the shape of that project beside the list
+(`src/scripts/strand.js`, canvas 2D, about 9 KB gzip; layout in `src/components/WorkStrand.astro`). The project is
+chosen by keyboard focus, then by the mouse, then by the scroll position. Each slug needs a function in `SHAPES`;
+a project without one is skipped. Under `prefers-reduced-motion` the strand is a still picture.
+
 ## Floating window
 
 Clicking the name (or Enter / Space on it) opens a small desktop-style window

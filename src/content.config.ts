@@ -50,12 +50,25 @@ const mediaVideo = z.object({
 // `narrow_src` is a second drawing for phones (art direction, e.g. a portrait layout);
 // both files are only scaled down and re-encoded.
 const storyImage = mediaImage.extend({ narrow_src: text.optional() }).strict();
+
+// The same object with a growing share of its points removed (components/PointLoss.astro).
+//   levels:   percent of the points removed, starting at 0
+//   accuracy: one value per level; a single value for the panel that stays complete
+const pointLoss = z.object({
+  label: text,
+  caption: text,
+  levels: z.array(z.number()).min(2),
+  panels: z.array(z.object({ name: text, removal: z.enum(['none', 'random', 'patch', 'plane']), accuracy: z.array(z.number()).min(1) }).strict()).min(1),
+}).strict();
 const storySection = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   heading: text,
   body: text,
   images: z.array(storyImage).optional(),
+  // 'pair': two landscape images share one row from 40rem (stacked on phones); default: each landscape image spans the row.
+  images_layout: z.literal('pair').optional(),
   videos: z.array(mediaVideo).optional(),
+  point_loss: pointLoss.optional(),
   // Audio clips (public/media/<slug>/*.mp3), each with its own play button; never autoplayed or preloaded.
   audios: z.array(z.object({ src: text, label: text, caption: text.optional() }).strict()).optional(),
   link: z.object({ label: text, url: z.string().regex(/^(\/|https:\/\/)/, 'link url must start with / or https://') }).strict().optional(),
@@ -78,6 +91,7 @@ const projects = defineCollection({
     meta: z.object({ place: text.optional(), role: text }).strict(),
     tags: z.array(text).min(1),
     status: z.literal('draft').optional(),
+    key_result: text.optional(), // one or two sentences directly under the page title
     role: text,
     credits: text,
     problem: text,

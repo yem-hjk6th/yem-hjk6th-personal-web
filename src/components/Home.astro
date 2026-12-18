@@ -4,6 +4,7 @@
 import MediaFrame from './MediaFrame.astro';
 import SpotlightReveal from './SpotlightReveal.astro';
 import HeroCanvas from './HeroCanvas.astro';
+import WorkStrand from './WorkStrand.astro';
 import stereoLeft from '../assets/stereo/left.jpg';
 import stereoDisp from '../assets/stereo/disp.jpg';
 import {
@@ -24,6 +25,7 @@ const others = [
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const pubLink = (p: (typeof publications)[number]) => p.url ?? (p.doi ? `https://doi.org/${p.doi}` : null);
 ---
+<WorkStrand />
 <div class="home">
   <header class="bar">
     <a class="bar-name" href="#top">{profile.name}</a>

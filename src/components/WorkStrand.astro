@@ -1,0 +1,40 @@
+---
+// The gold strand beside the Work list: the rule above the project in view takes the shape of that project.
+// Drawing code: ../scripts/strand.js (plain canvas 2D, no library). List view only; without JavaScript the list keeps its full width.
+---
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountStrand } from '../scripts/strand.js';
+  onPageLoad(() => {
+    const section = document.querySelector('#work'), list = section?.querySelector('.layers');
+    if (!section || !list) return;
+    document.addEventListener('astro:before-swap', mountStrand({ section, list }), { once: true });
+  });
+</script>
+<style is:global>
+  .strand-stage { pointer-events: none; }
+  .strand-stage canvas { position: absolute; left: 0; top: 0; max-width: none; }
+  .work[data-layout='grid'] .strand-stage { display: none; }
+  .has-strand[data-layout='list'] .layers { position: relative; z-index: 1; }
+  /* The bead rule above the project in view turns gold (strand.js marks it .is-above). Phones keep no rule on top of the list. */
+  @property --bead { syntax: '<color>'; inherits: false; initial-value: #4d4d4d; }
+  .has-strand[data-layout='list'] :is(.layers, .layer) { --bead: var(--rule); background-image: linear-gradient(var(--bead), var(--bead)), linear-gradient(var(--bead), var(--bead)); transition: --bead .2s; }
+  .has-strand[data-layout='list'] .is-above { --bead: var(--gold); }
+  @media (prefers-reduced-motion: reduce) { .has-strand[data-layout='list'] :is(.layers, .layer) { transition: none; } }
+  @media (min-width: 48rem) {
+    .has-strand .strand-stage { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; z-index: 0; }
+    .has-strand[data-layout='list'] .layers { min-height: 100svh; background-size: 56.5% 3px, 56.5% 3px; }
+    .has-strand[data-layout='list'] .layer { background-size: 56.5% 3px, 56.5% 3px; }
+    .has-strand[data-layout='list'] .layer-link { width: 56.5%; grid-template-columns: 88px minmax(0, 1fr); gap: .3rem 1.5rem; }
+    .has-strand[data-layout='list'] .layer-tags { grid-column: 2; text-align: left; }
+  }
+  @media (min-width: 60rem) { .has-strand[data-layout='list'] .layer-link { grid-template-columns: 132px minmax(0, 1fr); } }
+  @media (max-width: 47.99rem) {
+    .has-strand .strand-stage { position: sticky; top: 0; height: 33vh; height: 33svh; z-index: 3; background: var(--bg); margin: 0 calc(-1 * var(--pad)); }
+    .has-strand .strand-stage::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 1.25rem; background: linear-gradient(var(--bg), transparent); }
+    .has-strand[data-layout='list'] .layers { background: none; }
+    .has-strand[data-layout='list'] .layer-link { scroll-margin-top: calc(33svh + 1rem); }
+  }
+  .has-strand[data-layout='list'] .layer-title { transition: color .2s; }
+  .has-strand[data-layout='list'] .layer.is-strand .layer-title { color: var(--gold); }
+</style>

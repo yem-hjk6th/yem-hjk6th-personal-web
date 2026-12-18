@@ -261,6 +261,50 @@
       src: system-design/kr120_cases_8_v2.mp4
       poster: system-design/kr120_cases_8_v2_poster.jpg
       caption: "Eight print programs simulated in parallel on a kinematic model of a KUKA KR 120 on a linear rail, each checked for reach, joint limits and workspace. The chair replays a real robot program (toolpath by E. Baharlou); the others are generated test paths."
+- slug: non-planar-slicing
+  title: "Non-planar slicing for 6-⁠axis robotic additive manufacturing"
+  years: "2026"
+  meta:
+    role: "Slicing method and print simulation"
+  tags: [robotics, fabrication, software]
+  status: draft
+  key_result: "In simulation, flat layers put 24.8% of this part's bead length on air. Curved layers put 0.34%."
+  role: "Curved-layer slicing of a demonstration part, a checked track for a six-axis arm and a simulation of the print, with the renders on this page."
+  credits: "The layer-deformation idea follows the open-source S4 Slicer (GPL-3.0). The curved layers on this page come from a separate demonstration solver."
+  problem: "A six-axis robot arm can tilt the nozzle as it moves. A standard slicer still cuts a part into flat layers and keeps the nozzle vertical. Wherever a wall leans far from vertical, the next layer lands on air."
+  what_i_did: "The part's volume mesh is deformed so that its overhanging regions rotate toward printable. The deformed mesh is sliced in flat layers, and the layers are mapped back onto the real shape, which makes them curved. Every point of the toolpath carries a nozzle orientation. In this demonstration the deformation is solved directly, by least squares on the per-cell rotation energy. The toolpath is checked on a modelled six-axis arm with a pellet-extruder head."
+  story:
+    - id: where-flat-fails
+      heading: "Where flat layers fail"
+      body: "The demonstration part is a column on a plinth that flares into a capital with a sloped rim. Two steep lobes lean 64 and 50 degrees from vertical. The geometry is synthetic, made for this demonstration. With flat layers, 24.8% of the bead length is laid on air. With curved layers, 0.34% is. Both shares cover the whole toolpath. A bead point counts as laid on air when it sits more than 1.5 mm, half the width of a bead, to the side of the layer below. In the pictures, blue is the input shape, gold the deposited bead and tool path, and white a bead laid on air; the few white beads on the curved print are its 0.34%."
+      images:
+        - src: non-planar-slicing/mechanism.jpg
+          alt: "A two-dimensional section through the wall, each bead drawn as a round cross-section. On the left, flat layers step outward into air. On the right, curved layers lean with the wall."
+          caption: "A section drawn from the path data: flat layers step into air on the left, curved layers lean with the wall on the right."
+    - id: at-the-lobes
+      heading: "Curved layers at the lobes"
+      body: "With curved layers the nozzle leans up to 45 degrees from vertical, and the height varies by up to 58 mm within one layer, measured at 85% of the print. The arm's track is checked in simulation. Every pose is reachable (inverse kinematics 100%), the head is held at a constant yaw of +30 degrees, the smallest joint margin is 13.9 degrees, the head stays at least 30 mm from the arm and the arm at least 60 mm from the table. The arm is a generic six-axis model with its own geometry."
+      images_layout: pair
+      images:
+        - src: non-planar-slicing/hero_pair.jpg
+          alt: "A six-axis robot arm prints the part with curved layers, its nozzle leaning from vertical, on a black background."
+          caption: "Three-quarter view of the curved print, to 92% of the path."
+        - src: non-planar-slicing/closeup_pair.jpg
+          alt: "Close view of the tilted nozzle laying a bead on a lobe of the part."
+          caption: "The tilted nozzle on a lobe, at 84% of the path."
+  result: "Toolpaths for one synthetic part and a simulation of its print. Nothing was run on a real robot, and no robot program is published."
+  links:
+    - label: "S4 Slicer, the open-source project behind the layer-deformation idea"
+      url: "https://github.com/jyjblrd/S4_Slicer"
+  media:
+    thumbnail:
+      src: non-planar-slicing/np_print_loop_poster.jpg
+      alt: "A robot arm with a pellet extruder printing a part with curved layers, on black."
+      fit: contain
+    video:
+      src: non-planar-slicing/np_print_loop.mp4
+      poster: non-planar-slicing/np_print_loop_poster.jpg
+      caption: "Rendered time-lapse of the simulated print with curved layers, from the first layer to 92% of the path. The toolpath and the arm's motion are computed; the cell, the arm and the extruder head are 3D models."
 - slug: hsr-station-competitions
   title: "Selected practice work"
   years: "2020 - 2022"
@@ -421,10 +465,10 @@
     place: "UVA and earlier"
     role: "Course projects and a short paper"
   tags: [cv, ml]
-  role: "Small computer science projects: a single-author conference paper on EEG emotion recognition (2022), and course projects in two CS 6501 courses at UVA: Machine Learning in Image Analysis (team project, evaluation) and signal processing (course work)."
-  credits: "EEG paper: single author (IEEE ICFTIC 2022); data: SEED dataset (BCMI laboratory). Fourier-Net: team project; model and code from the original Fourier-Net authors. EEG data in the signal-processing sections: CHB-MIT Scalp EEG Database v1.0.0 (Guttag, 2010, PhysioNet; Shoeb, 2009, MIT PhD thesis), Open Data Commons Attribution License v1.0. All audio is synthesised; no course recordings are used."
-  problem: "Small projects, each around one question: can a CNN read emotion from EEG turned into colour images; does a registration network trained on digits align shapes it has never seen; and what do classic signal-processing ideas look and sound like?"
-  what_i_did: "Trained a CNN on EEG recordings mapped to colour images; tested 16 Fourier-Net-Diff registration models on unseen sketch classes (80 test runs); and animated and sonified topics from a signal-processing course."
+  role: "Small computer science projects: a single-author conference paper on EEG emotion recognition (2022), and course projects in three CS 6501 courses at UVA: Machine Learning in Image Analysis (team project, evaluation), signal processing (course work) and 3D Computer Vision (team project, model training; final report submitted in December 2026)."
+  credits: "EEG paper: single author (IEEE ICFTIC 2022); data: SEED dataset (BCMI laboratory). Fourier-Net: team project; model and code from the original Fourier-Net authors. Point-cloud benchmark: team project (CS 6501 3D Computer Vision, Team 10); four released classifiers; data: ModelNet40, ShapeNetPart and ScanObjectNN. EEG data in the signal-processing sections: CHB-MIT Scalp EEG Database v1.0.0 (Guttag, 2010, PhysioNet; Shoeb, 2009, MIT PhD thesis), Open Data Commons Attribution License v1.0. All audio is synthesised; no course recordings are used."
+  problem: "Small projects, each around one question: can a CNN read emotion from EEG turned into colour images; does a registration network trained on digits align shapes it has never seen; what do classic signal-processing ideas look and sound like; and how does missing geometry affect point-cloud classifiers?"
+  what_i_did: "Trained a CNN on EEG recordings mapped to colour images; tested 16 Fourier-Net-Diff registration models on unseen sketch classes (80 test runs); animated and sonified topics from a signal-processing course; and ran the fine-tuning of Point-MAE for a team benchmark of point-cloud classifiers under missing geometry."
   story:
     - id: eeg-emotion-cnn
       heading: "EEG emotion recognition with a CNN (2022, paper)"
@@ -479,8 +523,27 @@
         - src: cs6501-dsp-visualisations/dsp_window_leakage.mp4
           poster: cs6501-dsp-visualisations/dsp_window_leakage_poster.jpg
           caption: "A synthetic signal, rectangular window morphing into a Hann window."
+    - id: pointcloud-robustness
+      heading: "3D vision (2026): point clouds with missing geometry"
+      body: "A real sensor sees an object from one side, while point-cloud classifiers are mostly tested on complete shapes. In this team project, four released classifiers were tested on ModelNet40 shapes with 10 to 70% of the points removed. The points were taken at random, in local patches or behind a planar cut. A fourth test kept only what one to five cameras can see. Where the geometry is missing matters, not only how much."
+      point_loss:
+        label: "Animation: the same chair made of points, complete and with a growing share of its points removed at random, in patches and by a planar cut, each with the classifier's accuracy."
+        caption: "The same share of points goes in all three. Gold points are left for the classifier, blue points are removed. Accuracy is Point-MAE's average over the 2,468 test shapes of ModelNet40, not a result for this chair, which is drawn by code."
+        levels: [0, 10, 20, 30, 50, 70]
+        panels:
+          - { name: "Complete", removal: none, accuracy: [93.2] }
+          - { name: "At random", removal: random, accuracy: [93.2, 92.8, 93.0, 92.5, 91.9, 88.1] }
+          - { name: "In patches", removal: patch, accuracy: [93.2, 92.2, 91.2, 88.8, 80.1, 55.4] }
+          - { name: "Planar cut", removal: plane, accuracy: [93.2, 92.2, 90.0, 86.2, 73.6, 49.4] }
+    - id: pointcloud-training
+      heading: "3D vision: training on incomplete shapes"
+      body: "Fine-tuning Point-MAE on shapes with removed points recovers much of this loss. It also helps with a loss the model never saw in training. On ShapeNetPart shapes with one whole part removed, accuracy was 71.1%, against 49.9% for the same fine-tuning on complete shapes. Noise is the price. At the middle of five noise levels, the model trained on incomplete shapes reached 44.6%, against 72.2%.\n\nOn real ScanObjectNN scans, a planar cut of 70% of the points took a Point-MAE fine-tuned on these scans from 84.1% to 52.6%. With removed points in its training, it kept 66.0%.\n\nMy part was the model training behind these results: I ran the fine-tuning of Point-MAE on UVA's HPC cluster, on ModelNet40 and on real ScanObjectNN scans."
+      videos:
+        - src: cs6501-dsp-visualisations/pointmae_incomplete_training.mp4
+          poster: cs6501-dsp-visualisations/pointmae_incomplete_training_poster.jpg
+          caption: "The same incomplete input, a planar cut removing 70% of the points, given to two Point-MAE models: one fine-tuned on complete scans (52.6%) and one fine-tuned with points removed (66.0%). Accuracy is the ScanObjectNN test-set average; the chair is drawn by code."
   publications: [ma-2022-icftic]
-  result: "EEG: the CNN reached 89.5% accuracy on positive versus negative emotion. Fourier-Net: median Dice was 0.47-0.58 per unseen class, and the model trained on digit 1 was the weakest in every class."
+  result: "EEG: the CNN reached 89.5% accuracy on positive versus negative emotion. Fourier-Net: median Dice was 0.47-0.58 per unseen class, and the model trained on digit 1 was the weakest in every class. Point-cloud benchmark: with 70% of the points removed, Point-MAE kept 88.1% accuracy under random dropout but 49.4% under a planar cut; on shapes with one whole part removed, fine-tuning with removed geometry reached 71.1%, against 49.9% without it."
   links: []
   media:
     thumbnail:
