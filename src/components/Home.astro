@@ -2,11 +2,8 @@
 // The homepage (chosen variant 3): variant 1's "Print bed" layout with
 // React Bits interactions, on the dark theme from styles/theme.css.
 import MediaFrame from './MediaFrame.astro';
-import SpotlightReveal from './SpotlightReveal.astro';
 import HeroCanvas from './HeroCanvas.astro';
 import WorkStrand from './WorkStrand.astro';
-import stereoLeft from '../assets/stereo/left.jpg';
-import stereoDisp from '../assets/stereo/disp.jpg';
 import {
   profile, projects, publications, presentations, exhibitions, experience,
   audiences, audiencesFor, placesOf, firstSentence, contactLinks,
@@ -54,9 +51,9 @@ const pubLink = (p: (typeof publications)[number]) => p.url ?? (p.doi ? `https:/
       <HeroCanvas label="Animated line drawing: a robot arm on a rail prints a row of curved shells while a stereo camera scans each fresh layer." />
       <div class="hero-text">
         <h1 id="name" class="name">
-          <button type="button" class="name-btn" aria-haspopup="dialog" aria-controls="float-win">
+          <span class="name-box">
             <ProximityName client:load label={profile.name} />
-          </button>
+          </span>
         </h1>
         <p class="affil">{profile.affiliation}, {profile.location}</p>
         <p class="hero-cap">
@@ -77,9 +74,6 @@ const pubLink = (p: (typeof publications)[number]) => p.url ?? (p.doi ? `https:/
                 <a class="pill-2" href={films[a.id]!.url} data-film={films[a.id]!.title} data-narrow={films[a.id]!.narrowUrl} aria-haspopup="dialog">
                   <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.6 6z" fill="currentColor" /></svg>Watch the film, {films[a.id]!.length}
                 </a>
-              )}
-              {a.id === 'robotics-cv' && (
-                <button type="button" class="pill-2" data-open-stereo aria-haspopup="dialog" aria-controls="float-win">Reveal depth in a camera image</button>
               )}
             </div>
           </div>
@@ -217,29 +211,11 @@ const pubLink = (p: (typeof publications)[number]) => p.url ?? (p.doi ? `https:/
       <video controls playsinline preload="none" tabindex="0"></video>
     </dialog>
   )}
-
-  <dialog id="float-win" class="win" aria-labelledby="win-title">
-    <div class="win-bar" data-drag>
-      <h2 id="win-title" class="win-title">Stereo depth</h2>
-      <button type="button" class="win-close" data-close autofocus>
-        <span aria-hidden="true">×</span><span class="sr-only">Close window</span>
-      </button>
-    </div>
-    <div class="win-body">
-      <SpotlightReveal id="win-spot" top={stereoLeft} under={stereoDisp}
-        topAlt="ZED stereo camera, left frame: the pellet extruder nozzle above the print bed, next to small printed square rings"
-        underAlt="Fast-FoundationStereo disparity map of the same frame, from dark blue (far) to white (near)"
-        underLabel="Depth from two cameras" label="Stereo depth viewer: camera frame with a movable circle that shows its disparity map"
-        start={[0.775, 0.585]} drift={[0.655, 0.27]} />
-      <p class="win-note">A ZED stereo camera has two cameras side by side. Fast-FoundationStereo finds how far each point shifts between their two images. This shift, the disparity, is larger where a surface is nearer.</p>
-    </div>
-  </dialog>
 </div>
 
 <script>
   import { initMotion } from '../scripts/motion';
   import { initFilter } from '../scripts/filter';
-  import { initFloatingWindow } from '../scripts/floating-window';
   import { initFilms } from '../scripts/film';
   import { initViewToggle } from '../scripts/view-toggle';
   import { initCardLoops } from '../scripts/card-loops';
@@ -253,7 +229,6 @@ const pubLink = (p: (typeof publications)[number]) => p.url ?? (p.doi ? `https:/
     initViewToggle(document.querySelector<HTMLElement>('#work'));
     initCardLoops(document.querySelector<HTMLElement>('#work'));
     initFilms(document.querySelector<HTMLDialogElement>('#film-win'));
-    initFloatingWindow([...document.querySelectorAll<HTMLElement>('.name-btn, [data-open-stereo]')], document.querySelector<HTMLDialogElement>('#float-win')); // the name and the button open the same window
   });
 </script>
 
@@ -286,26 +261,12 @@ const pubLink = (p: (typeof publications)[number]) => p.url ?? (p.doi ? `https:/
   .name { font-size: clamp(3.6rem, 13vw, 11.5rem); line-height: .86; font-weight: 820; letter-spacing: -.02em;
     font-variation-settings: 'wdth' 125; margin-left: -.04em; }
   .name :global(.variable-proximity) { font-family: inherit; }
-  /* The name is a button that opens the floating window; it looks like the heading. */
-  .name-btn { all: unset; cursor: pointer; display: inline-block; color: var(--ink); border-radius: 6px; }
-  .name-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
+  .name-box { display: inline-block; color: var(--ink); } /* the hero drawing measures this box */
 
-  /* Floating window: blue/grey chrome, black body. */
-  .win { padding: 0; border: 1px solid var(--blue); border-radius: 8px; background: var(--bg); color: var(--ink);
-    width: min(44rem, calc(100vw - 2rem), max(20rem, (100svh - 13rem) * 16 / 9)); max-height: calc(100svh - 2rem); overflow: hidden; /* on a low screen narrower, so that the whole picture is in view */
-    box-shadow: 0 0 0 1px #000, 0 24px 60px rgba(0,0,0,.6); }
-  .win[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-  .win[data-moved] { margin: 0; right: auto; bottom: auto; }
-  .win::backdrop { background: rgba(0, 0, 0, .55); }
-  .win-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .35rem .35rem .35rem .9rem;
-    background: #1E1E1E; border-bottom: 1px solid #3C3C3C; user-select: none; touch-action: none; }
-  @media (min-width: 48rem) and (pointer: fine) { .win-bar { cursor: grab; } .win-bar:active { cursor: grabbing; } }
-  .win-title { font-size: .9375rem; font-weight: 650; color: var(--blue); font-variation-settings: 'wdth' 100; margin: 0; }
+  /* Close button of the film window */
   .win-close { font: inherit; font-size: 1.4rem; line-height: 1; width: 44px; height: 36px; border-radius: 6px; cursor: pointer;
     background: transparent; color: var(--ink); border: 1px solid #3C3C3C; }
   .win-close:hover { border-color: var(--gold); color: var(--gold); }
-  .win-body { padding: 1rem; display: grid; gap: .75rem; overflow-y: auto; overscroll-behavior: contain; }
-  .win-note { margin: 0; color: var(--ink); font-size: .9375rem; }
   .affil { margin: 1rem 0 0; font-size: clamp(1rem, 1.6vw, 1.25rem); color: var(--muted); font-variation-settings: 'wdth' 92; }
 
   .entries { position: relative; display: grid; grid-template-columns: 1fr; border-top: 3px solid var(--ink); }

@@ -7,7 +7,7 @@
   *, *::before, *::after { text-shadow: none !important; box-shadow: none !important; animation: none !important; transition: none !important; }
 
   /* what only works on a screen */
-  nav, button:not(.name-btn), input, canvas, dialog, .hero-art, .hero .hero-cap.hero-cap, .bar, .name .sr-only, .home-foot, .filters, .views, .filter-status, .clip-bar, .hint, [data-keys], .toc-side, details.toc, .side a[href='/#work'] { display: none !important; }
+  nav, button, input, canvas, dialog, .hero-art, .hero .hero-cap.hero-cap, .bar, .name .sr-only, .home-foot, .filters, .views, .filter-status, .clip-bar, .hint, [data-keys], .toc-side, details.toc, .side a[href='/#work'] { display: none !important; }
 
   /* a live figure becomes its still picture and its words */
   figure:has(.poster) :not(:has(.poster), .poster, picture, picture *, figcaption, figcaption *, .say, .say *, .about, .about *) { display: none !important; }

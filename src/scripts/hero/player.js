@@ -44,7 +44,7 @@ export function mountHero(canvas) {
     const HW = hr.width, HH = hr.height, dpr = window.devicePixelRatio || 1;
     if (!HW || !HH) return;
     const cs = getComputedStyle(hero), pad = parseFloat(cs.paddingLeft) || 16;
-    const name = box(hero.querySelector('.name-btn'), hr) || box(hero.querySelector('.name'), hr);
+    const name = box(hero.querySelector('.name-box'), hr) || box(hero.querySelector('.name'), hr);
     const text = union(name, textBox(hero.querySelector('.affil'), hr));
     const entries = box(hero.querySelector('.entries'), hr);
     const nav = box(document.querySelector('.bar nav'), hr);
@@ -125,7 +125,7 @@ export function mountHero(canvas) {
 
   const ro = new ResizeObserver(() => layout());
   ro.observe(hero);
-  const nb = hero.querySelector('.name-btn'); if (nb) ro.observe(nb);
+  const nb = hero.querySelector('.name-box'); if (nb) ro.observe(nb);
   const io = new IntersectionObserver((l) => { const e = l[l.length - 1]; visible = e.isIntersecting; visible ? play() : stop(); }, { threshold: 0 });
   io.observe(hero);
   const onVis = () => (document.hidden ? stop() : play());
