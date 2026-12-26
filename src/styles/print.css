@@ -22,7 +22,7 @@
   /* page breaks */
   .content section { display: block !important; } /* a heading stays with its text only in plain blocks, not in grid rows */
   .content section > * { margin-block: 0 .75rem !important; }
-  .content section > h2 { margin-bottom: .3rem !important; }
+  .content section > :is(h2, h3) { margin-bottom: .3rem !important; }
   h1, h2, h3, .group-label { break-after: avoid; }
   footer.end { break-inside: avoid; break-before: avoid; }
   p, li { orphans: 3; widows: 3; }

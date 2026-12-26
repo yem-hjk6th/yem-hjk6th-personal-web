@@ -3,7 +3,7 @@
 import { clamp, smooth } from '../../printcell/pack.js';
 import { CAST, H, layout, LIE, OPEN, T, X, C } from './film.js';
 
-const OUT = CAST - 0.3, B1 = 3.75, B2 = 5.6, B3 = 7.3;
+const OUT = CAST - 0.3, B1 = 3.5, B2 = 4.9, B3 = 6.2;
 // group -> from, until (s), then for a wide and for an upright picture: layer, point on it, shift right and down (px of a picture 1920 or 1080 px wide), side (1 = the name starts there, -1 = it ends there), 'edge' = at the edge of the picture
 const GROUPS = {
   wall: [B1, OUT, ['E8', [2.1, 4.1, 1.9], 30, 0, 1], ['E8', [0, 4.1, 3.7], 44, -52, -1, 'edge'], B3 - 0.1],

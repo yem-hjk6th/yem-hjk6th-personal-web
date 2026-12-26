@@ -3,7 +3,7 @@ import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { createMap } from './map.js';
 import { LENGTH, speed } from './model.js';
 
-const PAD = 14, SNAP = 10; // px: room for marks on the edge of the map; how near a tested setting catches the ring
+const PAD = 14, LEAD = 24, SNAP = 10; // px: room for marks on the edge of the map, and above it for the lead to the name of the white line (as in ClayBench.astro); how near a tested setting catches the ring
 // Demonstration: the ring visits these settings; each time the robot speed follows a little later.
 const STOPS = [[4.5, 400], [5, 400], [5, 300], [4, 300]], MOVE = 2.6, WAIT = 2, FOLLOW = 1.5, REST = 2.2, LEG = MOVE + WAIT + FOLLOW + REST;
 
@@ -14,9 +14,9 @@ export function mountClayBench(fig) {
   const field = $('[data-field]'), ring = $('[data-ring]'), stageBox = $('.stage'), canvas = $('.stage canvas'), axes = { bar: $('[data-axis="bar"]'), motor: $('[data-axis="motor"]') };
   const robot = $('[data-robot]'), match = $('[data-act="match"]'), play = $('[data-act="play"]'), lineName = $('[data-line]'), lane = $('[data-lane]'), meet = $('[data-meet]'), spread = $('[data-spread]'), marks = [...fig.querySelectorAll('[data-run]')], bar = { v: $('[data-bar="v"]'), r: $('[data-bar="r"]') };
   const corners = [bars[0], bars.at(-1)].flatMap((P) => [motors[0], motors.at(-1)].map((M) => v(P, M))), lo = Math.min(...corners), hi = Math.max(...corners);
-  const map = createMap($('[data-field] canvas'), { k, runs, bars, motors, lo, hi, pad: PAD });
+  const map = createMap($('[data-field] canvas'), { k, runs, bars, motors, lo, hi, pad: PAD, lead: LEAD });
 
-  let P = STOPS[0][0], M = STOPS[0][1], R = v(P, M), aim = { P, M, R }, demo = true, T = STOPS.length * LEG - REST, running = !rm.matches, bench = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, swing = null, drag = null, tap = null, ratio = 1, said = 0;
+  let P = STOPS[0][0], M = STOPS[0][1], R = v(P, M), aim = { P, M, R }, demo = true, T = STOPS.length * LEG - REST, running = !rm.matches, bench = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, swing = null, drag = null, tap = null, ratio = 1, said = 0, half = 0; // half: half the width of the name of the white line
   const near = (a, b, e) => Math.abs(a - b) < e, tested = () => (demo && T % LEG < MOVE ? undefined : runs.find((r) => near(r.bar, P, 0.012) && near(r.motor, M, 2.4) && (demo || (r.bar === aim.P && r.motor === aim.M))));
 
   // ---- the visitor takes over: the demonstration ends for good
@@ -46,11 +46,11 @@ export function mountClayBench(fig) {
 
   function show(now) {
     const s = v(P, M), pc = (x) => `${((x / top) * 100).toFixed(3)}%`, r = tested();
-    map.draw(R); ring.style.transform = `translate(${map.x(P).toFixed(2)}px, ${map.y(M).toFixed(2)}px)`; lineName.style.left = `${Math.min(map.top(R) * map.width, map.width - 18).toFixed(1)}px`;
+    map.draw(R); ring.style.transform = `translate(${map.x(P).toFixed(2)}px, ${map.y(M).toFixed(2)}px)`; lineName.style.left = `${clamp(map.top(R) * map.width, half, Math.max(half, map.width + PAD - half)).toFixed(1)}px`;
     bar.v.style.width = meet.style.left = pc(s); bar.r.style.width = pc(R); robot.value = R.toFixed(2);
     fig.classList.toggle('is-tested', !!r); if (r) { const q = r.seconds.map((t) => LENGTH / t), a = Math.min(...q); marks.forEach((el, i) => { el.style.left = pc(q[i]); }); spread.style.left = pc(a); spread.style.width = pc(Math.max(...q) - a); }
     if (!now && last - said < 90) return; said = last; // numbers change at most eleven times a second
-    put(lineName, words.unit.replace('%', R.toFixed(1))); put(out('v'), words.unit.replace('%', s.toFixed(1))); put(out('r'), words.unit.replace('%', R.toFixed(1))); put(out('x'), `${ratio.toFixed(2)}×`); put(out('state'), ratio > 1.05 ? words.wide : ratio < 0.95 ? words.thin : words.even);
+    put(out('v'), words.unit.replace('%', s.toFixed(1))); put(out('r'), words.unit.replace('%', R.toFixed(1))); put(out('x'), `${ratio.toFixed(2)}×`); put(out('state'), ratio > 1.05 ? words.wide : ratio < 0.95 ? words.thin : words.even);
     put(out('at'), words.setting.replace('%', P.toFixed(2)).replace('%', Math.round(M))); put(out('runs'), r ? words.tested.replace('%', num(r.seconds[0])).replace('%', num(r.seconds[1])).replace('%', num(r.seconds[2])) : demo && T % LEG < MOVE ? '' : words.between); // nothing is claimed while the ring is on its way
     for (const [n, x] of [['bar', P.toFixed(2)], ['motor', String(Math.round(M))]]) { const el = axes[n]; if (el.value !== x) el.value = x; el.setAttribute('aria-valuetext', `${out('at').textContent} ${words.v}: ${out('v').textContent}`); }
     robot.setAttribute('aria-valuetext', `${out('r').textContent}. ${words.x}: ${out('x').textContent}, ${out('state').textContent}`);
@@ -65,7 +65,7 @@ export function mountClayBench(fig) {
   }
   const kick = () => { if (!raf && vis && !dead) raf = requestAnimationFrame(frame); };
   const label = () => { play.textContent = running ? words.pause : words.play; };
-  function size() { const b = field.getBoundingClientRect(); map.resize(b.width, b.height); if (bench) { const s = stageBox.getBoundingClientRect(); bench.stage.resize(s.width, s.height); } show(true); kick(); }
+  function size() { const b = field.getBoundingClientRect(); map.resize(b.width, b.height); half = lineName.offsetWidth / 2; if (bench) { const s = stageBox.getBoundingClientRect(); bench.stage.resize(s.width, s.height); } show(true); kick(); }
 
   async function load() {
     try {

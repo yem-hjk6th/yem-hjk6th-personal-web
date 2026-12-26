@@ -124,6 +124,7 @@ export function createBellows(canvas, quality, table) { // table: rows { fold, b
     stage.look({ target: T.set(cam.x, cam.y, cam.z), az: cam.az + sway, el: cam.el, dist: cam.dist, fov: 30, fit: cam.fit }, dt); scene.updateMatrixWorld(); contact.update(X.fold * 1000 + X.cut * 10 + join * 100); stage.render();
   }
   const T = new Vector3(), contact = createContact(stage.renderer, { size: [420, 420], reach: 16, soft: 11, dark: 0.9, px: 768 }); parts.forEach((p) => contact.add(p.m)); contact.add(rule); scene.add(contact.film); // the mat is darker where paper and ruler touch it
+  contact.film.material.polygonOffsetFactor = 0; // paper and ruler are only about 1 mm thick: with the slope part of the offset, the coarser pixels of a phone put this shade on top of them
 
   const U2 = UNIT.l + UNIT.m + UNIT.d / Math.tan(UNIT.theta) / 2, spot = (n, k, u) => { parts[n].m.updateMatrixWorld(); return new Vector3((k - 4) * UNIT.d, u, 0.5).applyMatrix4(parts[n].m.matrixWorld); }; // a place on a flat sheet: row k, u across
   const api = {

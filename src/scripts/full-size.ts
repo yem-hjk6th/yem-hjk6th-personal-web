@@ -30,7 +30,7 @@ document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>('a.full'), from = a?.closest('figure')?.querySelector('img');
   if (!a || !from || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !window.HTMLDialogElement) return;
   e.preventDefault(); if (!win?.isConnected) build(); opener = a;
-  title.textContent = a.closest('section')?.querySelector('h2')?.textContent ?? 'Picture';
+  title.textContent = a.closest('section')?.querySelector('h2, h3')?.textContent ?? 'Picture';
   img = document.createElement('img'); img.alt = from.alt; for (const k of ['width', 'height']) img.setAttribute(k, from.getAttribute(k)!);
   const [w, h] = size(), same = Math.abs((from.naturalWidth * h) / (from.naturalHeight * w) - 1) < 0.02; // a phone may show another version of the drawing
   img.style.backgroundImage = `url("${same ? from.currentSrc : from.getAttribute('src')}")`; img.src = a.href; area.replaceChildren(img); // what the page shows already stands there until the file has come

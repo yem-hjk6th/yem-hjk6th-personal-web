@@ -9,7 +9,7 @@
 <script>
   import { onPageLoad } from '../scripts/lifecycle';
   const ICON = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path class="in" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" /><path class="out" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" /></svg>';
-  const OBJECTS = ['section-x', 'skyline-station', 'tower-skin', 'lanling-cups', 'ply-tenon', 'parallel', 'stair-build', 'roof', 'heat-box', 'tilt-plan', 'clay-column', 'panel', 'rail-print', 'wood-bend', 'strip-states', 'stereo-print', 'hand-eye', 'uneven-bed', 'orbit-scan', 'scan-fit', 'axis-limits', 'one-line', 'bellows', 'cage-fig', 'head-tour', 'clash-review', 'unit-view', 'setting', 'three-scans'].map((n) => `figure[data-${n}] :is(.stage, .scene)`).join();
+  const OBJECTS = ['section-x', 'skyline-station', 'tower-skin', 'lanling-cups', 'ply-tenon', 'parallel', 'stair-build', 'roof', 'heat-box', 'tilt-plan', 'clay-column', 'panel', 'rail-print', 'wood-bend', 'strip-states', 'stereo-print', 'hand-eye', 'uneven-bed', 'orbit-scan', 'scan-fit', 'axis-limits', 'bellows', 'cage-fig', 'head-tour', 'clash-review', 'unit-view', 'setting', 'three-scans'].map((n) => `figure[data-${n}] :is(.stage, .scene)`).join();
   onPageLoad(() => {
     const end = new AbortController(), on = { signal: end.signal };
     const all = [...document.querySelectorAll<HTMLElement>(OBJECTS)].filter((s) => s.querySelector('canvas')).map((stage) => {

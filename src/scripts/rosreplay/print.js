@@ -10,10 +10,11 @@ export async function loadPrint(url, signal) {
   const reads = (n, t) => { let k = 0; const u = info[`${n}Done`].unit, seen = new Float64Array(raw[n].length), done = new Float64Array(raw[n].length), w = new Float32Array(raw[n].length); raw[n].forEach((v, i) => { k += raw[`${n}At`][i]; seen[i] = t[k]; done[i] = t[k] + raw[`${n}Done`][i] * u; w[i] = v / 1000; }); return { seen, done, w }; };
   const pk = times('pk'), cam = times('cam'), bore = times('bo'), up = Float64Array.from(raw.up, (v) => v * info.up.unit), sentAt = Float64Array.from(raw.ovAt, (i) => pk[i]);
   const lines = []; raw.line.forEach((n, i) => { if (!n) return; const l = lines[lines.length - 1]; if (l?.n === n) l.b = up[i]; else lines.push({ n, a: up[i], b: up[i] }); });
+  const same = new Uint16Array(up.length); up.forEach((_, i) => { same[i] = (same[i - 1] ?? 0) + (raw.lab[i] === raw.port[i] ? 1 : 0); }); // commands up to this one that are equal in the print and in the port
   const camW = reads('cw', cam), boreW = reads('bw', bore), blocks = []; // stretches where a camera can read the bead
   for (const t of [...camW.done, ...boreW.done].sort((a, b) => a - b)) { const l = blocks[blocks.length - 1]; if (l && t - l[1] < 0.6) l[1] = t; else blocks.push([t, t]); }
   const P = {
-    head, pk, cam, bore, up, lab: raw.lab, port: raw.port, state: raw.state, lines, blocks, camW, boreW, sentAt, sent: raw.ov, end: head.end, x: raw.x, y: raw.y,
+    head, pk, cam, bore, up, lab: raw.lab, port: raw.port, same, state: raw.state, lines, blocks, camW, boreW, sentAt, sent: raw.ov, end: head.end, x: raw.x, y: raw.y,
     pictures: head.pictures.list.map((p) => ({ ...p, t: cam[p.i] })),
     sentTo: (t) => raw.ov[below(sentAt, t)], ipoc: (i) => head.ipoc + 4 * i,
     /** What the bridge sends when the controller is silent from t0 for `gap` seconds, for the packets between a and b. */

@@ -81,7 +81,7 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
   @container (max-width: 36rem) {
     .stage { aspect-ratio: 358 / 560; }
     .head { width: 100%; display: flex; justify-content: space-between; align-items: baseline; }
-    .head:nth-of-type(2) { left: 0; top: 50%; }
+    .head:nth-of-type(2) { left: 0; top: calc(54% - 46px); } /* above the second town of the still, as in the live picture */
     .is-live .head:nth-of-type(2) { top: 0; }
     .head output { font-size: 1.625rem; }
     .tag { font-size: .875rem; }
@@ -92,4 +92,5 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
     .which { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .8rem; }
     .much { grid-area: 2 / 1; }
   }
+  @container (max-width: 20rem) { .head span { font-variation-settings: 'wdth' 86; } }
 </style>

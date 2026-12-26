@@ -59,16 +59,13 @@ const mediaVideo = z.object({
   play: z.literal('manual').optional(), // 'manual': the poster stays until the visitor presses Play (read by Video.astro)
   legend: text.optional(),
   terms: z.array(z.object({ term: text, text }).strict()).min(1).optional(),
-  // A second file for narrow portrait screens (like narrow_src of images); its own legend replaces legend while it plays.
+  // A second file for narrow portrait screens (like narrow_src of images); its own legend, if there is one, replaces legend while it plays.
   narrow_src: text.optional(),
   narrow_poster: text.optional(),
   narrow_legend: text.optional(),
   ...listFields,
 }).strict();
 
-// Optional illustrated sections on a project page, shown between "What I did" and "Result".
-// `narrow_src` is a second drawing for phones (art direction, e.g. a portrait layout);
-// both files are only scaled down and re-encoded. `parts`: the legend of a drawing as text, code: name.
 const storyImage = mediaImage.extend({ narrow_src: text.optional(), parts: z.object({ list: text, first: text.optional(), names: z.record(z.string(), text) }).strict().optional() }).strict();
 
 // Three ways of losing points side by side, each a column as high as the share of test shapes still named correctly (components/PointColumns.astro).
@@ -95,14 +92,14 @@ const printCell = z.object({
 const layerPrint = z.object({
   path: text, model: text, poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
   words: z.object({
-    flat: text, curved: text, flat_note: text, curved_note: text, extruder: text, nothing: text, layer: text, of: text, views: text, both: text, close: text, robot: text, full: text, unfull: text, play: text, pause: text, slider: text,
+    flat: text, curved: text, flat_note: text, flat_small: text.optional(), curved_note: text, extruder: text, sim: text, tilt: text, nothing: text, layer: text, of: text, lapse: text, views: text, both: text, close: text, robot: text, full: text, unfull: text, play: text, pause: text, slider: text,
   }).strict(),
 }).strict();
 // A cut through the same part, drawn at build time from the same path file (components/LayerSection.astro). The largest step to the side is written in the drawing.
 const layerSection = z.object({
   path: text, label: text, caption: text, words: z.object({ flat: text, curved: text, flat_note: text, curved_note: text }).strict(),
 }).strict();
-// Two simulated beads with the same pellet feed, one with camera feedback (components/FeedLoop.astro).
+// Two simulated beads with the same plastic flow, one with camera feedback (components/FeedLoop.astro).
 const feedLoop = z.object({
   model: z.string().regex(/^\/media\//), poster: text, narrow_poster: text.optional(), label: text, caption: text, legend: text.optional(),
   words: z.object({ left: text, right: text, width: text, speed: text, feed: text, target: text, play: text, pause: text }).strict(),
@@ -111,7 +108,7 @@ const feedLoop = z.object({
 const fourPairs = z.object({
   folder: text, model: z.string().regex(/^\/media\//), cages: z.string().regex(/^\/media\//), poster: text, narrow_poster: text.optional(), label: text, caption: text, legend: text.optional(),
   words: z.object({
-    views: text, view_head: text, view_top: text, full: text, unfull: text, width: text, speed: text, by: text, short_speed: text, play: text, pause: text, slider: text, rate: text, camera: text, recorded: text, held: text, preset: text,
+    views: text, view_head: text, view_top: text, full: text, unfull: text, width: text, speed: text, by: text, short_speed: text, play: text, pause: text, slider: text, rate: text, camera: text, recorded: text, held: text, preset: text, target: text.optional(),
   }).strict(),
 }).strict();
 // The print head in 3D, step by step (components/HeadTour.astro); the section's image stays as the version without 3D.
@@ -140,9 +137,10 @@ const plyTenon = z.object({
   }).strict(),
 }).strict();
 // Section X: one unit comes apart in six directions (`arms`) and is cast, then the house is built unit by unit in 3D and opened along its long side (components/SectionX.astro); the section's drawing stays below it.
+// A step with a list of texts shows one sentence after the other, at the times in scripts/sectionx/mount.js (SAYS).
 const sectionX = z.object({
   path: z.string().regex(/^\/media\//), poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
-  words: z.object({ play: text, pause: text, slider: text, arms_label: text, rooms_label: text, steps: z.record(z.enum(['unit', 'cast', 'base', 'hoist', 'walls', 'tubes', 'room', 'house']), z.object({ name: text, text, later: text.optional() }).strict()), arms: z.record(z.enum(['roof', 'wall', 'doors', 'window', 'floor', 'cage']), z.object({ name: text, text, parts: z.record(z.string(), text) }).strict()), rooms: z.record(z.enum(['studio', 'court', 'room']), z.object({ name: text, text }).strict()), parts: z.record(z.string(), text) }).strict(),
+  words: z.object({ play: text, pause: text, slider: text, counter: text, arms_label: text, rooms_label: text, steps: z.record(z.enum(['unit', 'cast', 'base', 'hoist', 'walls', 'tubes', 'room', 'house']), z.object({ name: text, text: z.union([text, z.array(text).min(2)]) }).strict()), arms: z.record(z.enum(['roof', 'wall', 'doors', 'window', 'floor', 'cage']), z.object({ name: text, text, parts: z.record(z.string(), text) }).strict()), rooms: z.record(z.enum(['studio', 'court', 'room']), z.object({ name: text, text }).strict()), parts: z.record(z.string(), text) }).strict(),
 }).strict();
 // Timed extrusion runs as an instrument (components/ClayBench.astro). runs: seconds for 10 mm of clay, three runs per setting;
 // the model is fitted to them at build time. words: every label in the figure ('%' stands for a number).
@@ -150,7 +148,7 @@ const clayBench = z.object({
   poster: text, narrow_poster: text.optional(), label: text, caption: text, legend: text.optional(),
   runs: z.array(z.object({ bar: z.number().positive(), motor: z.number().positive(), seconds: z.array(z.number().positive()).length(3) }).strict()).min(4),
   words: z.object({
-    pressure: text, motor: text, v: text, r: text, x: text, lane: text, unit: text, setting: text, tested: text, between: text, wide: text, even: text, thin: text, match: text, play: text, pause: text,
+    pressure: text, motor: text, v: text, r: text, x: text, lane: text, line: text, unit: text, setting: text, tested: text, between: text, wide: text, even: text, thin: text, match: text, play: text, pause: text,
   }).strict(),
 }).strict();
 // The sensor cage from one to four camera pairs (components/CageFigure.astro).
@@ -164,8 +162,8 @@ const cageFig = z.object({
 const woodBend = z.object({
   poster: text, middle_poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
   words: z.object({
-    views: text, play: text, pause: text, slider: text, choose: text, humidity: text, mist: text, on: text, off: text, mist_axis: text, humidity_axis: text, time: text, radii: text, curvature: text, eye: text, measured: text, difference: text, none: text, none_text: text,
-    steps: z.record(z.enum(['chamber', 'bending', 'prediction']), z.object({ name: text, text }).strict()), parts: z.record(z.string(), text), models: z.record(z.string(), text), short: z.record(z.string(), text),
+    views: text, play: text, pause: text, slider: text, choose: text, humidity: text, mist: text, on: text, off: text, mist_axis: text, humidity_axis: text, drawn: text, time: text, radii: text, curvature: text, eye: text, measured: text, difference: text, none: text, none_text: text,
+    steps: z.record(z.enum(['chamber', 'bending', 'prediction']), z.object({ name: text, start: text.optional(), text }).strict()), parts: z.record(z.string(), text), models: z.record(z.string(), text), short: z.record(z.string(), text),
   }).strict(),
 }).strict();
 // A clay column printed along the program's path, its layers from above, and the finished piece (components/ClayColumn.astro).
@@ -175,7 +173,7 @@ const clayColumn = z.object({
   photo: z.object({ src: text, alt: text, credit: text }).strict(),
   words: z.object({
     views: text, whole: text, nozzle: text, piece: text, play: text, pause: text, slider_layer: text, slider_growth: text, layer: text, of: text, height: text, path: text, speed: text,
-    plan_now: text, plan_next: text, layer_from: text, layer_to: text, growth_from: text, growth_to: text, note_whole: text, note_nozzle: text, note_piece: text,
+    plan_now: text, plan_next: text, layer_from: text, layer_to: text, growth_from: text, growth_to: text, note_start: text, note_whole: text, note_nozzle: text, note_piece: text,
   }).strict(),
 }).strict();
 // A folded paper bellows in 3D, from flat sheets to the load test (components/BellowsFold.astro). states: rows of the paper's table;
@@ -207,7 +205,7 @@ const railPrint = z.object({
 // Nozzle tilt along a curved layer, planned in the browser (components/TiltPlan.astro); the section's clip stays for pages without JavaScript.
 const tiltPlan = z.object({
   model: z.string().regex(/^\/media\//), poster: text, narrow_poster: text.optional(), label: text, caption: text, legend: text.optional(),
-  words: z.object({ play: text, pause: text, views: text, view_robot: text, view_dome: text, weight: text, tilt: text, slope: text, blocked: text, along: text, axis: text, now_tilt: text, now_slope: text, off: text, turn: text,
+  words: z.object({ play: text, pause: text, views: text, view_robot: text, view_dome: text, weight: text, tilt: text, slope: text, blocked: text, cuts: text, cuts_here: text, along: text, axis: text, now_tilt: text, now_slope: text, off: text, turn: text,
     learn: text, learn_stop: text, learn_again: text, learn_hint: text, learn_note: text, learn_state: text, learn_same: text, learned: text }).strict(),
 }).strict();
 // The heat-flux test box as a cut-away (components/HeatBox.astro); the still picture carries the labels without JavaScript.
@@ -232,7 +230,7 @@ const rosReplay = z.object({
   model: z.string().regex(/^\/media\//), pictures: z.string().regex(/^\/media\//), poster: text, narrow_poster: text.optional(), label: text, caption: text,
   words: z.object({
     play: text, pause: text, views_label: text, zoom: text, gap: text, faster: text, slower: text, real: text, line: text, printed: text, pictures: text, width: text, speed: text, replies: text, number: text, read: text, blind: text,
-    camera: text, borescope: text, sent: text, sent_short: text, port: text, calculated: text, law: text, robot: text, bridge: text, life: text, alive: text, silent: text, waits: text, leads: text,
+    camera: text, borescope: text, sent: text, sent_short: text, port: text, matched: text, matched_short: text, difference: text, calculated: text, law: text, robot: text, bridge: text, life: text, alive: text, silent: text, waits: text, leads: text,
     names: z.record(z.enum(['whole', 'ten', 'one', 'reply', 'stop']), text), texts: z.record(z.enum(['whole', 'ten', 'one', 'reply', 'stop']), text),
   }).strict(),
 }).strict();
@@ -311,14 +309,25 @@ const stereoPrint = z.object({
 }).strict();
 
 
-// One closed line through 550 points, computed in the browser (components/OneLine.astro); the points are in scripts/oneline/points.json.
-const lineStep = z.object({ name: text, text }).strict();
-const oneLine = z.object({
-  poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
-  words: z.object({ views: text, play: text, pause: text, time: text, back: text, grip: text, points: text, crossings: text, length: text, fresh: text, steps: z.object({ line: lineStep.extend({ start: text }), untangle: lineStep.extend({ start: text, end: text }), move: lineStep }).strict() }).strict(),
+
+
+// One part of a project that has several (`parts:` of a story section): a smaller heading, an address and a live figure of its own.
+const storyPart = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  heading: text,
+  body: text,
+  steps: z.array(text).min(1).optional(), // what the live figure shows, in words: only for pages without JavaScript
+  parallel_bay: parallelBay.optional(),
+  stair_build: stairBuild.optional(),
+  images: z.array(storyImage).optional(), // below the live figure
+  videos: z.array(mediaVideo).optional(), // stand in for the live figure on pages without JavaScript
 }).strict();
-
-
+// The big sheet of a project: drag, zoom, places (components/SheetWalk.astro). path: folder under public/media/ with the tiles; from: where the first view of a phone begins, in metres along the sheet.
+const sheetWalk = z.object({
+  path: text, from: z.number(), poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
+  places: z.array(z.object({ name: text, at: z.array(z.number()).length(3) }).strict()).min(2), // at: middle along the sheet, height of the middle, width of the view, in metres; the first one is the whole sheet
+  words: z.object({ in: text, out: text, full: text, unfull: text, places: text, keys: text, shown: text.includes('%'), link: text }).strict(),
+}).strict();
 
 const storySection = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -333,6 +342,7 @@ const storySection = z.object({
   images_layout: z.literal('pair').optional(),
   videos: z.array(mediaVideo).optional(),
   videos_when: z.literal('no_scripts').optional(), // the clips repeat a live figure of the page: only for pages without JavaScript
+  videos_first: z.literal(true).optional(), // the clips stand above the images
   point_columns: pointColumns.optional(),
   shape_city: shapeCity.optional(),
   print_cell: printCell.optional(),
@@ -346,11 +356,8 @@ const storySection = z.object({
   strip_states: stripStates.optional(),
   scan_fit: scanFit.optional(),
   stereo_print: stereoPrint.optional(),
-  one_line: oneLine.optional(),
-  stair_build: stairBuild.optional(),
   skyline_station: skylineStation.optional(),
   pair_chart: pairChart.optional(),
-  parallel_bay: parallelBay.optional(),
   clay_bench: clayBench.optional(),
   cage_fig: cageFig.optional(),
   tilt_plan: tiltPlan.optional(),
@@ -361,9 +368,11 @@ const storySection = z.object({
   brain_picture: brainPicture.optional(),
   tower_skin: towerSkin.optional(),
   lanling_cups: lanlingCups.optional(),
+  sheet_walk: sheetWalk.optional(),
   // Audio clips (public/media/<slug>/*.mp3), each with its own play button; never autoplayed or preloaded.
   audios: z.array(z.object({ src: text, label: text, caption: text.optional() }).strict()).optional(),
   link: z.object({ label: text, url: z.string().regex(/^(\/|https:\/\/)/, 'link url must start with / or https://') }).strict().optional(),
+  parts: z.array(storyPart).min(2).optional(), // the list on the page names the section only; the address of a part leads to the part
 }).strict();
 
 // `media: []` means "no media yet".

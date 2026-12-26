@@ -62,11 +62,11 @@ const last = words.kinds.map((name, k) => ({ name, share: stored.all[3][k * 5 + 
   .is-live .tools { visibility: visible; }
   .is-still .tools { display: none; }
   .acts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; }
-  .nets { display: flex; gap: .4rem; }
+  .nets { display: flex; flex-wrap: wrap; gap: .4rem; }
   button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
   button:hover { border-color: var(--ink); }
   .nets button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
-  [data-act='play'] { min-width: 5rem; }
+  [data-act='play'] { min-width: 5rem; margin-left: auto; }
   .chart { position: relative; height: 12rem; margin-top: 1rem; cursor: ew-resize; touch-action: pan-y; }
   .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .chart input { position: absolute; inset: auto 0 0 0; height: 2.6rem; margin: 0; opacity: 0; pointer-events: none; }
@@ -81,4 +81,6 @@ const last = words.kinds.map((name, k) => ({ name, share: stored.all[3][k * 5 + 
     .acts button { padding: 0 .8rem; }
     .chart { height: 11rem; }
   }
+  @container (max-width: 22rem) { .nets button { padding: 0 .6rem; font-variation-settings: 'wdth' 82; } } /* both networks stay in one line */
+  @container (max-width: 20rem) { .nets button { padding: 0 .4rem; font-size: .875rem; font-variation-settings: 'wdth' 78; } }
 </style>

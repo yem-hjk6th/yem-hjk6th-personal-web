@@ -4,7 +4,7 @@ import { below, clamp, lerp, smooth } from '../printcell/pack.js';
 const BLUE = '#A3C8FF', GOLD = '#F2C14E', INK = '#F2F2F2', MUTED = '#C8C8C8', RULE = 'rgba(255,255,255,.16)';
 // Windows in seconds, share of the height per row (pictures, width, sign of life, speed, replies) and seconds one sweep takes.
 export const VIEWS = [
-  { id: 'whole', a: 17, b: 431, rows: [0.13, 0.13, 0, 0.56, 0.18], sweep: 12 },
+  { id: 'whole', a: 17, b: 431, rows: [0.13, 0.13, 0, 0.56, 0.18], sweep: 8 },
   { id: 'ten', a: 121.6, b: 133.6, rows: [0.12, 0.35, 0, 0.38, 0.15], sweep: 12 },
   { id: 'one', a: 125.09, b: 126.34, rows: [0.36, 0.24, 0, 0.25, 0.15], sweep: 10 },
   { id: 'reply', a: 125.5028, b: 125.5268, rows: [0.13, 0.15, 0, 0.24, 0.48], sweep: 9.6 },
@@ -15,13 +15,18 @@ const fade = (x, a, b) => smooth((x - a) / (b - a));
 const clock = (t, step) => { const n = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step) - 1e-9)), s = t % 60, m = Math.floor(t / 60 + 1e-9); return `${m}:${(s < 0 ? 0 : s).toFixed(n).padStart(n ? n + 3 : 2, '0')}`; };
 
 export function createFigure(canvas, P, sheet, words, font) {
-  const g = canvas.getContext('2d'); let W = 0, H = 0, D = 1, phone = false, L = 0, R = 0, G = 48;
-  const text = (s, x, y, { c = MUTED, px = 14, w = 500, al = 'left', k = 1 } = {}) => { if (k <= 0.01) return; g.globalAlpha = k; g.fillStyle = c; g.font = `${w} ${px}px ${font}`; g.textAlign = al; g.fillText(s, x, y); g.globalAlpha = 1; };
+  const g = canvas.getContext('2d'); let W = 0, H = 0, D = 1, phone = false, L = 0, R = 0, G = 48, said = [];
+  const note = (x0, wide, y, px, k) => { if (x0 < R && x0 + wide > L) said.push([x0, x0 + wide, y - px * 0.36, px * 0.55 + 4, k]); }; // the place of words in the plot: left, right, middle, half the height with some air, strength
+  const text = (s, x, y, { c = MUTED, px = 14, w = 500, al = 'left', k = 1 } = {}) => { if (k <= 0.01) return; g.globalAlpha = k; g.fillStyle = c; g.font = `${w} ${px}px ${font}`; g.textAlign = al; g.fillText(s, x, y); g.globalAlpha = 1; const wide = g.measureText(s).width; note(al === 'center' ? x - wide / 2 : x, wide, y, px, k); };
   const line = (x0, y0, x1, y1, c, w = 1, k = 1) => { g.globalAlpha = k; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.globalAlpha = 1; };
+  const mark = (x, y0, y1, k) => { // the time line: it opens where it passes words or numbers
+    let y = y0; const holes = said.filter(([, , m, h]) => m + h > y0 + 3 && m - h < y1).map(([l, r, m, h, a]) => [m, h * a * smooth(1 - Math.max(l - x, x - r, 0) / 6)]).filter(([, h]) => h > 0.5).sort((p, q) => p[0] - p[1] - q[0] + q[1]);
+    for (const [m, h] of [...holes, [y1, 0]]) { if (m - h - y > (holes.length ? 8 : 0)) line(x, y, x, m - h, INK, 1.5, k); y = Math.max(y, m + h); } // no short stubs between two lines of words
+  };
   const measure = (s, px, w = 500) => { g.font = `${w} ${px}px ${font}`; return g.measureText(s).width; };
 
   function draw(S) { // S: { a, b, now, rows, calc, silent, cut }
-    g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); if (!W) return;
+    g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); if (!W) return; said = [];
     const { a, b, now } = S, X = (t) => L + ((t - a) / (b - a)) * (R - L), per = (R - L) / (b - a), top = 50, room = H - top - 4, gap = 8;
     const rows = []; let y = top; S.rows.forEach((h) => { const px = h * room; rows.push({ y, h: px - (px > gap ? gap : 0), k: fade(px, 14, 34) }); y += px; });
     const [pic, wid, life, speed, reply] = rows, head = phone ? 21 : 0, clip = (r, f, more = 0, up = 0) => { g.save(); g.beginPath(); g.rect(L, r.y - up, R - L + more, r.h + 2 + up); g.clip(); f(); g.restore(); };
@@ -78,6 +83,14 @@ export function createFigure(canvas, P, sheet, words, font) {
         if (S.calc > 0) { const z = [[STOP, STOP + 1, words.waits], [STOP + 1, STOP + 3, words.leads]]; g.globalAlpha = 1; z.forEach(([t0, t1, s], n) => { const e = STOP + S.silent, x0 = X(Math.min(t0, e)), x1 = X(Math.min(t1, e)); if (x1 - x0 < 2) return; g.globalAlpha = S.calc * (n ? 0.13 : 0.07); g.fillStyle = n ? GOLD : INK; g.fillRect(x0, y0 - 6, x1 - x0, h + 10); g.globalAlpha = 1; const c = n ? GOLD : INK, m = (x0 + x1) / 2; if (x1 - x0 > measure(s, 14) + 4) text(s, m, y0 + 12, { al: 'center', c, k: S.calc }); else { const w = s.split(' '), two = [w.slice(0, -1).join(' '), w[w.length - 1]].filter(Boolean); if (two.every((q) => measure(q, 13) < x1 - x0)) two.forEach((q, j) => text(q, m, y0 + 12 + j * 16, { al: 'center', px: 13, c, k: S.calc })); } });
           if (S.cut.length) steps(b, (q) => S.cut[q][0], (q) => S.cut[q][1], 0, S.cut.length - 1, 3, GOLD, S.calc, true); }
       });
+      // both lines lie on each other, so words say it: how many of the commands so far are the same, and how far apart the last two are
+      const k = now < at[0] ? 0 : (1 - S.calc) * (1 - fade(per, 900, 4000)) * fade(h, 50, 76);
+      if (k > 0.01) {
+        const px = phone ? 14 : 17, says = (m, n) => [m, n].reduce((s, v) => s.replace('%', v.toLocaleString('en-US')), words[phone ? 'matched_short' : 'matched']), same = says(P.same[i], i + 1), full = says(at.length, at.length), apart = `${Math.abs(P.port[i] - P.lab[i])}%`;
+        const x = L + 20, y = Y(0) - clamp(h * 0.1, 7, 20), gap = phone ? 13 : 24, w2 = measure(words.difference, 14) + 7, fits = (s) => x + measure(s, px, 700) + gap + w2 + measure(apart, px, 700) < R;
+        const two = !fits(full) && h > 130, x2 = two ? x : x + measure(fits(full) ? full : same, px, 700) + gap; // the room is that of the last count, so nothing jumps while the count grows; two lines where one is too short
+        text(same, x, two ? y - 20 : y, { c: INK, px, w: 700, k }); if (two || fits(same)) { text(words.difference, x2, y, { k }); text(apart, x2 + w2, y, { c: GOLD, px, w: 700, k }); }
+      }
     }
 
     // sign of life of the controller (calculated case)
@@ -92,11 +105,11 @@ export function createFigure(canvas, P, sheet, words, font) {
       const open = fade(0.004 * per, 26, 48); if (open > 0) { text(words.robot, R + 4, y0 + 29, { px: 13.5, k: open }); text(words.bridge, R + 4, y0 + h * 0.46 + 5, { px: 13.5, k: open }); } }
 
     // where we are
-    const x = X(now); if (x >= L && x <= R) { if (phone) rows.forEach((r) => r.h > 24 && line(x, r.y + head, x, r.y + r.h, INK, 1.5, 0.85 * r.k)); else line(x, top - 2, x, H - 2, INK, 1.5, 0.85); g.fillStyle = INK; g.beginPath(); g.moveTo(x - 5.5, 20); g.lineTo(x + 5.5, 20); g.lineTo(x, 27); g.fill(); }
+    const x = X(now); if (x >= L && x <= R) { if (phone) rows.forEach((r) => r.h > 24 && mark(x, r.y + head, r.y + r.h, 0.85 * r.k)); else mark(x, top - 2, H - 2, 0.85); g.fillStyle = INK; g.beginPath(); g.moveTo(x - 5.5, 20); g.lineTo(x + 5.5, 20); g.lineTo(x, 27); g.fill(); }
   }
   const arrow = (x0, y0, x1, y1, c, k) => { line(x0, y0, x1, y1, c, 2, k); const q = Math.atan2(y1 - y0, x1 - x0); g.globalAlpha = k; g.fillStyle = c; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - 8 * Math.cos(q - 0.38), y1 - 8 * Math.sin(q - 0.38)); g.lineTo(x1 - 8 * Math.cos(q + 0.38), y1 - 8 * Math.sin(q + 0.38)); g.fill(); g.globalAlpha = 1; };
   const face = (px) => `500 ${px}px ui-monospace, Consolas, Menlo, monospace`, code = (s, px) => { g.font = face(px); return g.measureText(s).width; };
-  const mono = (x, y, parts, k, px = 12.5) => { g.globalAlpha = k; g.font = face(px); g.textAlign = 'left'; for (const [s, c] of parts) { g.fillStyle = c; g.fillText(s, x, y); x += g.measureText(s).width; } g.globalAlpha = 1; };
+  const mono = (x, y, parts, k, px = 12.5) => { const x0 = x; g.globalAlpha = k; g.font = face(px); g.textAlign = 'left'; for (const [s, c] of parts) { g.fillStyle = c; g.fillText(s, x, y); x += g.measureText(s).width; } g.globalAlpha = 1; note(x0, x - x0, y, px, k); };
   return {
     draw, resize(w, h) { W = w; H = h; D = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(w * D); canvas.height = Math.round(h * D); phone = w < 560; G = phone ? 44 : 48; L = phone ? 0 : 172; R = w - G; },
     get left() { return L; }, get right() { return R; }, get phone() { return phone; },

@@ -6,7 +6,7 @@ import { createStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { BAY, byId, GARDEN, glass, NEIGHBOR, parts, PIT, STREET, WALL, WIDE } from './house.js';
 import { buildCar, builder, buildPeople, growTree, LIT_MAX } from './mesh.js';
-import { byStep, CAR, corner, CRANE, crane, cut, dusk, END, FOLK, LENS, lights, neighbour, place, QUICK, ROOMS, site, STEPS, SUN, SWAP, tall, TOTAL, tourTall, tourWide, TREE, TRUCK_X, truck, TUBE, tubePlace, view as opening, wide } from './motion.js';
+import { byStep, CAR, corner, CRANE, crane, cut, DUG, dusk, END, FOLK, LENS, lifts, lights, neighbour, place, ROOMS, site, STEPS, SUN, SWAP, tall, TOTAL, tourTall, tourWide, TREE, TRUCK_X, truck, TUBE, tubePlace, unitAt, view as opening, wide } from './motion.js';
 import { HOLD, near as nearView } from './unit/near.js';
 import { createUnit } from './unit/scene.js';
 
@@ -126,13 +126,13 @@ export async function createSectionScene(canvas, quality, base, signal) {
   const K = new Array(8).fill(0), V = new Vector3(), view = { target: new Vector3(), az: 0, el: 0, dist: 0, fov: 30, fit: 1 }, o = {}, c = {}, dir = new Vector3(...SUN), slim = () => camera.aspect < 1.12, P = new Array(8).fill(0);
   const meters = (v) => { v[5] *= LENS; v[7] = 30; return v; }, mix = (from, u) => K.forEach((v, i) => { K[i] = i === 5 ? Math.exp(lerp(Math.log(from[5]), Math.log(v), u)) : lerp(from[i], v, u); }); // the poses of the house give the distance of a 30 degree lens
   const poseAt = (T, out) => { if (T >= END) return meters((slim() ? tall : wide)(T, out)); opening(T, slim(), out); corner(slim()).forEach((v, i) => { out[i] += v; }); return out; };
-  const near = (k) => nearView(k, slim()), nearPose = (k, t) => { near(k).pose.forEach((v, i) => { P[i] = v + (corner(slim())[i] ?? 0); }); P[3] += 2.2 * Math.sin(t * 0.24); P[4] += 0.9 * (1 - Math.cos(t * 0.17)); return P; }; // a slow sway, as in the rooms
+  const near = (k) => nearView(k, slim()), nearPose = (k) => { near(k).pose.forEach((v, i) => { P[i] = v + (corner(slim())[i] ?? 0); }); return P; };
   const show = (it, q) => { it.box.visible = q.on; if (!q.on) return; for (const m of it.mats) { m.userData.u.uGold.value = q.gold ?? 0; const see = q.a < 0.999; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.opacity = q.a; } };
   function house(T) { // the house, its street, crane and truck at time T
     const night = dusk(T), n = neighbour(T), x = cut(T); wipe.constant = -x;
     for (const it of items) { place(it.p, T, o); show(it, o); if (!o.on) continue; if (it.pivot) { it.box.position.set(it.pivot.x + o.x, it.pivot.y + o.y, it.pivot.z + o.z); it.box.rotation.set(0, -o.tilt, o.yaw); } else it.box.position.set(o.x, o.y, o.z); if (it.near) it.near.visible = x < 22; if (it.p.lift?.truck || it.p.lift?.yard) for (const m of it.mats) m.userData.u.uOut.value = 1 - smooth(T - it.p.lift.t0); /* on the street a unit fades with the truck */ if (it.sealed) for (const m of it.mats) { m.userData.u.uEnd.value = night > 0 ? 1 : 0; if (it.above) m.userData.u.uLid.value = T > it.above.t1 - 0.03 ? 1 : 0; } }
     for (const t of tubeItems) { tubePlace(t.t, T, o); o.on &&= T < STEPS.room[0]; show(t, o); t.box.position.z = o.z; } // later they stand inside the walls, under the rail
-    earth.scale.z = Math.max(0.001, (GARDEN - STREET) * (1 - clamp((T - STEPS.base[0]) / 1.1) ** 2)); earth.position.z = STREET; earth.visible = T < STEPS.base[0] + 1.1;
+    earth.scale.z = Math.max(0.001, (GARDEN - STREET) * (1 - clamp((T - STEPS.base[0]) / (DUG - STEPS.base[0])) ** 2)); earth.position.z = STREET; earth.visible = T < DUG;
     show({ box: nearHouse, mats: [nearHouse.material] }, { on: n > 0.0005, a: smooth(n / 0.1) }); nearHouse.scale.z = Math.max(n, 0.004);
     cap.visible = x > -2.2 && x < 21.2; if (cap.visible) { const [a, b] = x < 10.5 ? [0.66, 6.9] : [-0.54, 8.4]; cap.scale.z = b - a; cap.position.x = x + 0.006; cap.position.z = (a + b) / 2; }
     // crane
@@ -148,11 +148,11 @@ export async function createSectionScene(canvas, quality, base, signal) {
     stage.light(V.copy(MID), 17.5); key.position.copy(V).addScaledVector(dir, 52); key.shadow.camera.near = 8; key.shadow.camera.far = 110; key.shadow.camera.updateProjectionMatrix(); rim.position.set(-20, 34, 22); return night;
   }
   return {
-    stage, STEPS, ROOMS, near, HOLD, END, byStep, pose: () => [...K], poseAt, unit,
+    stage, STEPS, ROOMS, near, HOLD, END, byStep, unitAt, UNITS: lifts.length, pose: () => [...K], poseAt, unit,
     /** slow way along the finished house, u from 0 to 1 and back at its start */
     tourPose: (u) => meters((slim() ? tourTall : tourWide)(u, P)),
-    roomPose(k, t) { const q = ROOMS[k][slim() ? 'tall' : 'wide']; q.forEach((v, i) => { P[i] = v; }); P[3] += 3.2 * Math.sin(t * 0.22); P[5] *= 1 - 0.035 * (1 - Math.cos(t * 0.17)); return meters(P); }, nearPose,
-    QUICK, moving: (k) => (k === 'frame' ? [rig.position.x - 0.72, 4, rig.position.z + 0.45] : [0, 0, 0]),
+    roomPose(k) { ROOMS[k][slim() ? 'tall' : 'wide'].forEach((v, i) => { P[i] = v; }); return meters(P); }, nearPose,
+    moving: (k) => { if (k === 'frame') return [rig.position.x - 0.72, 4, rig.position.z + 0.45]; const { t, box } = tubeItems[4]; return [t.x, -WALL / 2, t.top + 0.55 * box.position.z]; }, // points of the names that go with a part: the lifting frame; the fifth tube, at the middle of what still stands out of the wall
     /** Draws time T; pose: a camera pose instead of the one of the film; fly = { from: pose, u } comes from another pose; near: a near view of the unit, see unit/scene.js; lit: 0 = black, 1 = full light */
     frame(dt, T, { pose = null, fly = null, near = null, lit = 1 } = {}) {
       const first = T < END, both = first && T >= SWAP && !near, night = !first || both ? house(T) : 0; renderer.toneMappingExposure = lerp(0.88, 1.04, night) * smooth(lit) ** 2.2;

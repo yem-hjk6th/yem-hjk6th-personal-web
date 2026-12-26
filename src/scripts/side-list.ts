@@ -6,7 +6,7 @@ onPageLoad(() => {
   const list = side?.querySelector<HTMLElement>('.toc-side');
   if (!side || !list) return;
   const links = new Map([...list.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
-  const sections = [...document.querySelectorAll<HTMLElement>('.content section')];
+  const sections = [...document.querySelectorAll<HTMLElement>('.content > section')]; // the parts inside a section belong to its entry
   const first = sections.findIndex((s) => links.has(s.id));
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const off = new AbortController();

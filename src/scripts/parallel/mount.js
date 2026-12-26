@@ -2,18 +2,19 @@
 import { clamp, lerp } from '../printcell/pack.js';
 import { CORNER, names, reserve, run } from '../stairbuild/figure.js';
 
-const STEPS = [[0, 'apart'], [0.7, 'ground'], [5.2, 'floor'], [9, 'stair'], [12.2, 'frame'], [14.8, 'facade'], [19.8, 'roof']], REST = { apart: 1.6, closed: 7 }, OPENING = 8, soft = (u) => u * u * u * (u * (6 * u - 15) + 10);
+const STEPS = [[0, 'apart'], [0.5, 'ground'], [5.2, 'floor'], [9, 'stair'], [15.4, 'frame'], [18, 'facade'], [23, 'roof']], REST = { apart: 1.6, closed: 7 }, OPENING = 8, soft = (u) => u * u * u * (u * (6 * u - 15) + 10);
 
 export function mountParallel(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), W = JSON.parse(fig.dataset.words), named = JSON.parse(fig.dataset.named), play = $('[data-act="play"]'), pills = [...fig.querySelectorAll('[data-group]')], note = $('[data-out="note"]'), range = $('input[type="range"]'), tip = $('.tip'), tags = names(fig, [0.22, 0.78]), list = [...fig.querySelectorAll('[data-part]')], two = (n) => String(n).padStart(2, '0'), label = (n) => `${two(n)} ${W.parts[n - 1]}`;
-  let S = null, G = null, BY = null, LAYERS = null, T = 0, mode = 'whole', open = 1, playing = !rm.matches, way = 1, wait = REST.apart, goal = null, fly = null, text = '', calm = 0, w = 0, h = 0, small = false, first = null, hot = 0, pin = 0, mouse = null, beat = 0, back = null, seek = 0, nums = [], spans = [];
+  let S = null, G = null, NAMED = null, BY = null, LAYERS = null, T = 0, near = 1, told = null, mode = 'whole', open = 1, playing = !rm.matches, way = 1, wait = REST.apart, goal = null, fly = null, text = '', calm = 0, w = 0, h = 0, small = false, first = null, hot = 0, pin = 0, mouse = null, beat = 0, back = null, seek = 0, nums = [], spans = [];
   const whole = () => mode === 'whole', set = (v) => { if (whole()) T = v * S.total; else open = 1 - v; }, get = () => (whole() ? T / S.total : 1 - open); // 0 = apart, 1 = together
   function say(force) {
     const k = whole() ? (T >= S.total - 0.05 ? 'closed' : way < 0 ? 'opens' : STEPS.findLast(([t]) => T >= t)[1]) : mode, /* on the way back the parts leave: one line for all of them */ t = whole() ? W.steps[k] : W.groups[k].text; if (t !== text || force) { text = t; note.textContent = t; } range.setAttribute('aria-valuetext', `${Math.round(get() * 100)}%`);
   }
   const mark = () => { play.textContent = playing ? W.pause : W.play; pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.group === mode))); };
+  const shown = () => (!whole() ? G[mode].names : near > 0.99 && T > NAMED.from && T < NAMED.to + 0.4 ? NAMED.names : null); // the names of this moment
   function setTags() {
-    const ids = whole() ? [] : Object.keys(G[mode].names).sort((a, b) => BY[a].num - BY[b].num); tags.set(ids.map((id) => ({ id, text: label(BY[id].num) })));
+    told = shown(); const ids = Object.keys(told ?? {}).sort((a, b) => BY[a].num - BY[b].num); const k = Math.min(1.11, h / w); /* beside the bay, in any shape of the picture */ tags.set(ids.map((id) => ({ id, text: label(BY[id].num) })), whole() ? [0.5 - 0.345 * k, 0.5 + 0.31 * k] : undefined);
     nums = ids.map((id) => two(BY[id].num)); spans = [...fig.querySelectorAll('.tags span')]; fig.querySelectorAll('.tags i').forEach((e, i) => { e.textContent = nums[i]; }); fig.querySelectorAll('.key li').forEach((e, i) => { e.dataset.n = nums[i]; e.textContent = W.parts[BY[ids[i]].num - 1]; });
   }
   function enter(m, now) { // another group, or the whole bay again
@@ -21,8 +22,9 @@ export function mountParallel(fig) {
     fly = now ? null : { from: S.pose(), w0: { ...S.weight }, t: 0, s: whole() || m === 'whole' ? 1.9 : 1.5 }; mode = m; goal = back = null; hot = pin = seek = 0; tip.hidden = true; if (whole()) { wait = 1.2; way = T >= S.total ? -1 : 1; } else { playing = false; open = 1; } if (now) for (const k in S.weight) S.weight[k] = k === m ? 1 : 0; const u = S.stage.user; u.vaz = u.vel = 0; calm = 0; setTags(); mark(); say(true);
   }
   function draw(dt, still) {
-    S.frame(dt, { T, apart: open, mode, fly: fly && { from: fly.from, w0: fly.w0, u: soft(fly.t) }, gold: hot || pin }); if (goal === null) range.value = String(get() * 1000);
-    const pts = {}; if (!whole()) for (const [id, [q, side, dy = 0]] of Object.entries(G[mode].names)) { const p = S.project(id, q); pts[id] = { ...p, side, dy, on: (!fly || fly.t > 0.8) && open > 0.45 && p.x > 0 && p.x < w && p.y > 0 && p.y < h }; } tags.place(pts, still ? 0 : dt, w, h, small, true); const on = two(hot || pin); spans.forEach((e, i) => e.classList.toggle('on', nums[i] === on));
+    S.frame(dt, { T, apart: open, mode, fly: fly && { from: fly.from, w0: fly.w0, u: soft(fly.t) }, gold: hot || pin, near: soft(near) }); if (goal === null) range.value = String(get() * 1000);
+    if (shown() !== told) setTags();
+    const pts = {}, ready = !fly || fly.t > 0.8; for (const [id, [q, side, dy = 0]] of Object.entries(told ?? {})) { const p = S.project(id, q); pts[id] = { ...p, side, dy, on: ready && (whole() ? T < NAMED.to : open > 0.45) && p.x > 0 && p.x < w && p.y > 0 && p.y < h }; } tags.place(pts, still ? 0 : dt, w, h, small, true); const on = two(hot || pin); spans.forEach((e, i) => e.classList.toggle('on', nums[i] === on));
   }
   function touch(x, y) { hot = S.pick(x, y)?.num ?? 0; tip.hidden = !hot; if (hot) sign(hot, x, y); }
   function sign(n, x, y) { tip.hidden = false; tip.lastChild.textContent = W.parts[n - 1]; tip.firstChild.textContent = two(n); const b = tip.offsetWidth, up = mouse?.touch ? 58 : 0, ty = clamp(y - 14 - up, 4, h - 40), end = !small && ty < CORNER ? w - CORNER : w; /* left of the full-screen button */ tip.style.transform = `translate(${clamp(x + (x + b + 24 > end ? -b - 14 : 16), 4, Math.max(4, end - b - 4)).toFixed(0)}px, ${ty.toFixed(0)}px)`; }
@@ -31,16 +33,17 @@ export function mountParallel(fig) {
     if (goal !== null) { const v = get(), n = v + (goal - v) * (1 - Math.exp(-dt * 11)); set(Math.abs(goal - n) < 4e-4 ? goal : n); if (Math.abs(goal - n) < 4e-4) goal = null; } else if (back) { back.t = Math.min(1, back.t + dt / back.s); open = lerp(back.from, back.to, soft(back.t)); if (back.t >= 1) back = null; } else if (playing && !fly && (wait -= dt) < 0) {
       if (whole()) { if (way > 0) { T = Math.min(S.total, T + dt); if (T >= S.total) { way = -1; wait = REST.closed; } } else { const v = T / S.total; T = Math.max(0, T - (dt * S.total * (0.35 + 5.2 * v * (1 - v))) / OPENING); if (T <= 0) { way = 1; wait = REST.apart; } } } else { open = clamp(open - (way * dt) / 3.4); if (open <= 0 || open >= 1) { way = open <= 0 ? -1 : 1; wait = open <= 0 ? 1.6 : 4; } }
     }
+    near = clamp(near + clamp((goal !== null ? 1 : playing ? Number(way > 0) : near) - near, -dt * 1.2, dt * 1.2)); // on the way back the whole bay opens at once
     calm -= dt; if (!u.held && calm < 0 && (playing || fly)) { const k = Math.exp(-dt / 0.8); u.az *= k; u.el *= k; }
     if (mouse && !fly && !u.held && (mouse.fresh || (mouse.stay && ++beat % 5 === 0))) { mouse.fresh = false; touch(mouse.x, mouse.y); } say(); draw(dt); if (seek && !fly && !back && goal === null) { const p = !small && Object.keys(G[mode].names).some((k) => BY[k].num === seek) ? null : S.find(seek); if (p) sign(seek, p.x, p.y); seek = 0; }
   }
   const live = run(fig, {
-    make: async (phone) => { const [m, p] = await Promise.all([import('./scene.js'), import('./parts.js')]); G = m.GROUPS; ({ BY, LAYERS } = p); return m.createBay(fig.querySelector('.stage canvas'), { dpr: phone ? 1.75 : 2, shadow: phone ? 1536 : 2048 }); },
+    make: async (phone) => { const [m, p] = await Promise.all([import('./scene.js'), import('./parts.js')]); ({ GROUPS: G, NAMED } = m); ({ BY, LAYERS } = p); return m.createBay(fig.querySelector('.stage canvas'), { dpr: phone ? 1.75 : 2, shadow: phone ? 1536 : 2048 }); },
     ready(s) {
       S = s; mark(); say(true); draw(0, true); if (first) enter(first);
       fig.parallel = {
         scene: S, get T() { return T; }, get mode() { return mode; },
-        at({ apart, group, view } = {}) { playing = false; way = 1; goal = back = fly = null; if (group !== undefined && (group ?? 'whole') !== mode) enter(group ?? 'whole', true); if (apart !== undefined) set(1 - apart); if (view) { S.stage.user.az = (view[0] ?? 0) * Math.PI / 180; S.stage.user.el = (view[1] ?? 0) * Math.PI / 180; } mark(); say(true); draw(0, true); },
+        at({ apart, group, view } = {}) { playing = false; way = near = 1; goal = back = fly = null; if (group !== undefined && (group ?? 'whole') !== mode) enter(group ?? 'whole', true); if (apart !== undefined) set(1 - apart); if (view) { S.stage.user.az = (view[0] ?? 0) * Math.PI / 180; S.stage.user.el = (view[1] ?? 0) * Math.PI / 180; } mark(); say(true); draw(0, true); },
         advance(dt = 1 / 60) { for (let t = dt; t > 1e-6; t -= 1 / 60) tick(Math.min(t, 1 / 60)); }, play() { playing = true; wait = 0; mark(); live.kick(); }, pause() { playing = false; mark(); }, touch(x, y) { mouse = { x, y }; touch(x, y); draw(0, true); return hot; },
       };
     },

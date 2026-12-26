@@ -4,14 +4,14 @@ import { clamp } from '../printcell/pack.js';
 import { stand } from '../firstpicture.js';
 
 const INK = '#F2F2F2', MUTED = '#C8C8C8', BLUE = '#A3C8FF', SHARE = [0, 10, 20, 30, 50, 70], KEYS = ['random', 'patch', 'plane', 'views'];
-const TOUR = [['guitar', 2, 5, 3, 4], ['chair', 0, 5, 3], ['bottle', 2, 5, 3, 4], ['car', 3, 5, 3], ['toilet', 2, 5, 3, 4], ['airplane', 2, 5, 3], ['car', 1, 5, 3, 4]]; // object, kind, level, network, then the fine-tuned one
+const FADE = 0.3, TOUR = [['guitar', 2, 5, 3, 4], ['chair', 0, 5, 3], ['bottle', 2, 5, 3, 4], ['car', 3, 5, 3], ['toilet', 2, 5, 3, 4], ['airplane', 2, 5, 3], ['car', 1, 5, 3, 4]]; // object, kind, level, network, then my fine-tuned one
 
 export function mountCloud(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const W = JSON.parse(fig.dataset.words), box = $('.stage'), canvas = $('.stage > canvas'), play = $('[data-act="play"]'), plot = $('.chart canvas'), slide = $('.chart input'), kinds = all('[data-kind]'), nets = all('[data-net]'), objects = all('[data-object]');
-  const out = Object.fromEntries(['answer', 'verdict', 'class', 'class-name', 'all', 'left', 'note', 'read'].map((k) => [k, $(`[data-out="${k}"]`)])), bars = all('.bars li'), text = $('.answer'), stats = $('.stats');
+  const out = Object.fromEntries(['net', 'answer', 'verdict', 'class', 'class-name', 'all', 'left', 'note', 'read'].map((k) => [k, $(`[data-out="${k}"]`)])), bars = all('.bars li'), text = $('.answer'), stats = $('.stats');
   const first = stand();
-  let S = null, D = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, tour = !rm.matches, at = 0, phase = 0, clock = 0, shape = 0, kind = 2, level = 5, net = 3, frozen = false, told = '', counted = -1;
+  let S = null, D = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, tour = !rm.matches, at = 0, phase = 0, clock = 0, shape = 0, kind = 2, level = 5, net = 3, frozen = false, told = '', counted = -1, named = 3, swap = 0, rest = 0, turn = 0, halt = false; // swap: seconds until the name of the next network appears; rest: seconds for which the view stays after that; turn: speed of the slow turning, 0 to 1
   const q = () => (level ? kind * 5 + level : 0), an = (s) => (/^[aeiou]/.test(s) ? 'an ' : 'a ') + s;
 
   // chart: share of all test shapes named correctly; its axis is the slider
@@ -34,13 +34,14 @@ export function mountCloud(fig) {
       const g = c.getContext('2d'), P = S.data[i], [az, el] = P.view, ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el), L = []; for (let j = 0; j < 1024; j++) { const x = P.p[j * 3], y = P.p[j * 3 + 1], z = P.p[j * 3 + 2], d = x * ca + y * sa; L.push([-x * sa + y * ca, -(z * ce - d * se), d * ce + z * se]); }
       const xs = L.map((p) => p[0]), ys = L.map((p) => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, k = Math.min(156 / (Math.max(...xs) - Math.min(...xs)), 118 / (Math.max(...ys) - Math.min(...ys))); L.sort((a, b2) => a[2] - b2[2]); for (const p of L) { g.globalAlpha = 0.45 + 0.55 * clamp((p[2] + 260) / 520); g.fillStyle = '#F2C14E'; g.beginPath(); g.arc(88 + (p[0] - mx) * k, 68 + (p[1] - my) * k, 1.9, 0, 7); g.fill(); } });
   }
-  // the count runs with the points; the answer appears when they have gone; choices show at once
+  // the count runs with the points; the answer appears when they have gone; another network fades in with its name and its answer
   function tell() {
-    const key = `${shape}|${q()}|${net}`, wait = S.busy; if (S.count !== counted) { counted = S.count; out.left.textContent = counted < 1024 ? W.left.replace('%', counted) : W.left_all; }
+    if (swap <= 0 && named !== net) { named = net; out.net.textContent = W.says.replace('%', W.nets[net]); } text.classList.toggle('is-swap', swap > 0);
+    const key = `${shape}|${q()}|${net}`, wait = S.busy || swap > 0; if (S.count !== counted) { counted = S.count; out.left.textContent = counted < 1024 ? W.left.replace('%', counted) : W.left_all; }
     text.classList.toggle('is-wait', wait); stats.classList.toggle('is-wait', wait); if (wait || key === told) return; told = key;
     const s = D.shapes[shape], a = s.answers[net][q()], right = a[0][0] === s.id; out.answer.textContent = D.classes[a[0][0]]; out.verdict.textContent = right ? W.right : W.wrong.replace('%', an(s.name)); out.class.textContent = `${s.cls[net][q()]}%`; out['class-name'].textContent = W.class.replace('%', W.plural[s.name] ?? s.name); out.all.textContent = `${D.all[net][q()].toFixed(1)}%`;
     bars.forEach((li, i) => { const [c, p] = a[i]; li.querySelector('.n').textContent = D.classes[c]; li.querySelector('.p').textContent = p < 1 ? '<1%' : `${p}%`; li.style.setProperty('--p', p / 100); li.classList.toggle('is-first', !i); });
-    if (!tour) out.read.textContent = `${out.left.textContent}. ${W.says}: ${out.answer.textContent}. ${out.verdict.textContent}`; // one sentence for screen readers, only after a visitor's choice
+    if (!tour) out.read.textContent = `${out.left.textContent}. ${out.net.textContent} ${out.answer.textContent}. ${out.verdict.textContent}`; // one sentence for screen readers, only after a visitor's choice
   }
   function write() {
     out.note.textContent = level ? W.kinds[KEYS[kind]].text : W.whole_text; tell();
@@ -48,17 +49,18 @@ export function mountCloud(fig) {
     slide.value = level; slide.setAttribute('aria-valuetext', !level ? W.complete : kind === 3 ? W.value_views.replace('%', 6 - level) : W.value_share.replace('%', `${SHARE[level]}%`)); chart(); play.textContent = tour ? W.pause : W.play;
   }
   /** a visitor's choice: stops the demonstration */
-  function pick(o) { if (!S) return; tour = false; apply(o); }
+  function pick(o) { if (!S) return; tour = halt = false; apply(o); }
   function apply(o) {
-    const was = q(), sh = shape; kind = o.kind ?? kind; level = o.level ?? level; net = o.net ?? net; if (o.kind !== undefined && !level && o.level === undefined) level = 5; if (o.shape !== undefined) shape = o.shape;
-    const calm = rm.matches && !tour; if (shape !== sh) S.shape(shape, q(), calm); else if (q() !== was) S.set(q(), calm); write(); kick();
+    const was = q(), sh = shape, wn = net; kind = o.kind ?? kind; level = o.level ?? level; net = o.net ?? net; if (o.kind !== undefined && !level && o.level === undefined) level = 5; if (o.shape !== undefined) shape = o.shape;
+    const calm = rm.matches && !tour; if (net !== wn && !calm) { swap = FADE; rest = 3.2; } if (shape !== sh) S.shape(shape, q(), calm); else if (q() !== was) S.set(q(), calm); write(); kick();
   }
-  // the demonstration: the whole shape, the loss, a closer look at what is left, the answer after fine-tuning
+  // the demonstration: the whole shape, the loss, a closer look at what is left. Where my network answers too, view and points rest while the name and the answer change; the shape turns only afterwards
+  const next = () => { at = (at + 1) % TOUR.length; phase = 0; }, resting = () => (tour ? TOUR[at][4] !== undefined && (phase === 2 || phase === 3) : rest > 0);
   function step(dt) {
     clock += dt; const [name, k, l, n, n2] = TOUR[at], i = D.shapes.findIndex((s) => s.name === name);
-    if (phase === 0) { apply({ shape: i, kind: k, level: 0, net: n }); phase = 1; clock = 0; } else if (phase === 1 && clock > 2.7) { apply({ level: l }); phase = 2; clock = 0; } else if (phase === 2 && S.settled && clock > 5.6) { if (n2 !== undefined) { apply({ net: n2 }); phase = 3; clock = 0; } else { at = (at + 1) % TOUR.length; phase = 0; } } else if (phase === 3 && clock > 3.4) { at = (at + 1) % TOUR.length; phase = 0; }
+    if (phase === 0) { apply({ shape: i, kind: k, level: 0, net: n }); phase = 1; clock = 0; } else if (phase === 1 && clock > 2.7) { apply({ level: l }); phase = 2; clock = 0; } else if (phase === 2 && S.settled && clock > 5.6) { if (n2 === undefined) next(); else { apply({ net: n2 }); phase = 3; clock = 0; } } else if (phase === 3 && clock > 3.2) { phase = 4; clock = 0; } else if (phase === 4 && clock > 4.2) next();
   }
-  const tick = (dt) => { if (tour) step(dt); S.frame(dt, { drift: rm.matches && !tour ? 0 : 1 }); tell(); };
+  const tick = (dt) => { if (tour) step(dt); swap = Math.max(0, swap - dt); rest = Math.max(0, rest - dt); const goal = (!tour && (rm.matches || halt)) || resting() ? 0 : 1; turn += (goal - turn) * (1 - Math.exp(-dt * 5)); if (Math.abs(goal - turn) < 0.004) turn = goal; S.frame(dt, { drift: turn }); tell(); };
   function frame(t) { raf = 0; if (!vis || dead || !S) { last = 0; return; } const dt = first(last ? Math.min(0.05, (t - last) / 1000) : 0.016); if (last && t - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = t; tick(dt); if (slow > 40) { slow = 0; S.stage.calmer(); } kick(); }
   const kick = () => { if (!raf && vis && !dead && !frozen) raf = requestAnimationFrame(frame); };
   function size() { // the free part of the picture: beside the text on wide pages, below it on narrow ones
@@ -70,12 +72,12 @@ export function mountCloud(fig) {
     try {
       const [{ createCloud }, r] = await Promise.all([import('./scene.js'), fetch(fig.dataset.src, { signal })]); if (!r.ok) throw new Error(`${fig.dataset.src}: ${r.status}`); D = await r.json(); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches;
       S = createCloud(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, D.shapes); thumbs(); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); S.shape(shape, q(), true); if (tour) S.begin(); write(); S.frame(0.001); fig.classList.add('is-ready'); if (tour) { phase = 2; clock = 0; } kick();
-      fig.cloud = { scene: S, pick, still() { tour = false; write(); }, /** the first picture, held */ first() { frozen = true; cancelAnimationFrame(raf); raf = 0; S.shape(0, 15, true); S.begin(); S.frame(0.001); }, get state() { return { shape, kind, level, net, tour, phase }; }, advance(s) { frozen = true; cancelAnimationFrame(raf); raf = 0; for (let t = 0; t < s; t += 1 / 30) tick(1 / 30); } }; // pictures at an exact time
+      fig.cloud = { scene: S, pick, still() { tour = false; write(); }, /** the first picture, held */ first() { frozen = true; cancelAnimationFrame(raf); raf = 0; tour = !rm.matches; at = clock = swap = rest = turn = shape = 0; phase = kind = 2; level = 5; net = 3; S.shape(0, 15, true); S.begin(); write(); S.frame(0.001); }, get state() { return { shape, kind, level, net, tour, phase }; }, advance(s) { frozen = true; cancelAnimationFrame(raf); raf = 0; for (let t = 0; t < s; t += 1 / 30) tick(1 / 30); } }; // pictures at an exact time
     } catch (e) { if (!dead) { console.warn('cloud test:', e); fig.classList.remove('is-live'); fig.classList.add('is-still'); } }
   }
 
   onContext(canvas, fig, signal, () => { cancelAnimationFrame(raf); raf = 0; const old = S; S = null; old?.dispose(); }, load);
-  objects.forEach((b, i) => on(b, 'click', () => pick({ shape: i }))); on(play, 'click', () => { if (!S) return; tour = !tour; if (tour) { at = Math.max(0, TOUR.findIndex((t) => t[0] === D.shapes[shape].name)); phase = 0; clock = 0; } write(); kick(); });
+  objects.forEach((b, i) => on(b, 'click', () => pick({ shape: i }))); on(play, 'click', () => { if (!S) return; tour = !tour; halt = !tour; if (tour) { at = Math.max(0, TOUR.findIndex((t) => t[0] === D.shapes[shape].name)); phase = 0; clock = 0; } write(); kick(); });
   kinds.forEach((b, i) => on(b, 'click', () => pick({ kind: i }))); nets.forEach((b, i) => on(b, 'click', () => pick({ net: i })));
   on(slide, 'input', () => pick({ level: +slide.value })); on(slide, 'keydown', (e) => { if (tour && /^(Arrow|Home|End|Page)/.test(e.key)) { tour = false; if (S) write(); } });
   const area = $('.chart'), nearest = (e) => { const x = e.clientX - plot.getBoundingClientRect().left; let b = 0; for (let l = 1; l < 6; l++) if (Math.abs(PX(l) - x) < Math.abs(PX(b) - x)) b = l; return b; }; let sliding = false;

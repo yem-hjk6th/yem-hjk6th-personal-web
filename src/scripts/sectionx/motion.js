@@ -4,25 +4,27 @@ import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { BAY, byId, GARDEN, parts, STREET, tubes, units } from './house.js';
 import { corner, END, FIRST, FOOT, LEN as OPENING, TIMES, view, YARD_X } from './unit/film.js'; // the first two steps: one unit in its layers, and how it is cast
 
-const LEN = { ...OPENING, base: 4.2, hoist: 20.6, walls: 4.6, tubes: 3, room: 5.6, house: 4.2 };
+const LEN = { ...OPENING, base: 7.5, hoist: 22.6, walls: 4.6, tubes: 7.5, room: 5.6, house: 4.2 }, SLOW = { base: LEN.base / 4.2, tubes: LEN.tubes / 3 }; // SLOW: the foundation and the steel tubes run slower than the times written below, all of their parts and the camera by the same factor
 export const STEPS = {}; let sum = 0; for (const [k, n] of Object.entries(LEN)) { STEPS[k] = [sum, sum + n]; sum += n; } export const TOTAL = sum;
-const at = (k, t = 0) => STEPS[k][0] + t, soft = (u) => { u = clamp(u); return u * u * u * (u * (6 * u - 15) + 10); }, out3 = (u) => 1 - (1 - clamp(u)) ** 3, span = (T, a, b) => clamp((T - a) / (b - a));
+const at = (k, t = 0) => STEPS[k][0] + t * (SLOW[k] ?? 1), soft = (u) => { u = clamp(u); return u * u * u * (u * (6 * u - 15) + 10); }, out3 = (u) => 1 - (1 - clamp(u)) ** 3, span = (T, a, b) => clamp((T - a) / (b - a));
 
 // ---- the hoisting: two units in full, sixteen in quick time, the last one in full again. The first one is the unit that was cast before; it stands on the street. The second comes by truck.
-const H = STEPS.hoist[0], ROW = 0.4, PAIR = [[0.45, 5.6], [7.75, 11.45]].map((q) => q.map((v) => H + v)), FAST = H + 11.7, FAST_END = FAST + ROW * 16; export const TRUCK_X = -6.15, TIP = 15.6, CRANE = { x: 30.4, y: 1.95, z: GARDEN + 2.75 };
+const H = STEPS.hoist[0], ROW = 0.4, PAIR = [[0.45, 7.6], [9.75, 13.45]].map((q) => q.map((v) => H + v)), FAST = H + 13.7, FAST_END = FAST + ROW * 16; export const TRUCK_X = -6.15, TIP = 15.6, CRANE = { x: 30.4, y: 1.95, z: GARDEN + 2.75 };
 const middle = [FIRST, 'low_4', 'low_2', 'low_1', 'low_0'].map((id) => byId[id]), queue = [...middle, ...units.filter((p) => !middle.includes(p))]; // the middle of the house first, as in the drawing
 export const lifts = queue.map((p, k) => {
   const xc = p.x + BAY / 2, slow = k < 2 || k === units.length - 1, t0 = k < 2 ? PAIR[k][0] : k < 18 ? FAST + ROW * (k - 2) : FAST_END, t1 = k < 2 ? PAIR[k][1] : k < 18 ? t0 + 0.3 : t0 + 2.05;
   return { p, k, xc, slow, yard: k === 0, truck: k === 1, t0, t1, top: k < 2 ? 4.45 : k < 18 ? 2.6 : 3.1, side: k < 18 ? (k > 1 && k < 5 ? -0.2 : 0.2) : 0.42 }; // side: it comes down a little beside its place, away from the neighbor that stands
 });
 queue.forEach((p, k) => { p.lift = lifts[k]; lifts[k].above = lifts[queue.findIndex((q) => q.x === p.x && Math.abs(q.z0 - p.z1) < 0.01)] ?? null; }); const END_LIFT = lifts[lifts.length - 1].t1;
+export const unitAt = (T) => Math.max(1, lifts.filter((l) => T >= l.t0).length); // the unit the crane sets at time T, counted from 1
 const YARD = STREET - FOOT, BED = STREET + 1.18, SAG = 0.05; // truck bed (loaded); it rises when the load leaves
+const SLOWLY = [0.3, 0.345, 0.915, 0.935, 0.094, 0.475]; // shares of the first lift: raised, sinks from, sinks to, set down from, travels from, to. It goes down between the neighbors in twice the time of the others, so that the gap can be seen
 /** way of a load without swing: shift from its final place along the house (x) and up (z) */
 function way(l, T, o) {
   const u = span(T, l.t0, l.t1);
   if (l.truck || l.yard) {
-    const x0 = TRUCK_X - l.xc, z0 = l.yard ? YARD : BED - (l.p.z0 + 0.006), up = soft(span(u, 0, 0.42)), down = soft(span(u, 0.48, 0.885)), set = smooth(span(u, 0.91, 1)), go = soft(span(u, 0.13, 0.66));
-    o.x = lerp(x0, l.side, go); if (u > 0.9) o.x = l.side * (1 - set); o.z = lerp(z0, l.top, up) - (l.top - 0.26) * down - 0.26 * set;
+    const x0 = TRUCK_X - l.xc, z0 = l.yard ? YARD : BED - (l.p.z0 + 0.006), [u0, u1, u2, u3, u4, u5] = l.yard ? SLOWLY : [0.42, 0.48, 0.885, 0.91, 0.13, 0.66], up = soft(span(u, 0, u0)), down = soft(span(u, u1, u2)), set = smooth(span(u, u3, 1)), go = soft(span(u, u4, u5));
+    o.x = lerp(x0, l.side, go); if (u > u2) o.x = l.side * (1 - set); o.z = lerp(z0, l.top, up) - (l.top - 0.26) * down - 0.26 * set;
   } else if (l.slow) { const go = soft(span(u, 0, 0.4)), down = soft(span(u, 0.12, 0.82)), set = smooth(span(u, 0.86, 1)); o.x = lerp(3.4, l.side, go) - l.side * set; o.z = l.top - (l.top - 0.26) * down - 0.26 * set; } else { const e = 1 - (1 - u) ** 2.2, set = smooth(span(u, 0.55, 1)); o.x = l.side * (1 - set); o.z = l.top * (1 - e); }
   return o;
 }
@@ -49,7 +51,7 @@ export function crane(T, o) {
 }
 /** a truck brings the second unit along the street: shift along the street, height of the bed */
 export function truck(T, o) {
-  const l = lifts[1], come = lifts[0].t0 + 3.6, here = l.t0 - 0.9, go = l.t0 + 0.9, gone = go + 2;
+  const l = lifts[1], come = lifts[0].t0 + 5.6, here = l.t0 - 0.9, go = l.t0 + 0.9, gone = go + 2;
   o.y = T < here ? -30 * (1 - out3(span(T, come, here))) : 32 * span(T, go, gone) ** 2; o.on = T > come && T < gone; o.nod = T > here - 0.25 ? 0.012 * Math.exp(-5 * (T - here + 0.25)) * Math.sin(16 * (T - here + 0.25)) : 0; o.bed = SAG * smooth(span(T, l.t0 - 0.2, l.t0 + 0.12)); return o;
 }
 export const QUICK = FAST - 0.35; // from here on the units follow in quick time and the near house is hidden
@@ -65,7 +67,8 @@ const plan = (p) => {
   if (p.step === 'roof') return { roof_1: [at('room', 1.0), 1.1, 0, 0, 3.2], roof_2: [at('room', 1.25), 1.1, 0, 0, 3.9], roof_3: [at('room', 1.5), 1.15, 0, 0, 4.6], roof_4: [at('room', 1.4), 1.1, 0, 0, 3], roof_5: [at('room', 1.65), 1.1, 0, 0, 3.7], panels: [at('room', 1.9), 1.2, 0, 0, 4.6], parapet: [at('room', 2.7), 0.9, 0, 0, 3.4], entry: [at('room', 3.3), 1, -5, 0, 0.03] }[id];
   return [at('room', 1.15 + 0.3 * o), 1.05, 0, -7.4, 0.012]; // furniture slides in from the open side
 };
-for (const p of parts) if (!p.unit) { const [t, d, x, y, z] = plan(p); Object.assign(p, { at: t, dur: d, from: [x, y, z] }); }
+const PACE = { base: SLOW.base, beams: SLOW.base, strip: SLOW.base, rails: SLOW.tubes }; for (const p of parts) if (!p.unit) { const [t, d, x, y, z] = plan(p); Object.assign(p, { at: t, dur: d * (PACE[p.step] ?? 1), from: [x, y, z] }); }
+export const DUG = at('base', 1.1); // by then the pit for the back part is open
 export const TREE = { at: at('walls', 1.95), dur: 0.85, from: [0, 0, 9] }, CAR = { at: at('room', 2.6), dur: 1.7, from: [-15, 0, 0] }, FOLK = { at: STEPS.house[0] + 0.2, dur: 0.5, from: [0, 0, 0] };
 /** Where a part is: shift from its final place, tilt and turn of a hanging load, gold while it is being set, how far it has appeared. */
 export function place(p, T, o) {
@@ -82,7 +85,7 @@ export function place(p, T, o) {
   return o;
 }
 /** steel tubes: every pair sinks through the holes of the walls */
-export const TUBE = tubes.map(([x, foot, top], i) => ({ x, foot, top, at: at('tubes', 0.1 + 0.075 * (i % 12) + (i > 11 ? 0.18 : 0)), dur: 1.25 }));
+export const TUBE = tubes.map(([x, foot, top], i) => ({ x, foot, top, at: at('tubes', 0.1 + 0.075 * (i % 12) + (i > 11 ? 0.18 : 0)), dur: 1.25 * SLOW.tubes }));
 export function tubePlace(t, T, o) { const u = (T - t.at) / t.dur; o.on = u > 0; o.a = smooth(u / 0.12); o.z = 2.7 * (1 - soft(u * 0.94 + 0.06)); o.gold = u < 1 ? 1 : 1 - smooth((T - t.at - t.dur - 0.15) / 0.7); return o; }
 
 // ---- section cut, light, camera
@@ -104,14 +107,14 @@ const K = (T, ...v) => [T, ...v], LENS = Math.tan(Math.PI / 12) * 2, start = (sl
 export { corner, END, LENS, view };
 export const wide = track([
   start(false), K(at('base', 1.5), 5.2, 1.9, -0.3, -116, 25, 36, 1.5), K(at('base', 3.2), 5.4, 1.9, -0.2, -118, 25, 36.5, 1.5), // the unit waits at the left while the foundation is built
-  K(H + 0.35, -4.7, 1.95, 1.3, -146, 12, 17.5, 1.25), K(H + 1.05, -4.4, 1.95, 2.3, -147, 12, 19, 1.25), K(H + 2, -2.4, 1.95, 5.0, -150, 14, 23, 1.25), K(H + 3.2, 2.4, 1.95, 5.0, -152, 24, 24, 1.25), K(H + 4.3, 5.4, 1.95, 3.7, -159, 33, 23, 1.25), K(H + 5.5, 5.8, 1.95, 3.2, -160, 34, 23.5, 1.25), K(H + 7.7, 0.2, 1.95, 2.9, -150, 25, 31, 1.3), K(H + 9.3, 3.6, 1.95, 4.7, -153, 27, 28, 1.3), K(H + 10.9, 7.0, 1.95, 3.7, -158, 33, 25.5, 1.3),
+  K(H + 0.35, -4.7, 1.95, 1.3, -146, 12, 17.5, 1.25), K(H + 1.05, -4.4, 1.95, 2.3, -147, 12, 19, 1.25), K(H + 2, -2.4, 1.95, 5.0, -150, 14, 23, 1.25), K(H + 3.4, 2.4, 1.95, 5.0, -152, 24, 24, 1.25), K(H + 5.4, 5.6, 1.95, 3.7, -168, 35, 23, 1.25), K(H + 7.5, 5.8, 1.95, 3.2, -169, 36, 23.5, 1.25), K(H + 9.7, 0.2, 1.95, 2.9, -150, 25, 31, 1.3), K(H + 11.3, 3.6, 1.95, 4.7, -153, 27, 28, 1.3), K(H + 12.9, 7.0, 1.95, 3.7, -158, 33, 25.5, 1.3),
   K(FAST + 1.6, 7.5, 1.95, 4.2, -122, 20, 36, 1.6), K(FAST_END - 0.4, 9.5, 1.95, 4.5, -116, 18, 36, 1.6), K(STEPS.hoist[1] - 0.5, 11.5, 1.95, 4.8, -112, 17, 34, 1.55),
   K(at('walls', 2.4), 7.9, 1.95, 3.3, -124, 20, 40, 1.6), K(at('tubes', 0.6), 8.5, 1.95, 4.2, -122, 27, 37, 1.6), K(at('tubes', 2.6), 9, 1.95, 4.2, -114, 25, 35, 1.6),
   K(at('room', 1.6), 9.4, 1.9, 3.2, -108, 13, 33, 1.62), K(at('room', 4.6), 9.4, 1.9, 3.1, -101, 10, 32.5, 1.62), K(TOTAL, ...FINAL),
 ]);
 export const tall = track([
   start(true), K(at('base', 1.5), 6.8, 1.9, -0.6, -132, 30, 36, 0.95), K(at('base', 3.2), 7.8, 1.9, 0, -136, 29, 37, 0.95),
-  K(H + 0.35, -4.9, 1.95, 1.8, -148, 13, 17, 0.95), K(H + 1.05, -4.6, 1.95, 2.8, -149, 13, 18.5, 0.95), K(H + 2, -2.6, 1.95, 5.0, -152, 15, 22, 0.95), K(H + 3.2, 2.4, 1.95, 5.0, -154, 25, 23, 0.95), K(H + 4.3, 5.4, 1.95, 3.8, -161, 34, 22, 0.95), K(H + 5.5, 5.8, 1.95, 3.4, -162, 35, 22.5, 0.95), K(H + 7.7, 0.4, 1.95, 3.0, -154, 27, 30, 0.95), K(H + 9.3, 3.6, 1.95, 4.7, -155, 28, 27, 0.95), K(H + 10.9, 7.0, 1.95, 3.7, -160, 34, 24.5, 0.95),
+  K(H + 0.35, -4.9, 1.95, 1.8, -148, 13, 17, 0.95), K(H + 1.05, -4.6, 1.95, 2.8, -149, 13, 18.5, 0.95), K(H + 2, -2.6, 1.95, 5.0, -152, 15, 22, 0.95), K(H + 3.4, 2.4, 1.95, 5.0, -154, 25, 23, 0.95), K(H + 5.4, 5.6, 1.95, 3.8, -169, 36, 22, 0.95), K(H + 7.5, 5.8, 1.95, 3.4, -170, 37, 22.5, 0.95), K(H + 9.7, 0.4, 1.95, 3.0, -154, 27, 30, 0.95), K(H + 11.3, 3.6, 1.95, 4.7, -155, 28, 27, 0.95), K(H + 12.9, 7.0, 1.95, 3.7, -160, 34, 24.5, 0.95),
   K(FAST + 1.6, 7.4, 1.95, 4.0, -138, 22, 37, 0.95), K(FAST_END - 0.4, 8.8, 1.95, 4.4, -136, 21, 40, 0.95), K(STEPS.hoist[1] - 0.5, 9.2, 1.95, 4.5, -136, 21, 40.5, 0.95),
   K(at('walls', 2.4), 8.6, 1.95, 3.5, -138, 22, 41, 0.95), K(at('tubes', 0.6), 8.7, 1.95, 4.1, -137, 27, 41, 0.95), K(at('tubes', 2.6), 8.7, 1.95, 4.0, -135, 25, 40, 0.95),
   K(at('room', 1.6), 8.4, 1.9, 3.4, -136, 18, 41, 0.95), K(at('room', 4.6), 8.1, 1.9, 3.1, -136, 14, 41, 0.93), K(TOTAL, ...TALL),

@@ -1,5 +1,5 @@
 // The curved-layer figure in 3D: one part printed twice at the same time, each as one bead without a break, on the left with flat and on the right with curved layers; and the whole arm on the curved print.
-// Everything follows from four numbers: f (laps of the flat print), the place (pair: both finished; print: farther apart, with the two heads; robot), close (0 .. 1, camera on the shoulder) and out (0 .. 1, heads leave). Units: mm, z up.
+// Everything follows from five values: f (laps of the flat print), the place (pair: both finished; print: farther apart, with the two heads; robot), close (0 .. 1, camera on the shoulder), shot (which near picture: close, of the finished parts; step, with the nozzles at work) and out (0 .. 1, heads leave). Units: mm, z up.
 import { CylinderGeometry, DataArrayTexture, DirectionalLight, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, RedFormat, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildArm } from '../printcell/arm.js';
@@ -12,11 +12,13 @@ const rad = (d) => (d * Math.PI) / 180, V = (...a) => new Vector3(...a), UP = V(
 export const soft = (x) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 // Camera: turned az, el degrees, dist mm away, `tall` mm high at the parts, looking at the height `up`, `side` mm to the right of a part's axis.
 // `least` is the narrowest picture (width / height) that still holds everything: in a narrower one, a phone or a tablet in full screen, more is shown above and below
-const BOTH = { az: 146, el: 6.5, dist: 1000 }, NEAR = { az: 158, el: 4, dist: 900 };
-const WIDE = { least: 1.76, pair: { ...BOTH, tall: 206.7, up: 45, gap: 152 }, print: { ...BOTH, tall: 334, up: 95, gap: 250, side: 38 }, close: { ...NEAR, tall: 84, up: 87, side: 31 }, robot: { az: (-0.85 * 180) / Math.PI, el: 3.15, dist: 1450, tall: 1045, at: [646, 50, 296] } };
-const TALL = { least: 0.79, pair: { ...BOTH, tall: 164, up: 47, gap: 300 }, print: { ...BOTH, tall: 236, up: 86, gap: 300 }, close: { ...NEAR, tall: 80, up: 87, side: 37 }, robot: { az: -30, el: 5, dist: 1700, tall: 1500, at: [643, 143, 355] } };
+// While it prints, the camera stands low, at the height of the bed: only from there the nozzle and the gap under the guard of the extruder stay in sight when the head leans toward the camera, and so do the beads that hang under the shoulder.
+const BOTH = { az: 146, el: 6.5, dist: 1000 }, LOW = { ...BOTH, el: -3 }, NEAR = { az: 158, el: -4, dist: 900 };
+const WIDE = { least: 1.76, pair: { ...BOTH, tall: 206.7, up: 45, gap: 152 }, print: { ...LOW, tall: 334, up: 95, gap: 250, side: 38 }, close: { ...NEAR, tall: 84, up: 91.5, side: 31 }, step: { az: 152, el: -4, dist: 900, tall: 124, up: 92, side: 30, below: 20 }, robot: { az: (-0.85 * 180) / Math.PI, el: 3.15, dist: 1450, tall: 1045, at: [646, 50, 296] } };
+const TALL = { least: 0.79, pair: { ...BOTH, tall: 164, up: 47, gap: 300 }, print: { ...LOW, tall: 236, up: 86, gap: 300 }, close: { ...NEAR, tall: 80, up: 87, side: 42 }, step: { az: 152, el: -4, dist: 900, tall: 120, up: 84, side: 38, below: 13 }, robot: { az: -30, el: 5, dist: 1700, tall: 1500, at: [643, 143, 355] } };
 const YAW = [rad(225), rad(222)]; // how each head is turned about its own axis: its cage and motor stay clear of the part and of the other head
 const FREE = WIDE.print.side; // the right head leans out to the right: the two parts stand left of the middle, so that both heads stay in the picture
+const PLUMB = [52, 24], BESIDE = [66, 47], BELOW = 13; // mm, from far and from near: the vertical line at the tilted nozzle; where its angle is written, beside the axis of the part and below the rim
 const HIDDEN = new Set(['cam_arms', 'cam_bodies', 'cam_trims', 'lens_glass', 'cables', 'bore_holders', 'bore_heads', 'bore_boots', 'thermocouple']); // cameras are another project's subject
 // the curved print has more laps: the same lap and the same angle as the flat one up to F0, faster from there, so both close their rims together
 const F0 = 30.4, EASE = 0.25;
@@ -64,7 +66,7 @@ export function createScene({ canvas, model, data, quality = {} }) {
   scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.castShadow) o.layers.enable(1); }); // what the shadow outline shows
 
   // ---- state
-  const now = { f: F1, place: 'pair', close: 0, out: 1 }, at = [V(), V()], tip = [V(), V()], Q = new Quaternion(), QZ = new Quaternion(), A = V(), cams = [0, 1].map(() => new PerspectiveCamera(20, 1, 40, 6000)); cams.forEach((c) => c.up.copy(UP)); let panes = [];
+  const now = { f: F1, place: 'pair', close: 0, shot: 'close', out: 1 }, lean = { deg: 0, foot: V(), top: V(), side: V() }, at = [V(), V()], tip = [V(), V()], Q = new Quaternion(), QZ = new Quaternion(), A = V(), cams = [0, 1].map(() => new PerspectiveCamera(20, 1, 40, 6000)); cams.forEach((c) => c.up.copy(UP)); let panes = [];
   const mix3 = (c, i, w, out) => out.set(lerp(c[0][i], c[0][i + 1], w), lerp(c[1][i], c[1][i + 1], w), lerp(c[2][i], c[2][i + 1], w));
   function sample(p, u) { const i = Math.min(p.n - 2, below(p.u, u)); return [i, clamp((u - p.u[i]) / (p.u[i + 1] - p.u[i] || 1))]; }
   function grow(k, u) { // bead k up to lap u
@@ -77,15 +79,18 @@ export function createScene({ canvas, model, data, quality = {} }) {
   function show(next) {
     Object.assign(now, next); const { f, place, close, out } = now, [w, h] = S.size, tallPic = upright(), W = tallPic ? TALL : WIDE, more = Math.max(1, (W.least * h) / (w || 1)), bot = place === 'robot', u = [f, lapC(f)], gap = bot ? 0 : W[place].gap, far = bot ? 0.7 * clamp((3.6 - (3 * h * renderer.getPixelRatio()) / W.robot.tall / more) / 2) : 0; // pixels for one bead
     at[0].copy(R0).multiplyScalar(-gap / 2); at[1].copy(bot ? PLACE : R0).multiplyScalar(bot ? 1 : gap / 2); beads[0].visible = !bot; beads[1].visible = true; robot.visible = bot; beds.tall.visible = !bot && tallPic; beds.pair.visible = !bot && !tallPic && place === 'pair'; beds.print.visible = !bot && !tallPic && place === 'print';
-    P.forEach((p, k) => { const s = grow(k, u[k]), q = floor.uniform.value[k]; beads[k].position.copy(at[k]); Object.assign(q, { x: at[k].x, y: at[k].y, z: level(levels[k], u[k]), w: bot && !k ? -1 : 8 * k }); beads[k].material.userData.u.uFresh.value = 0.28 * (1 - soft(out * 2.5)); beads[k].material.userData.u.uFar.value = far; heads[k].visible = place === 'print' && out < 1; if (heads[k].visible) hold(k, u[k], s, out ** 2 * (1.6 - 0.6 * out)); if (bot && k) arm.pose(P[1].q.map((c) => lerp(c[s[0]], c[s[0] + 1], s[1]))); });
+    P.forEach((p, k) => { const s = grow(k, u[k]), q = floor.uniform.value[k]; beads[k].position.copy(at[k]); Object.assign(q, { x: at[k].x, y: at[k].y, z: level(levels[k], u[k]), w: bot && !k ? -1 : 8 * k }); beads[k].material.userData.u.uFresh.value = 0.28 * (1 - soft(out * 2.5)); beads[k].material.userData.u.uFar.value = far; heads[k].visible = place === 'print' && out < 1; if (heads[k].visible) hold(k, u[k], s, out ** 2 * (1.6 - 0.6 * out)); if (bot && k) arm.pose(P[1].q.map((c) => lerp(c[s[0]], c[s[0] + 1], s[1]))); if (k) lean.deg = (lerp(p.tilt[s[0]], p.tilt[s[0] + 1], s[1]) * 180) / Math.PI; });
+    const z = soft(close); lean.foot.copy(tip[1]); lean.top.copy(tip[1]); lean.top.z += lerp(...PLUMB, z); lean.side.copy(R0).multiplyScalar(lerp(...BESIDE, z)); lean.side.z = rimAt(u[1]) - lerp(BELOW, W.step.below, z);
     // cameras: one picture of both parts, or two half pictures that begin as the halves of the one
-    const z = soft(close), base = bot ? W.robot : W[place], near = W.close, m = (k) => lerp(base[k] ?? 0, near[k] ?? 0, z), tall = more * base.tall * (near.tall / base.tall) ** z, dist = m('dist'), az = lerp(base.az, near.az, soft((close - 0.35) / 0.65)), /* it turns when the bed is out of the picture: until then the front edges of both halves stay in line */ el = rad(m('el')), r = right(az);
+    const base = bot ? W.robot : W[place], near = W[now.shot], m = (k) => lerp(base[k] ?? 0, near[k] ?? 0, z), tall = more * base.tall * (near.tall / base.tall) ** z, dist = m('dist'), az = lerp(base.az, near.az, soft((close - 0.35) / 0.65)), /* it turns when the bed is out of the picture: until then the front edges of both halves stay in line */ el = rad(m('el')), r = right(az);
     const pane = (i, rect, shift) => { const c = cams[i], [, , pw, ph] = rect, t = V(); if (bot) t.fromArray(base.at); else if (tallPic) t.copy(at[i]); else t.copy(at[i]).multiplyScalar(z); if (!bot) { t.addScaledVector(r, m('side')); t.z = m('up'); }
       c.position.set(Math.cos(el) * Math.cos(rad(az)), Math.cos(el) * Math.sin(rad(az)), Math.sin(el)).multiplyScalar(dist).add(t); c.fov = (2 * Math.atan(tall / 2 / dist) * 180) / Math.PI; c.aspect = pw / ph; if (shift) c.setViewOffset(pw, ph, shift * pw, 0, pw, ph); else c.clearViewOffset(); c.updateProjectionMatrix(); c.lookAt(t); c.updateMatrixWorld(); return { camera: c, rect }; };
     if (bot) panes = [pane(0, [0, 0, w, h])]; else if (tallPic) panes = [pane(0, [0, h / 2, w, h / 2]), pane(1, [0, 0, w, h / 2])]; else if (z <= 0) panes = [pane(0, [0, 0, w, h])]; else { const g = (20 / 1920) * w * soft((close - 0.55) / 0.4), /* the gap between the halves opens when the bed has left the picture */ w2 = (w - g) / 2; panes = [pane(0, [0, 0, w2, h], -(1 - z) / 2), pane(1, [w - w2, 0, w2, h], (1 - z) / 2)]; }
     if (bot) pool.value.set(base.at[0], base.at[1], (tall * w) / h / 2, rad(base.az));
     shine(bot ? V(500, 0, 350) : V(0, 0, 140), bot ? 900 : tallPic ? 340 : 310, bot ? base.az : undefined);
   }
+  /** height of the highest point of the curved layer that is being printed, without the steps from lap to lap */
+  const highest = Array.from({ length: Math.ceil(C1) + 1 }, () => 0); P[1].u.forEach((x, i) => { const k = Math.floor(x); highest[k] = Math.max(highest[k], P[1].X[2][i]); }); const rimAt = (x) => { const i = clamp(x - 0.5, 1, highest.length - 2.001), k = Math.floor(i); return lerp(highest[k], highest[k + 1], i - k); };
   /** picture point of a point of part k: [x, y] in css px from the upper left */
   const spot = (v, k) => { const q = panes[Math.min(k, panes.length - 1)], [x, y, w, h] = q.rect, p = A.copy(v).add(at[k]).project(q.camera); return [x + ((p.x + 1) / 2) * w, S.size[1] - y - ((p.y + 1) / 2) * h]; };
   function render() {
@@ -95,7 +100,7 @@ export function createScene({ canvas, model, data, quality = {} }) {
     for (const { camera, rect } of panes) { renderer.setViewport(...rect); renderer.setScissor(...rect); renderer.render(scene, camera); } renderer.setScissorTest(false);
   }
   return {
-    WIDE, TALL, /* the home card is filmed with other distances */ S, P, F1, C1, lapC, now, heads, arm, tip, show, render, spot, scene, beads, zero: V(), loop: head.loop && V(...head.loop), layers: P.map((p) => p.laps),
+    WIDE, TALL, /* the home card is filmed with other distances */ S, P, F1, C1, lapC, now, heads, arm, tip, show, render, spot, scene, beads, zero: V(), /** the nozzle of the curved print: angle from vertical, a vertical line at its tip, a place beside the part */ lean, loop: head.loop && V(...head.loop), layers: P.map((p) => p.laps),
     resize(w, h) { S.resize(w, h); show({}); }, get upright() { return upright(); }, get panes() { return panes; },
     async warm() { const keep = { ...now }; for (const place of ['robot', 'print', 'pair']) { show({ place, f: 20, out: 0 }); await renderer.compileAsync(scene, cams[0]); } show(keep); },
     dispose() { map.dispose(); mask.dispose(); S.dispose(); },

@@ -3,25 +3,27 @@ import { clamp, loadPack } from '../printcell/pack.js';
 import { stand } from '../firstpicture.js';
 
 const FEED = 50, LAPSE = 12, FIRST = 138, CLOSE = 136; // mm/s in the program; speed of the time-lapse; layers (0-based) where the two views start
+// The tour opens with the whole column, then goes to the nozzle for one loop, then out again. It starts at this place of the path, so that the nozzle leaves the wall half a second after the camera has arrived: the loop stands 16 mm out and sinks within the next 90 mm. whole, nozzle: seconds
+const OPENING = { layer: 141, mm: 362, whole: 2, nozzle: 8 };
 export function mountColumn(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const W = JSON.parse(fig.dataset.words), box = $('.stage'), canvas = $('.stage > canvas'), planBox = $('.plan'), planC = $('.plan canvas'), play = $('[data-act="play"]'), slide = $('input[type=range]'), note = $('[data-out="note"]'), pills = all('[data-view]'), out = Object.fromEntries(['layer', 'height', 'path', 'speed'].map((k) => [k, $(`[data-out="${k}"]`)]));
-  const first = stand();
-  let S = null, P = null, run = !rm.matches, tour = !rm.matches, still = rm.matches, raf = 0, last = 0, vis = false, dead = false, slow = 0, frozen = false, wait = 0, wide = true, aside = -1, v = 0, park = 0, show = 0, grow = 0, jump = 1, seen = '', settled = 0, cut = null, keep = null, later = 0;
-  const view = () => S?.S.view ?? 'whole', rate = () => (view() === 'nozzle' ? 1 : LAPSE), end = () => S.C.length - 1;
+  const first = stand(); if (rm.matches) note.textContent = W.note_whole;
+  let S = null, P = null, run = !rm.matches, tour = !rm.matches, still = rm.matches, raf = 0, last = 0, vis = false, dead = false, slow = 0, frozen = false, wait = 0, wide = true, aside = -1, v = 0, park = 0, show = 0, grow = 0, jump = 1, seen = '', settled = 0, cut = null, keep = null, later = 0, opening = true; // opening: the tour stands at its first view
+  const view = () => S?.S.view ?? 'whole', begin = () => S.C.begins[OPENING.layer] + OPENING.mm, rate = () => (view() === 'nozzle' ? 1 : LAPSE), end = () => S.C.length - 1;
 
   function mark() {
-    const k = view(), n = S.S.layer, on = `${k}|${n}|${Math.round(grow * 100)}|${run}|${Math.round(v / 100)}`; if (on === seen) return; const was = seen.split('|')[0]; seen = on;
-    if (was !== k) { fig.dataset.at = k; pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === k))); note.textContent = W[`note_${k}`]; slide.min = k === 'piece' ? 0 : 1; slide.max = k === 'piece' ? 100 : S.C.L; slide.setAttribute('aria-label', k === 'piece' ? W.slider_growth : W.slider_layer); }
+    const k = view(), n = S.S.layer, say = opening && tour && k === 'whole' ? 'start' : k, on = `${say}|${n}|${Math.round(grow * 100)}|${run}|${Math.round(v / 100)}`; if (on === seen) return; const was = seen.split('|')[0]; seen = on;
+    if (was !== say) { if (fig.dataset.at !== k) { fig.dataset.from = fig.dataset.at; fig.dataset.at = k; } pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === k))); note.textContent = W[`note_${say}`]; slide.min = k === 'piece' ? 0 : 1; slide.max = k === 'piece' ? 100 : S.C.L; slide.setAttribute('aria-label', k === 'piece' ? W.slider_growth : W.slider_layer); }
     const val = k === 'piece' ? grow * 100 : n + 1; if (document.activeElement !== slide || run) slide.value = Math.round(val); fig.style.setProperty('--at', `${(((k === 'piece' ? grow * 100 : n) / (k === 'piece' ? 100 : S.C.L - 1)) * 100).toFixed(2)}%`);
     slide.setAttribute('aria-valuetext', k === 'piece' ? `${Math.round(grow * 100)} %` : `${W.layer} ${n + 1} ${W.of} ${S.C.L}`);
     out.layer.textContent = `${n + 1} ${W.of} ${S.C.L}`; out.height.textContent = `${(n + 1) * S.C.height} mm`; out.path.textContent = `${(v / 1000).toFixed(1)} m`; out.speed.textContent = `${rate()} ×`;
     play.textContent = run ? W.pause : W.play;
   }
   // change of view: the camera travels when the print goes on from where it is, else the picture fades out and in
-  function go(k, seconds = 1.8) {
-    if (!S) return; wait = 0; const from = view(), full = v >= end() - 5; if (k === from && !cut) return; let to = v, g = 0;
-    if (k === 'piece') { keep = full ? null : v; to = end(); g = still ? 1 : 0; } else if (from === 'piece' || full) to = keep ?? S.C.begins[k === 'nozzle' ? CLOSE : FIRST] + 40;
+  function go(k, seconds = 1.8, start = false) { // start: the tour begins again with its opening
+    if (!S) return; wait = 0; opening = start; const from = view(), full = v >= end() - 5; if (k === from && !cut) return; let to = v, g = 0;
+    if (k === 'piece') { keep = full ? null : v; to = end(); g = still ? 1 : 0; } else if (start) to = begin(); else if (from === 'piece' || full) to = keep ?? S.C.begins[k === 'nozzle' ? CLOSE : FIRST] + 40;
     const apply = () => { v = to; grow = g; if (k !== 'piece') show = park = 0; else if (still) show = park = 1; S.set(v); };
     if (still || (to === v && from !== 'piece')) { apply(); S.setView(k, still ? 0.001 : seconds); if (still) jump = 1; mark(); return; }
     cut = { t: 0, apply() { apply(); if (k === 'piece') show = park = 1; S.setView(k, 0.001); jump = 1; mark(); } }; fig.classList.add('is-cut');
@@ -30,8 +32,8 @@ export function mountColumn(fig) {
     if (cut) { cut.t += dt; if (cut.apply && cut.t > 0.32) { cut.apply(); cut.apply = null; fig.classList.remove('is-cut'); } else if (cut.t > 0.45) cut = null; return; }
     const k = view(), piece = k === 'piece', soft = (x, to, s) => x + clamp(to - x, -dt / s, dt / s); park = soft(park, piece || v >= end() ? 1 : 0, piece ? 1.1 : 0.7); show = piece ? (park > 0.45 ? soft(show, 1, 2.6) : show) : soft(show, 0, 0.5);
     if (run) {
-      if (piece) { if (show > 0.96) { grow = Math.min(1, grow + dt / 11); if (grow >= 1 && (wait += dt) > 4) { if (tour) go('nozzle'); else run = false; } } }
-      else if (v < end()) { if (park < 0.5) v = Math.min(end(), v + dt * FEED * rate()); if (tour && k === 'nozzle' && (wait += dt) > 16) go('whole', 2.2); }
+      if (piece) { if (show > 0.96) { grow = Math.min(1, grow + dt / 11); if (grow >= 1 && (wait += dt) > 4) { if (tour) go('whole', 1.8, true); else run = false; } } }
+      else if (v < end()) { if (park < 0.5) v = Math.min(end(), v + dt * FEED * rate()); if (tour && (opening || k === 'nozzle') && (wait += dt) > (opening ? OPENING.whole : OPENING.nozzle)) { if (opening) go('nozzle'); else go('whole', 2.2); } }
       else if (tour) { if ((wait += dt) > 0.4) go('piece', 2.6); } else run = false;
     }
     S.set(v);
@@ -54,7 +56,7 @@ export function mountColumn(fig) {
   async function load() {
     try {
       const [{ createColumn }, { createPlan }, pack] = await Promise.all([import('./scene.js'), import('./plan.js'), loadPack(fig.dataset.path, signal)]); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches;
-      S = createColumn(canvas, { dpr: phone ? 1.75 : 2, shadow: 2048, light: phone }, pack); P = createPlan(planC, S.C); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); v = S.C.begins[FIRST] + 330; S.set(v); jump = 1; tick(1e-3); fig.classList.add('is-ready'); mark(); wake(); later = setTimeout(() => { if (!dead) S.prepare(); }, 1200);
+      S = createColumn(canvas, { dpr: phone ? 1.75 : 2, shadow: 2048, light: phone }, pack); P = createPlan(planC, S.C); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); v = begin(); S.set(v); jump = 1; tick(1e-3); fig.classList.add('is-ready'); mark(); wake(); later = setTimeout(() => { if (!dead) S.prepare(); }, 1200);
       fig.column = { S, go, get v() { return v; }, get grow() { return grow; }, get run() { return run; }, quiet() { tour = false; }, tour() { tour = run = true; wait = 0; mark(); }, pause() { tour = run = false; mark(); },
         at(o) { frozen = true; cancelAnimationFrame(raf); raf = 0; tour = run = false; if (o.view) S.setView(o.view, 0.001); if (o.layer) v = S.C.begins[o.layer - 1] + (o.mm ?? 0); if (o.v) v = o.v; const p = o.view === 'piece' || view() === 'piece'; if (p) v = end(); park = p ? 1 : 0; show = p ? (o.show ?? 1) : 0; grow = o.grow ?? 0; jump = 1; tick(1e-3); jump = 1; tick(0.02); },
         step(dt) { frozen = true; cancelAnimationFrame(raf); raf = 0; run = true; tick(dt); },
@@ -64,9 +66,9 @@ export function mountColumn(fig) {
 
   on(play, 'click', () => { if (!S) return; still = false; run = !run; if (run) { tour = true; wait = 0; if (view() === 'piece' && grow >= 1) grow = 0; else if (view() !== 'piece' && v >= end()) { v = S.C.begins[0]; } } else tour = false; mark(); wake(); });
   pills.forEach((b) => on(b, 'click', () => { tour = false; if (!S) return; if (!still) run = true; go(b.dataset.view); wake(); }));
-  on(slide, 'input', () => { if (!S) return; tour = run = false; if (view() === 'piece') { grow = +slide.value / 100; show = Math.max(show, 0.97); park = 1; } else { const n = +slide.value - 1; v = n === S.C.L - 1 ? end() : S.C.ends[n] - 0.01; park = v >= end() ? park : 0; if (still) jump = 1; } wake(); });
+  on(slide, 'input', () => { if (!S) return; tour = run = opening = false; if (view() === 'piece') { grow = +slide.value / 100; show = Math.max(show, 0.97); park = 1; } else { const n = +slide.value - 1; v = n === S.C.L - 1 ? end() : S.C.ends[n] - 0.01; park = v >= end() ? park : 0; if (still) jump = 1; } wake(); });
   let held = null; on(canvas, 'pointerdown', (e) => { if (!S || e.button) return; canvas.setPointerCapture(e.pointerId); held = [e.clientX, e.clientY]; S.stage.user.held = true; });
-  on(canvas, 'pointermove', (e) => { if (!held) return; const dx = e.clientX - held[0], dy = e.clientY - held[1], u = S.stage.user, el = S.views[view()].el; held = [e.clientX, e.clientY]; if (Math.abs(dx) + Math.abs(dy) > 1) tour = false; u.az -= dx * 0.007; u.el = clamp(u.el + dy * 0.004, 0.06 - el, 1.45 - el); u.vaz = -dx * 0.12; u.vel = dy * 0.07; wake(); });
+  on(canvas, 'pointermove', (e) => { if (!held) return; const dx = e.clientX - held[0], dy = e.clientY - held[1], u = S.stage.user, el = S.views[view()].el; held = [e.clientX, e.clientY]; if (Math.abs(dx) + Math.abs(dy) > 1) tour = opening = false; u.az -= dx * 0.007; u.el = clamp(u.el + dy * 0.004, 0.06 - el, 1.45 - el); u.vaz = -dx * 0.12; u.vel = dy * 0.07; wake(); });
   const up = () => { held = null; if (S) S.stage.user.held = false; }; on(canvas, 'pointerup', up); on(canvas, 'pointercancel', up);
   const near = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '600px 0px' }); near.observe(fig);
   const eye = new IntersectionObserver((l) => { vis = l[l.length - 1].isIntersecting; last = 0; wake(); }, { rootMargin: '40px 0px' }); eye.observe(box);

@@ -21,7 +21,7 @@ if (!shot) throw new Error(`clay_column: photo ${photo.src} is not in the repo`)
         <Still poster={poster} narrow={narrow} alt={data.label} sizes="(min-width: 64rem) 75rem, 100vw" loading="eager" media="(max-width: 40rem)" />
         <canvas aria-hidden="true"></canvas>
       </div>
-      <p class="note" data-out="note">{words.note_whole}</p>
+      <p class="note" data-out="note">{words.note_start}</p>
       <div class="plan">
         <canvas aria-hidden="true"></canvas>
         <p class="key"><span class="c">{words.plan_now}</span><span class="g">{words.plan_next}</span></p>
@@ -40,7 +40,7 @@ if (!shot) throw new Error(`clay_column: photo ${photo.src} is not in the repo`)
     <div class="bar" data-keys>
       <button type="button" data-act="play">{words.pause}</button>
       <div class="line">
-        <input type="range" min="1" max="151" step="1" value="138" aria-label={words.slider_layer} />
+        <input type="range" min="1" max="151" step="1" value="142" aria-label={words.slider_layer} />
         <p class="ends" aria-hidden="true"><span class="l">{words.layer_from}</span><span class="l">{words.layer_to}</span><span class="w">{words.growth_from}</span><span class="w">{words.growth_to}</span></p>
       </div>
       <div class="views" role="group" aria-label={words.views}>
@@ -65,7 +65,7 @@ if (!shot) throw new Error(`clay_column: photo ${photo.src} is not in the repo`)
 </script>
 
 <style>
-  .column-fig { margin: 0; min-width: 0; container-type: inline-size; --at: 91%; }
+  .column-fig { margin: 0; min-width: 0; container-type: inline-size; --at: 94%; }
   .top { --panel: clamp(17rem, 38cqw, 25rem); --plan: min(var(--panel), 75cqw - 13rem); }
   .clip { display: none; }
   .is-still .live3d { display: none; }
@@ -95,6 +95,7 @@ if (!shot) throw new Error(`clay_column: photo ${photo.src} is not in the repo`)
   .photo p { margin: .45rem 0 0; font-size: .875rem; color: var(--muted); }
   [data-at='piece'] .photo { opacity: 1; transition: opacity .5s .25s; }
   [data-at='piece'] .plan { opacity: 0; transition: opacity .25s; }
+  [data-at='whole'][data-from='nozzle'] .plan { transition-delay: .6s; } /* the camera moves out first, so that the plan does not stand on the clay */
   .top::after { content: ''; position: absolute; inset: auto 0 0; height: 26%; pointer-events: none; opacity: 0; transition: opacity .5s; background: linear-gradient(transparent, rgb(0 0 0 / .82) 78%); }
   .plan, .read, .note { z-index: 1; }
   .read { position: absolute; right: 1rem; bottom: 1rem; width: var(--panel); margin: 0; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 1rem; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; transition: opacity .45s .25s; }

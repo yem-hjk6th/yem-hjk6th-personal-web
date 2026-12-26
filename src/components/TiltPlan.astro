@@ -18,6 +18,7 @@ const tall = narrow ? await getImage({ src: narrow, width: 960, format: 'webp', 
         <button type="button" data-view="robot" aria-pressed="false">{words.view_robot}</button>
         <button type="button" data-view="dome" aria-pressed="true">{words.view_dome}</button>
       </div>
+      <div class="cut" aria-hidden="true"><svg><line /><circle r="2.5" /></svg><span>{words.cuts_here}</span></div>
     </div>
     <dl class="nums">
       <div class="t"><dt>{words.now_tilt}</dt><dd data-out="tilt">0°</dd></div>
@@ -32,7 +33,7 @@ const tall = narrow ? await getImage({ src: narrow, width: 960, format: 'webp', 
     <label class="weight"><span>{words.weight} <b data-out="weight">0%</b></span><input type="range" min="0" max="100" step="1" value="0" /></label>
   </div>
   <div class="trace" data-keys>
-    <p><span class="p">{words.tilt}</span><span class="l">{words.learned}</span><span class="s">{words.slope}</span><span class="b">{words.blocked}</span></p>
+    <p><span class="p">{words.tilt}</span><span class="l">{words.learned}</span><span class="s">{words.slope}</span><i></i><span class="c">{words.cuts}</span><span class="b">{words.blocked}</span></p>
     <div><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1" step="1" value="0" aria-label={words.along} /></div>
   </div>
   <div class="learn"><p class="before">{words.learn_hint}</p><p class="after">{words.learn_note}</p><p class="after state" data-out="learn"></p></div>
@@ -61,6 +62,12 @@ const tall = narrow ? await getImage({ src: narrow, width: 960, format: 'webp', 
   .stage canvas:active { cursor: grabbing; }
   .is-live .stage canvas { opacity: 1; }
   .is-live .poster { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .cut { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; } /* names the contact while the edge of the nozzle stands in the layer below */
+  .cut:global(.is-on) { opacity: 1; }
+  .cut svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cut line { stroke: var(--ink); stroke-width: 1.5; }
+  .cut circle { fill: var(--ink); }
+  .cut span { position: absolute; left: 1rem; bottom: .6rem; font-size: .9375rem; font-weight: 600; line-height: 1.3; white-space: nowrap; text-shadow: 0 0 8px #000, 0 0 3px #000; }
   .views, .ctl, .trace, .nums, .learn { visibility: hidden; } /* they keep their place while the 3D part loads */
   .is-live :is(.views, .ctl, .trace, .nums, .learn) { visibility: visible; }
   .views { position: absolute; left: 0; top: .25rem; display: flex; gap: .4rem; }
@@ -81,6 +88,8 @@ const tall = narrow ? await getImage({ src: narrow, width: 960, format: 'webp', 
   .trace .l::before { border-color: var(--ink); border-top-width: 1.5px; }
   .trace .s::before { border-top: 2px dotted var(--ink); }
   .trace .b::before { border: 0; height: 11px; background: repeating-linear-gradient(-45deg, rgb(242 242 242 / .42) 0 1.2px, transparent 1.2px 4.2px); }
+  .trace .c::before { border: 0; height: 11px; background: repeating-linear-gradient(45deg, rgb(242 242 242 / .42) 0 1.2px, transparent 1.2px 4.2px); }
+  .trace i { flex: 0 0 100%; height: 0; } /* the curves in one row, what rules a tilt out in the next: nothing moves when the learned tilt joins the first */
   .trace div { position: relative; height: 7rem; }
   .trace canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .trace input { position: absolute; inset: 0 0 0 34px; width: calc(100% - 34px); height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
@@ -104,7 +113,9 @@ const tall = narrow ? await getImage({ src: narrow, width: 960, format: 'webp', 
     .ctl { grid-template-columns: auto auto minmax(0, 1fr); gap: .6rem .5rem; }
     .weight { grid-column: 1 / -1; margin: 0; }
     .views button { padding: 0 .85rem; font-size: .875rem; }
+    .cut span { left: .25rem; font-size: .875rem; }
     .nums { position: static; width: auto; grid-template-columns: 1fr 1fr; gap: .6rem 1.25rem; align-items: end; margin-top: .75rem; }
     .learn .state { min-height: 2.8em; }
   }
+  @container (max-width: 25rem) { .trace i { display: none; } .trace .l { display: inline; visibility: hidden; } .is-learning .trace .l { visibility: visible; } } /* no room for three curves in a row: the learned tilt has its place from the start */
 </style>

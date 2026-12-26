@@ -1,6 +1,6 @@
 // One bead printed at a constant or a controlled robot speed. The controller follows the update rule of the public ROS 2 port
 // (src/cl_controller/cl_controller/law.py, gated integral) on a straight line with one camera; the process is simplified:
-// width = W (v_ref q / v)^a, q = pellet feed relative to normal.
+// width = W (v_ref q / v)^a, q = plastic flow relative to normal.
 export const P = { W: 5.25, vRef: 12, a: 0.72, every: 0.25, dead: 0.02, step: 0.4, vMax: 30, vMin: 3.6, lag: 0.28, near: 12.5, far: 24.5, delay: 0.057 };
 const DS = 0.5, KEEP = 640; // bins of 0.5 mm, 320 mm of bead
 

@@ -39,8 +39,8 @@ export interface StairBuildData { poster: string; narrow_poster: string; label: 
 export interface FourPairsData extends PrintCellData { model: string; cages: string }
 export interface WoodBendData {
   poster: string; middle_poster: string; narrow_poster: string; label: string; caption: string; legend?: string;
-  words: Record<'views' | 'play' | 'pause' | 'slider' | 'choose' | 'humidity' | 'mist' | 'on' | 'off' | 'mist_axis' | 'humidity_axis' | 'time' | 'radii' | 'curvature' | 'eye' | 'measured' | 'difference' | 'none' | 'none_text', string>
-    & { steps: Record<string, { name: string; text: string }>; parts: Record<string, string>; models: Record<string, string>; short: Record<string, string> };
+  words: Record<'views' | 'play' | 'pause' | 'slider' | 'choose' | 'humidity' | 'mist' | 'on' | 'off' | 'mist_axis' | 'humidity_axis' | 'drawn' | 'time' | 'radii' | 'curvature' | 'eye' | 'measured' | 'difference' | 'none' | 'none_text', string>
+    & { steps: Record<string, { name: string; start?: string; text: string }>; parts: Record<string, string>; models: Record<string, string>; short: Record<string, string> };
 }
 export interface BellowsFoldData { poster: string; middle_poster: string; narrow_poster: string; label: string; caption: string; states: { fold: number; base: number; load: number }[]; words: Record<string, string> & { steps: Record<string, { name: string; text: string }> } }
 export interface CloudTestData { data: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> & { kinds: Record<string, { name: string; text: string }>; nets: string[]; plural: Record<string, string> } }
@@ -63,9 +63,10 @@ export interface ResolvedImage extends MediaImage {
 }
 
 const PREFIX = '../assets/media/';
-// Eager imports can emit unused images. Keep these model and print-head photos local.
+// Eager imports can emit unused images. Keep these model and print-head photos local, and the Section X sheet with its old legend (section_x_explosion.jpg is the part that is shown).
 const raster = import.meta.glob<ImageMetadata>([
   '../assets/media/**/*.{jpg,jpeg,png,webp,avif}',
+  '!../assets/media/student-work/section_x_explosion_legend.jpg',
   '!../assets/media/vision-guided-pellet-extrusion/photo_extruder_hopper_on_robot.jpg',
   '!../assets/media/vision-guided-pellet-extrusion/photo_head_earlier_cage_on_robot.jpg',
 ], { eager: true, import: 'default' });

@@ -1,4 +1,6 @@
 // The five groups of the corner bay, each opened up on its own.
+/** What is made of what: the names that stand in the film while the finished stair is seen without walls and roof (s from, s to). */
+export const NAMED = { from: 12.5, to: 14.7, names: { tread2: [[505, 31, 298], 1, -0.03], box2: [[414, -9.6, 266], 1, 0.02], clt: [[31, 185, 120.5], -1], post: [[-27, 147, 330], -1] } };
 /** Each group opened up: the view on it, how far its layers part (x, y, z), and the names that are shown: point on the part, side of the picture, shift down (share of the height). */
 export const GROUPS = {
   ground: { cam: [199, 102, -100, -128, 31, Math.log(886), 9, 0.9], thin: [250, 70, -104, Math.log(790)], by: { tile: [0, 0, 112], grid: [0, 0, 62], slab: [0, 0, 10], wool: [0, 0, -38], vapor: [0, 0, -72], mud: [0, 0, -106], mat: [0, -20, -106], pipe: [0, -44, -106], foot: [0, 0, -156] },

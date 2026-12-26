@@ -42,7 +42,7 @@ export function createStairScene(canvas, quality) {
     [at('stringer') + 0.9, 34, 246, 66, -52, 20, 440, 1.15], [at('stringer') + 2.9, 14, 240, 56, -55, 16, 350, 1.1], [at('stringer') + 4.6, 62, 262, 78, -56, 22, 520, 1.15],
     [at('panel_1') + 1.1, 100, 410, 128, -44, 27, 500, 1.2], [at('panel_1') + 3.2, 112, 430, 138, -40, 25, 420, 1.2], [at('panel_2') + 1.4, 150, 420, 138, -33, 26, 450, 1.2], [at('panel_2') + 2.8, 162, 430, 142, -30, 24, 390, 1.2],
     [at('steps') + 0.6, 56, 160, 30, -58, 30, 340, 1.05], [at('steps') + 3.2, 56, 196, 50, -60, 29, 340, 1.05], [at('steps') + 7.6, 58, 296, 104, -62, 26, 430, 1.05], [steps.steps[1], 66, 300, 100, -68, 24, 560, 1.1],
-    [at('flight_2') + 3.4, 118, 276, 128, -100, 21, 810, 0.98], [total, 130, 258, 114, -127, 21, 915, 1.08],
+    [at('flight_2') + 3.4, 118, 276, 128, -106, 22.6, 815, 0.98], [total, 126, 262, 116, -148, 27, 940, 1.18], // the finished stair as the showcase stair in ../parallel/: 27 degrees from above, 58 degrees between the view and the flights
   ]);
 
   const C = { light: new Color(0xe2d0ae), dark: new Color(0xb3966d), end: new Color(0x9a784f), au: new Color(0xf0b93a) }, CW = { light: new Color(0xc3b59f), dark: new Color(0x93866f), end: new Color(0x8f7650) }, walls = { left: { value: 1 }, back: { value: 1 }, right: { value: 1 } }, geo = {}, items = [], grow = { value: 0 };

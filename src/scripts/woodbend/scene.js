@@ -174,7 +174,7 @@ export function createWoodScene(canvas, quality) {
     prediction: { target: new Vector3(-18, 0, 98), az: -1.97, el: 0.17, dist: 545, reach: 230, span: [330, 300] },
   };
   const PHONE = { chamber: { target: new Vector3(64, 0, 120), dist: 930 }, wide: { target: new Vector3(0, -240, 90), dist: 1180 }, close: { target: new Vector3(-22, 0, 106), dist: 830 }, front: { target: new Vector3(-62, 0, 126), dist: 1010 }, prediction: { target: new Vector3(-26, 0, 92), dist: 400 } }; // portrait pictures: closer
-  const S = { step: 'chamber', hours: 0, out: 0, pull: 0, held: 0, rh: 89.2, on: true, model: 112, ring: 0, room: 0 }, cur = { target: VIEW.chamber.target.clone(), az: VIEW.chamber.az, el: VIEW.chamber.el, dist: VIEW.chamber.dist, fov: 30, fit: 1.35 }, from = { target: new Vector3(), az: 0, el: 0, dist: 0 }, V1 = { target: new Vector3() };
+  const S = { step: 'chamber', hours: 0, out: 0, pull: 0, held: 0, rh: 89.2, read: 89.2, wet: 0, on: true, model: 112, ring: 0, room: 0 }, cur = { target: VIEW.chamber.target.clone(), az: VIEW.chamber.az, el: VIEW.chamber.el, dist: VIEW.chamber.dist, fov: 30, fit: 1.35 }, from = { target: new Vector3(), az: 0, el: 0, dist: 0 }, V1 = { target: new Vector3() };
   let fly = 1, pace = 1, clock = 0, sway = 0, tick = 0, shown = '', signal = { sense: -1, switch: -1, power: -1 }; const near = (v, to, k) => { const n = v + (to - v) * k; return Math.abs(n - to) < 1e-4 ? to : n; }, move = (v, to, d) => v + clamp(to - v, -d, d);
 
   const turnIn = () => smooth((S.hours - 0.15) / 1.05); // share of the way from the webcam's side to the front of the strips
@@ -186,8 +186,8 @@ export function createWoodScene(canvas, quality) {
     stage, S, views: [VIEW, PHONE],
     get flying() { return fly < 1; },
     go(step, seconds = 1.8) { const u = stage.user; S.step = step; const v = look(); from.target.copy(cur.target); from.dist = cur.dist / u.zoom; from.el = cur.el + u.el; from.az = cur.az + u.az; from.az = v.az + Math.atan2(Math.sin(from.az - v.az), Math.cos(from.az - v.az)); u.az = u.el = u.vaz = u.vel = 0; u.zoom = 1; fly = 0; pace = 1 / Math.max(0.01, seconds + Math.abs(from.az - v.az) * 0.3); },
-    humidity(dt) { // illustrative: the box loses moisture slowly, the mist brings it back
-      tick += dt; S.room += dt; if (tick > 1) { tick = 0; S.on = S.rh < 90 ? true : S.rh > 91.6 ? false : S.on; signal.sense = 0; } S.rh += dt * (S.on ? 0.44 : -0.42); return S;
+    humidity(dt) { // illustrative, but by the rule in the text: a reading below 90% starts the mist, one of 90% or more stops it. The mist needs some seconds to spread and to fade, so the curve swings about the limit
+      tick += dt; S.room += dt; if (tick > 1) { tick = 0; S.read = Math.round(S.rh * 10) / 10; S.on = S.read < 90; signal.sense = 0; } S.wet = move(S.wet, S.on ? 1 : 0, dt / 5); S.rh += dt * lerp(-0.42, 0.44, S.wet); return S;
     },
     strip: (i) => six[i], held, guess,
     edge(i, s, d) { const [x, z, a] = bend(s, six[i].k, LEAN[i]), g = six[i].g.position; return [g.x + x - Math.cos(a) * d, g.y - WIDE / 2, TOP + z - Math.sin(a) * d]; }, // on the edge that faces the webcam, d mm from the glass fibre
@@ -197,13 +197,13 @@ export function createWoodScene(canvas, quality) {
       G.box.show.value = 1 - smooth((S.out - 0.14) / 0.42); G.elec.show.value = 1 - smooth(S.out / 0.3); G.tanks.show.value = 1 - smooth(S.out / 0.3); G.box.g.position.z = lid * 240; G.six.show.value = away < 0.995 ? 1 : 0; G.pair.show.value = here > 0.005 ? 1 : 0; G.six.g.position.x = -820 * away; G.pair.g.position.x = 620 * (1 - here); G.sheet.show.value = smooth((S.out - 0.45) / 0.5);
       if (stepIs('bending')) S.turned = turnIn(); const bendU = S.turned ?? 0; S.camOn = near(S.camOn ?? 0, stepIs('bending') ? 1 : 0, k(4)); G.cam.show.value = S.camOn * smooth((S.out - 0.4) / 0.4) * (1 - smooth((bendU - 0.45) / 0.35)); Object.values(G).forEach((q) => { q.g.visible = q.show.value > 0.004; const dark = q.show.value > 0.4; if (dark !== q.dark) { q.dark = dark; q.cast.forEach((o) => { o.castShadow = dark; }); } const solid = q.show.value > 0.85; if (solid !== q.solid) { q.solid = solid; q.mats.forEach((m) => { m.depthWrite = solid; }); } });
       // strips
-      S.row = row; const t = S.hours * row, late = stepIs('bending') ? smooth((S.hours - 0.25) / 0.5) : 0, all = stepIs('bending') ? smooth((S.hours - 3.0) / 0.6) : 0; S.arc = near(S.arc ?? 0, late, k(5)); S.ring = near(S.ring, stepIs('bending') ? clamp(0.10 * late + 0.9 * all) : 0, k(4));
+      S.row = row; const t = S.hours * row, late = stepIs('bending') ? smooth((S.hours - 0.25) / 0.3) : 0, all = stepIs('bending') ? smooth((S.hours - 3.0) / 0.6) : 0; S.arc = near(S.arc ?? 0, late, k(5)); S.ring = near(S.ring, stepIs('bending') ? clamp(0.10 * late + 0.9 * all) : 0, k(4));
       six.forEach((q, i) => { q.k = curvature(i, t); q.g.position.set(lerp(INSIDE[i][0], X[i], row), lerp(INSIDE[i][1], 0, row), 0); q.s.set(q.k, LEAN[i]); q.r.set(q.k, LEAN[i], { arc: S.arc * (1 - smooth(S.pair * 5)), sweep: S.ring, spoke: all * S.arc }); });
       S.held = near(S.held, pairOn && here > 0.86 ? 1 : pairOn ? S.held : 0, k(2.6)); held.k = S.held / MEASURED; held.s.set(held.k, 0.01); held.r.set(held.k, 0.01, { arc: S.pair * smooth(S.held * 3), sweep: smooth((S.held - 0.8) / 0.2) * 0.8, spoke: S.pair * smooth((S.held - 0.9) / 0.1) });
       const want = S.model ? 1 / S.model : 0; guess.on = near(guess.on, S.model ? 1 : 0, k(6)); guess.k = near(guess.k, S.held > 0.35 ? want : 0, k(3.4)); if (Math.abs(guess.k - want) < 2e-6) guess.k = want; guess.s.set(guess.k, 0.01); const gA = G.pair.show.value * guess.on * smooth(S.held * 2.5); guess.m.opacity = 0.5 * gA; guess.s.mesh.visible = gA > 0.02; guess.r.set(guess.k, 0.01, { arc: gA, sweep: smooth((S.held - 0.8) / 0.2) * 0.8 * clamp(guess.k * 900 - 0.6), spoke: gA * smooth((S.held - 0.9) / 0.1) });
       // chamber loop
       const live = stepIs('chamber') ? 1 : 0; if (moving || instant) { for (const n of ['sense', 'switch', 'power']) if (signal[n] >= 0) { signal[n] += dt * (n === 'sense' ? 1.7 : n === 'switch' ? 4 : 2); if (signal[n] > 1.1) { signal[n] = -1; if (n === 'sense') signal.switch = 0; else if (n === 'switch' && S.on) signal.power = 0; } } breathe(Math.min(dt, 0.05), S.on ? live : 0); }
-      wires.forEach((w) => { w.u.value = w.key === 'sense' ? (signal.sense < 0 ? -1 : 1 - signal.sense) : signal[w.key] ?? -1; }); ledM.emissiveIntensity = S.on ? 3 : 0.05; const a = S.rh - 0.7, b = S.rh + 0.7, txt = `${a.toFixed(1)}${b.toFixed(1)}${S.on}`; if (txt !== shown && G.elec.g.visible) { shown = txt; screen(a, b, S.on); }
+      wires.forEach((w) => { w.u.value = w.key === 'sense' ? (signal.sense < 0 ? -1 : 1 - signal.sense) : signal[w.key] ?? -1; }); ledM.emissiveIntensity = S.on ? 3 : 0.05; const a = S.read - 0.7, b = S.read + 0.7, txt = `${a.toFixed(1)}${b.toFixed(1)}${S.on}`; if (txt !== shown && G.elec.g.visible) { shown = txt; screen(a, b, S.on); }
       const open = smooth((S.out - 0.75) / 0.25) * smooth((fly - 0.55) / 0.45); sight.set(G.cam.show.value * open, stepIs('bending') ? open * (0.35 + 0.65 * (1 - bendU)) : 0);
       // camera and light
       const v1 = look(); fly = instant ? 1 : Math.min(1, fly + dt * pace); const e = fly * fly * fly * (fly * (6 * fly - 15) + 10); for (const q of ['az', 'el', 'dist']) cur[q] = lerp(fly < 1 ? from[q] : v1[q], v1[q], e); if (fly >= 1) cur.target.copy(v1.target); else cur.target.lerpVectors(from.target, v1.target, e);
@@ -221,7 +221,7 @@ export function createWoodScene(canvas, quality) {
     async warm() { Object.values(G).forEach((q) => { q.g.visible = true; }); await stage.renderer.compileAsync(scene, stage.camera); await eye.warm(); await lens.warm(); },
     dispose() { oT.dispose(); puff.dispose(); lines.forEach((m) => m.dispose()); eye.dispose(); lens.dispose(); contact.dispose(); stage.dispose(); },
   };
-  const V = new Vector3(); screen(S.rh - 0.7, S.rh + 0.7, true); for (let i = 0; i < 240; i++) breathe(1 / 40, i < 170 ? 1 : 0.6);
+  const V = new Vector3(); screen(S.read - 0.7, S.read + 0.7, true); for (let i = 0; i < 240; i++) breathe(1 / 40, i < 170 ? 1 : 0.6);
   return api;
 }
 export { HOURS };

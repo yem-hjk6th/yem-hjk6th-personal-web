@@ -24,9 +24,9 @@ syntax error. Each project carries a short `meta` (`place`, `role`) for the
 listing's metadata line, and may link papers with
 `publications: [<id>]`, using the `id` of an entry in `publications.yaml`.
 
-The hero and the figures are drawn by code. No stock images are used. One figure
-contains geometry of a third party: the KUKA KR 120 on the systems page (see
-the license table).
+The hero and the figures are drawn by code. Two things come from a third party:
+the KUKA KR 120 on the systems page and the photograph of the sky in the film of
+the Cixi bid (see the license table).
 
 ## Live figures
 
@@ -36,6 +36,8 @@ and the data it needs in `public/media/<slug>/`. `src/scripts/printcell/stage.js
 gives all of them the same lights, camera and renderer. In `content/projects.yaml`
 a figure stands under the project's `media` (it then opens the page) or in a story
 section; `media.lead_section: <section id>` lifts the figure of a section to the top.
+A section with `parts` shows several parts of one project under one heading, each with a
+smaller heading, an address (`#<part id>`) and a figure of its own.
 
 - **Still picture:** the first live picture, one for laptops (`poster`) and one for
   phones (`narrow_poster`), so nothing jumps when the 3D view takes over. Without
@@ -223,6 +225,7 @@ contact form; contact is the links in `content/profile.yaml`.
 | [React Bits](https://github.com/DavidHDev/react-bits) components | MIT + Commons Clause | See below |
 | [animate](https://github.com/cth9191/animate) | MIT | Used offline to render the hero video; no code from it ships with the site |
 | KUKA KR 120 meshes from [kroshu/kuka_robot_descriptions](https://github.com/kroshu/kuka_robot_descriptions) | Apache 2.0 | Reduced and repacked in `public/media/system-design/rail/cell.bin`; license text and changes in `LICENSE.txt` beside it |
+| Sky photograph [Mud Road (Pure Sky)](https://polyhaven.com/a/mud_road_puresky) by Sergey Rudavin and Jarod Guest, Poly Haven | CC0 1.0 | Darkened and tinted; the clouds in `public/media/hsr-station-competitions/cixi_rain*.mp4` and their still pictures |
 | Archivo | SIL Open Font License 1.1 | © 2020 The Archivo Project Authors, via `@fontsource-variable/archivo` |
 | Living Column photo (`src/assets/media/living-column/`) | Not an open licence; used on this site with Ye's approval | Credited on the page as "Photo: CT .lab, University of Virginia, 2025". Do not reuse it elsewhere without asking the lab |
 

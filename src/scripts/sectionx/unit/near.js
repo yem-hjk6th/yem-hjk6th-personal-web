@@ -20,4 +20,4 @@ const VIEWS = {
 const TALL = Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, { ...v, ...v.tall }]));
 export const near = (k, slim) => (slim ? TALL : VIEWS)[k];
 /** the time of the film at which all layers are out: a near view that is left goes back there */
-export const HOLD = 9.5;
+export const HOLD = 7.6;

@@ -68,8 +68,8 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
 
 <style>
   .str-fig { margin: 0; min-width: 0; container-type: inline-size; --wood: #d0a878; }
-  .frame { position: relative; }
-  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .frame { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); } /* the words share the cell of the picture and never change their position value (see OneLine.astro) */
+  .stage { grid-area: 1 / 1; position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
   .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage :global(.poster) { object-fit: cover; }
   .stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .6s; }
@@ -78,7 +78,9 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
   .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
   .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 auto auto 0; width: 70%; height: 42%; pointer-events: none; background: radial-gradient(100% 100% at 0 0, rgb(0 0 0 / .8), rgb(0 0 0 / .5) 45%, transparent 78%); }
   .tags, .feet { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+  .str-fig:not(.is-ready) :is(.tags, .feet) { visibility: hidden; } /* they stand in the corner until the first live picture has placed them */
   .tags :global(span) { position: absolute; left: 0; top: 0; width: max-content; padding: 0 5px; border-radius: 4px; font-size: .875rem; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; will-change: transform; }
+  .tags :global(.axis) { white-space: pre; }
   .tags :global(.blue) { color: var(--blue); }
   .tags :global(.r) { font-size: 1rem; font-weight: 700; background: rgb(0 0 0 / .55); }
   button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
@@ -89,7 +91,7 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
   .feet :global(button)::before { content: ''; position: absolute; inset: -26px -4px -6px; } /* the clamp above the number belongs to the target */
   .feet :global(i) { font-style: normal; }
   .feet :global(button[aria-pressed='true']) { color: var(--blue); font-weight: 700; }
-  .facts { position: absolute; z-index: 2; left: 1.1rem; top: 4.3rem; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+  .facts { position: relative; z-index: 2; grid-area: 1 / 1; align-self: start; justify-self: start; margin: 4.3rem 0 0 1.1rem; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
   .facts p { margin: 0; font-size: .9375rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
   .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; font-variation-settings: 'wdth' 92; }
   .vals :global(span) { white-space: nowrap; margin-right: 1.1rem; }
@@ -135,7 +137,7 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
     .play { grid-area: 1 / 2; min-width: 4.2rem; }
     .stage { grid-area: 2 / 1 / auto / -1; }
     .stage::before { content: none; }
-    .facts { grid-area: 3 / 1 / auto / -1; position: static; }
+    .facts { grid-area: 3 / 1 / auto / -1; justify-self: stretch; margin: 0; }
     .facts .name { font-size: 1.0625rem; }
     .vals :global(span) { margin-right: .7rem; }
     .vals :global(i) { display: none; }

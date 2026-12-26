@@ -1,0 +1,90 @@
+---
+// The big sheet of a project as something to walk through (`sheet_walk:` in projects.yaml): drag, zoom, places, full screen. A plain canvas draws it from
+// tiles (public/media/<path>/<size>/<column>_<row>.webp, made by the sheet's own scripts); only the tiles that are looked at are loaded.
+// Code: ../scripts/sheetwalk/. The still pictures (wide and upright) are the first live picture; without JavaScript they stay, with a link to the sheet as one picture.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+interface Props {
+  data: { path: string; label: string; caption: string; legend?: string; from: number; places: { name: string; at: number[] }[]; words: { in: string; out: string; full: string; unfull: string; places: string; keys: string; shown: string; link: string } };
+  poster: ImageMetadata;
+  narrow: ImageMetadata;
+}
+const { data, poster, narrow } = Astro.props;
+const { words } = data, base = `/media/${data.path}/`;
+---
+<figure class="sheet-walk" data-sheet-walk data-base={base} data-from={data.from} data-words={JSON.stringify(words)}>
+  <div class="stage" role="group" aria-label={`${data.label} ${words.keys}`}>
+    <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 42.5rem)" sizes="(min-width: 64rem) 75rem, 100vw" />
+    <canvas aria-hidden="true"></canvas>
+    <div class="on" data-keys="2d">
+      <button type="button" class="full" data-act="full" aria-label={words.full} aria-pressed="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path class="in" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" /><path class="out" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" /></svg>
+      </button>
+      <button type="button" data-act="in" aria-label={words.in}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg></button>
+      <button type="button" data-act="out" aria-label={words.out}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" /></svg></button>
+    </div>
+  </div>
+  <div class="tools" data-keys="2d">
+    <div class="strip" aria-hidden="true" style={`background-image:url(${base}ground.webp)`}><i></i></div>
+    <div class="places" role="group" aria-label={words.places}>
+      {data.places.map((p) => <button type="button" data-place={JSON.stringify(p.at)} aria-pressed="false">{p.name}</button>)}
+    </div>
+  </div>
+  <p class="sr-only" data-out="read" aria-live="polite"></p>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <noscript><p class="whole"><a href={`${base}sheet.webp`}>{words.link}</a></p><style is:inline>.sheet-walk :is(.tools, .on) { display: none !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountSheetWalk } from '../scripts/sheetwalk/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-sheet-walk]')].map(mountSheetWalk);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .sheet-walk { margin: 0; min-width: 0; container-type: inline-size; }
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage:focus-visible { outline-offset: -3px; border-radius: 10px; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .5s; cursor: grab; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-live .stage > canvas { opacity: 1; }
+  .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .5s; } /* it leaves only when the live picture stands on it */
+  .on, .tools { visibility: hidden; }
+  .is-live :is(.on, .tools) { visibility: visible; }
+  .is-off :is(.on, .tools) { display: none; }
+  .on { position: absolute; top: .9rem; right: .9rem; display: grid; gap: .5rem; }
+  .on button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: rgb(0 0 0 / .66); }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .full .out, .full[aria-pressed='true'] .in { display: none; } .full[aria-pressed='true'] .out { display: inline; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; white-space: nowrap; }
+  button:hover { border-color: var(--ink); }
+  .tools { margin-top: .75rem; display: grid; gap: .8rem; }
+  .strip { position: relative; aspect-ratio: 1660 / 448; background: #000 center / 100% 100% no-repeat; border-radius: 6px; overflow: hidden; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .strip i { position: absolute; border: 2px solid var(--gold); border-radius: 4px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .52); min-width: 10px; min-height: 10px; }
+  .places { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .places button { padding: 0 1.05rem; }
+  .places button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .whole { margin: .75rem 0 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  /* full screen: the sheet takes the window, the small sheet and the places stay below it */
+  .sheet-walk:fullscreen, .sheet-walk:global(.is-full) { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #000; padding: 0 1.25rem 1rem; margin: 0; width: 100%; }
+  .sheet-walk:global(.is-full) { position: fixed; inset: 0; z-index: 100; }
+  .sheet-walk:is(:fullscreen, :global(.is-full)) .stage { aspect-ratio: auto; border-radius: 0; margin-inline: -1.25rem; }
+  .sheet-walk:is(:fullscreen, :global(.is-full)) .stage > canvas { touch-action: none; }
+  .sheet-walk:is(:fullscreen, :global(.is-full)) .tools { grid-template-columns: minmax(12rem, 24rem) minmax(0, 1fr); align-items: center; }
+  .sheet-walk:is(:fullscreen, :global(.is-full)) figcaption { display: none; }
+  @media (min-width: 64rem) { .sheet-walk:not(:fullscreen, :global(.is-full)) { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } }
+  @media (max-width: 42.5rem) {
+    .stage { aspect-ratio: 4 / 5; }
+    .places button { padding: 0 .85rem; }
+    .sheet-walk:is(:fullscreen, :global(.is-full)) .tools { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+    .sheet-walk:is(:fullscreen, :global(.is-full)) .places { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  }
+</style>

@@ -5,7 +5,7 @@ import type { ImageMetadata } from 'astro';
 import Still from './Still.astro';
 import FigureText from './FigureText.astro';
 import PartsList from './PartsList.astro';
-import { GROUPS } from '../scripts/parallel/groups.js';
+import { GROUPS, NAMED } from '../scripts/parallel/groups.js';
 import { BY } from '../scripts/parallel/parts.js';
 interface Props {
   poster: ImageMetadata;
@@ -14,7 +14,7 @@ interface Props {
 }
 const { data, poster, narrow } = Astro.props;
 const { words } = data;
-const named = Object.values(GROUPS).map(({ names }) => Object.keys(names).map((id) => (BY as Record<string, { num: number }>)[id].num)); // the parts with a name in the picture, group by group: the list below a small figure keeps the height of the longest one
+const named = [...Object.values(GROUPS), NAMED].map(({ names }) => Object.keys(names).map((id) => (BY as Record<string, { num: number }>)[id].num)); // the parts with a name in the picture, group by group: the list below a small figure keeps the height of the longest one
 ---
 <figure class="parallel" data-parallel data-words={JSON.stringify(words)} data-named={JSON.stringify(named)}>
   <div class="stage" role="group" aria-label={data.label}>

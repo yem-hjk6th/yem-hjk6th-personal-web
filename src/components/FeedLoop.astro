@@ -1,5 +1,5 @@
 ---
-// Two simulated beads with the same pellet feed (`feed_loop:` in projects.yaml): constant robot speed, and speed corrected from
+// Two simulated beads with the same plastic flow (`feed_loop:` in projects.yaml): constant robot speed, and speed corrected from
 // the camera's width reading. Update rule: ../scripts/feedloop/sim.js, checked against law.py of the public ROS 2 port.
 import FigureText from './FigureText.astro';
 import Still from './Still.astro';
@@ -13,7 +13,7 @@ const { words } = data;
     {[['left', 'w0', 'v0'], ['right', 'w1', 'v1']].map(([k, w, v]) => (
       <div class={k}>
         <p>{words[k]}</p>
-        <dl><div class="w"><dt>{words.width}</dt><dd data-out={w}>5.3 mm</dd></div><div><dt>{words.speed}</dt><dd data-out={v}>12.0 mm/s</dd></div></dl>
+        <dl><div class="w"><dt>{words.width}</dt><dd data-out={w}>5.3 mm</dd></div><div class="v"><dt>{words.speed}</dt><dd data-out={v}>12.0 mm/s</dd></div></dl>
       </div>
     ))}
   </div>
@@ -47,6 +47,8 @@ const { words } = data;
   .lanes dt { color: var(--muted); font-size: .875rem; line-height: 1.3; }
   .lanes dd { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; white-space: nowrap; }
   .lanes .w dd { color: var(--gold); }
+  .lanes .v { min-width: 6.75rem; }
+  .lanes .v::after { content: ''; display: block; height: 4px; margin-top: .3rem; border-radius: 2px; background: linear-gradient(var(--ink), var(--ink)) 0 / calc(var(--p, .667) * 100%) 100% no-repeat, var(--rule); } /* the speed as a bar, two thirds are the normal speed: the robot with feedback is seen to slow down */
   .scene { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent); }
   .scene canvas, .scene :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .scene :global(.poster) { object-fit: cover; }
@@ -69,7 +71,8 @@ const { words } = data;
   @media (scripting: none) { .lanes, .ctl, .trace { display: none; } }
   @container (max-width: 40rem) {
     .scene { aspect-ratio: 1; }
-    .lanes dl { display: block; } .lanes dl div { display: flex; gap: .5rem; align-items: baseline; } .lanes .right dl div { justify-content: flex-end; }
+    .lanes dl { display: block; } .lanes dl div { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: baseline; } .lanes .right dl div { justify-content: flex-end; }
+    .lanes .v::after { flex: none; width: 100%; }
     .lanes dd { font-size: 1rem; }
   }
   @container (max-width: 23rem) { /* the smallest phones: both headings on one line, each reading below its name */

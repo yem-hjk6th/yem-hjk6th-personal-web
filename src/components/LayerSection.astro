@@ -37,7 +37,7 @@ const deg = (t: number) => ((t * 180) / Math.PI).toFixed(1), mm = (v: number) =>
           </g>
           <g class="step">
             <path d={[p.one, p.last].map((b) => `M${mm(b.r)} ${mm(-b.z)} V${mm(-low + 13)}`).join(' ')} /><path d={`M${mm(p.one.r)} ${mm(-low + 11.5)} H${mm(p.last.r)}`} />
-            <text x={mm((p.one.r + p.last.r) / 2)} y={mm(-low + 18.4)}>{`${p.step.toFixed(1)} mm`}</text>
+            <text x={mm((p.one.r + p.last.r) / 2)} y={mm(-low + 18.4)}>{`${p.step.toFixed(1)}\u00a0mm`}</text>
           </g>
         </svg>
         <p>{words[`${p.m}_note`]}</p>

@@ -20,7 +20,6 @@ import StripStates from './StripStates.astro';
 import ScanFit from './ScanFit.astro';
 import StereoPrint from './StereoPrint.astro';
 import TowerSkin from './TowerSkin.astro';
-import OneLine from './OneLine.astro';
 import LanlingCups from './LanlingCups.astro';
 // The slot holds the section's older clips: some figures take them in for pages without JavaScript.
 interface Props { s: any; slug: string; lead?: boolean }
@@ -37,11 +36,10 @@ const narrow = (c: { narrow_poster?: string }) => (c.narrow_poster && rasterAsse
 {s.layer_section && !lead && <LayerSection data={s.layer_section} />}
 {s.feed_loop && <FeedLoop data={s.feed_loop} poster={poster(s.feed_loop)} narrow={narrow(s.feed_loop)} />}
 {s.four_pairs && <FourPairs data={s.four_pairs} poster={poster(s.four_pairs)} narrow={narrow(s.four_pairs)}><slot /></FourPairs>}
-{s.section_x && <SectionX data={s.section_x} poster={poster(s.section_x)} narrow={poster({ poster: s.section_x.narrow_poster })} />}
+{s.section_x && <SectionX data={s.section_x} name={s.heading} poster={poster(s.section_x)} narrow={poster({ poster: s.section_x.narrow_poster })} />}
 {s.strip_states && <StripStates data={s.strip_states} poster={poster(s.strip_states)} narrow={poster({ poster: s.strip_states.narrow_poster })} />}
 {s.scan_fit && <ScanFit data={s.scan_fit} poster={poster(s.scan_fit)} narrow={poster({ poster: s.scan_fit.narrow_poster })} />}
 {s.stereo_print && <StereoPrint data={s.stereo_print} poster={poster(s.stereo_print)} narrow={poster({ poster: s.stereo_print.narrow_poster })} />}
-{s.one_line && <OneLine data={s.one_line} poster={poster(s.one_line)} narrow={poster({ poster: s.one_line.narrow_poster })} />}
 {s.tower_skin && <TowerSkin data={s.tower_skin} poster={poster(s.tower_skin)} narrow={poster({ poster: s.tower_skin.narrow_poster })} render={poster({ poster: s.tower_skin.render })} loading={lead ? 'eager' : 'lazy'} />}
 {s.lanling_cups && <LanlingCups data={s.lanling_cups} poster={poster(s.lanling_cups)} narrow={poster({ poster: s.lanling_cups.narrow_poster })} render={poster({ poster: s.lanling_cups.render })} loading={lead ? 'eager' : 'lazy'}>{s.videos.map((v: any) => <ClipFigure v={v} title={s.heading} manual />)}</LanlingCups>}
 {s.cage_fig && <CageFigure data={s.cage_fig} poster={poster(s.cage_fig)} narrow={narrow(s.cage_fig)} />}

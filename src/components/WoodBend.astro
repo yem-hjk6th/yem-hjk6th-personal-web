@@ -38,7 +38,7 @@ const share = (r: number) => `${((100 * Math.min(r, 480)) / 480).toFixed(1)}%`;
         <dl class="read" data-for="bending"><div><dt>{words.time}</dt><dd data-out="time">–</dd></div><div class="blue"><dt>{words.radii}</dt><dd data-out="radii">–</dd></div></dl>
         <dl class="read" data-for="prediction"><div class="blue"><dt>{words.measured}</dt><dd>{MEASURED} mm</dd></div><div class="gold"><dt data-out="model">–</dt><dd data-out="pred">–</dd></div><div><dt>{words.difference}</dt><dd data-out="diff">–</dd></div></dl>
       </div>
-      <p class="note plate" data-out="note">{steps[0][1].text}</p>
+      <p class="note plate" data-out="note">{steps[0][1].start ?? steps[0][1].text}</p>
     </div>
     <div class="bar" data-keys>
       <button type="button" data-act="play">{words.pause}</button>

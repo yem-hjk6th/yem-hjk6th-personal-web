@@ -14,7 +14,7 @@ const LIGHTS = ShaderChunk.lights_fragment_begin, HEMI = 'irradiance += getHemis
 
 /** the bead: grows to the arc length uS (lap uU), sinks behind the nozzle, and its light changes with the laps printed since */
 export function beadMaterial(max, shade) {
-  const L = lamps(), u = { uS: { value: 0 }, uU: { value: 0 }, uEnd: { value: 40 }, uSink: { value: 40 }, uFront: { value: new Vector3() }, uMax: { value: new Vector2(...max) }, uFresh: { value: 0 }, uFar: { value: 0 }, uKey: { value: L.key.dir }, uRim: { value: L.rim.dir }, uKeyC: { value: L.key.color }, uRimC: { value: L.rim.color } };
+  const L = lamps(), u = { uS: { value: 0 }, uU: { value: 0 }, uEnd: { value: 40 }, uSink: { value: 11 }, uFront: { value: new Vector3() }, uMax: { value: new Vector2(...max) }, uFresh: { value: 0 }, uFar: { value: 0 }, uKey: { value: L.key.dir }, uRim: { value: L.rim.dir }, uKeyC: { value: L.key.color }, uRimC: { value: L.rim.color } };
   const m = new MeshPhysicalMaterial({ color: 0xeab645, roughness: 0.4, metalness: 0, specularIntensity: 0.75 }); m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, shade);

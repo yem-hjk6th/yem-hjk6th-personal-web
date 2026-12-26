@@ -1,6 +1,6 @@
 ---
 // One part printed twice at the same time, with flat layers on the left and curved layers on the right (`layer_print:` in projects.yaml). It opens on both finished parts, then both are printed
-// by a pellet extruder that never stops, the camera looks at the shoulder of both from near, and it begins again. The toolpaths, the light on the beads and the joint angles are computed ahead (print.bin);
+// by a pellet extruder that never stops (at the pace of a real print, or as a time-lapse that says so), the camera looks at the shoulder of both from near, and it begins again. The toolpaths, the light on the beads and the joint angles are computed ahead (print.bin);
 // the arm and the head are the model of the print cell (cell/model.bin). Code: ../scripts/layerprint/ (three.js, loaded when the figure comes near).
 // The still pictures (wide and upright) are the first live picture; without WebGL or JavaScript they stay, with the names of the parts. Under prefers-reduced-motion the figure stands on the finished parts until Play is pressed.
 import FigureText from './FigureText.astro';
@@ -22,11 +22,14 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
       <Image src={poster} alt={data.label} widths={[848, 1696]} sizes="(min-width: 64rem) 53rem, 100vw" quality={88} loading="eager" class="poster" />
     </picture>
     <canvas aria-hidden="true"></canvas>
-    <div class="feed" aria-hidden="true"><span>{words.extruder}</span><i></i></div>
-    {parts.map((m, i) => <p class="name" data-name={m} data-n={i}><b>{words[m]}</b><span data-count></span></p>)}
-    {parts.map((m, i) => <p class="note" data-note={m} data-n={i}><b>{words[m]}</b><span>{words[`${m}_note`]}</span></p>)}
+    <div class="feed"><i></i>{words.extruder}</div>
+    {parts.map((m, i) => <p class="name" data-name={m} data-n={i}><b>{words[m]}</b><span class="count"><span data-count></span><span data-lapse>{words.lapse}</span></span></p>)}
+    {parts.map((m, i) => <p class="note" data-note={m} data-n={i}><b>{words[m]}</b><span>{words[`${m}_note`]}</span>{words[`${m}_small`] && <small>{words[`${m}_small`]}</small>}</p>)}
     <p class="mark"><i></i><span>{words.nothing}</span></p>
+    <i class="plumb" aria-hidden="true"></i>
+    <p class="tilt" aria-hidden="true">{words.tilt} <b data-tilt>0°</b></p>
     <div class="veil" aria-hidden="true"></div>
+    <p class="sim">{words.sim}</p>
     <button type="button" class="full" data-keys data-act="full" aria-label={words.full} aria-pressed="false">
       <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path class="in" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" /><path class="out" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" /></svg>
     </button>
@@ -62,21 +65,28 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
   .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
   .stage p { position: absolute; margin: 0; pointer-events: none; color: var(--ink); font-size: clamp(1rem, 2.3cqw, 2.4rem); line-height: 1.12; text-shadow: 0 0 14px #000, 0 0 5px #000; white-space: nowrap; }
   .stage p b { display: block; font-weight: 650; font-variation-settings: 'wdth' 95; }
-  .name span, .note span { display: block; margin-top: .35em; font-size: max(.875rem, .66em); font-weight: 500; line-height: 1.25; color: #b9b9bd; font-variant-numeric: tabular-nums; }
+  .count, .note span, .note small { display: block; margin-top: .35em; font-size: max(.875rem, .66em); font-weight: 500; line-height: 1.25; color: #b9b9bd; font-variant-numeric: tabular-nums; }
   .name { bottom: 4.6%; transform: translateX(-50%); text-align: center; }
-  .name span { position: absolute; left: 50%; top: 100%; margin-top: .1em; transform: translateX(-50%); visibility: hidden; }
+  .count { position: absolute; left: 50%; top: 100%; margin-top: .1em; transform: translateX(-50%); visibility: hidden; }
+  [data-lapse] { position: absolute; left: 100%; top: 0; margin-left: .8em; color: #8f8f95; visibility: hidden; } /* beside the number of the layer, which stays where it is */
   [data-site='print'] .name { bottom: 6.6%; } /* room for the number of the layer; the place changes only while the picture is dark */
   .name[data-n='0'] { left: 29.3%; } .name[data-n='1'] { left: 70.7%; } /* under the two parts of the still picture */
+  [data-site='robot'] .name { left: 79%; transform: none; text-align: left; bottom: 13%; } [data-site='robot'] .count { left: 0; transform: none; } [data-site='robot'] [data-lapse] { left: 0; top: 100%; margin: .1em 0 0; } /* the arm: beside the part it prints, one word under the other */
   .note { bottom: 4.6%; visibility: hidden; }
-  .note span { white-space: pre-line; }
-  .note[data-n='0'] { left: 32.5%; } .note[data-n='1'] { left: 83%; }
-  /* the bead that both prints lay without a stop, drawn straight: it only grows. No track and no knob, so nobody takes it for the slider under the picture */
-  .feed { position: absolute; inset: 0 0 auto; height: 5.6rem; padding: .9rem max(5%, 4.9rem) 0 5%; display: flex; align-items: flex-start; gap: .85em; visibility: hidden; pointer-events: none; background: linear-gradient(rgb(0 0 0 / .94), rgb(0 0 0 / .84) 50%, transparent); --on: 0%; color: var(--gold); font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 600; line-height: 44px; }
-  .feed i { position: relative; flex: 1; height: 44px; }
-  .feed i::before { content: ''; position: absolute; left: 0; width: var(--on); top: 50%; height: .5em; margin-top: -.25em; border-radius: .25em; background: linear-gradient(#ffd67a, var(--gold) 42%, #8f6212); }
+  .note span { white-space: pre-line; } .note small { margin-top: .15em; color: #8f8f95; }
+  .note[data-n='0'] { left: 34.5%; } .note[data-n='1'] { left: min(83%, 100% - 7.2rem); }
+  /* a status light and two words: the extruder runs from the first layer to the last */
+  .feed { position: absolute; inset: 0 0 auto; height: 5.6rem; padding: .9rem 4.9rem 0 5%; visibility: hidden; pointer-events: none; background: linear-gradient(rgb(0 0 0 / .94), rgb(0 0 0 / .84) 50%, transparent); color: var(--gold); font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 600; line-height: 44px; }
+  .feed i { display: inline-block; width: .55em; height: .55em; margin-right: .6em; border-radius: 50%; background: currentColor; box-shadow: 0 0 .7em .1em rgb(234 182 69 / .55); vertical-align: .06em; }
   .stage p.mark { left: 0; top: 0; visibility: hidden; color: #a3c8ff; font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 550; --down: 14.5cqh; }
   .mark i { position: absolute; left: -1.25px; top: 0; width: 2.5px; height: var(--down); background: currentColor; } .mark i::before { content: ''; position: absolute; left: 50%; top: -5.5px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: currentColor; }
   .mark span { position: absolute; left: .5em; top: calc(var(--down) - 1.05em); }
+  /* how far the nozzle leans: a short vertical line at its tip and the angle beside the part, written while the print runs at its real pace */
+  .stage p.tilt, .plumb { left: 0; top: 0; visibility: hidden; color: #a3c8ff; }
+  .stage p.tilt { font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 550; font-variant-numeric: tabular-nums; } .stage p.tilt b { display: inline; font-weight: inherit; font-variation-settings: inherit; }
+  .plumb { position: absolute; width: 2.5px; background: currentColor; pointer-events: none; }
+  [data-site='robot'] .stage p.tilt { left: 79%; top: auto; bottom: calc(13% + 1.6em); }
+  .stage p.sim { top: .9rem; right: 4.9rem; color: #b9b9bd; font-size: .875rem; line-height: 44px; }
   .veil { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
   .full, .bar { visibility: hidden; }
   .is-live :is(.full, .bar) { visibility: visible; }
@@ -111,13 +121,23 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
     .pick { justify-content: flex-end; }
     .pick button { padding: 0 .8rem; }
   }
+  @container (max-width: 50rem) { [data-from='step'] .mark span { width: 4.3em; white-space: normal; } } /* from near the words stay in their half of the picture */
   @container (max-width: 20.4rem) { .bar { column-gap: .5rem; } .bar > button { min-width: 0; padding: 0 .6rem; } .pick { gap: .3rem; } .pick button { padding: 0 .5rem; } }
   @container (max-aspect-ratio: 1) { /* upright: one part above the other */
     .stage p { font-size: clamp(1.0625rem, 4.6cqw, 1.75rem); }
     .stage p.name, .stage p.note { bottom: auto; transform: none; text-align: left; }
     .stage p.name { left: 5.2%; white-space: normal; width: min-content; } .name[data-n='0'] { top: 24.4%; } .name[data-n='1'] { top: 74.4%; }
-    .name span { left: 0; transform: none; white-space: nowrap; }
-    .stage p.note { left: 66%; } .note[data-n='0'] { top: 33%; } .note[data-n='1'] { top: 83%; }
-    .stage p.mark { --down: 7cqh; font-size: .9375rem; }
+    .count { left: 0; transform: none; white-space: nowrap; }
+    .count [data-lapse] { left: 0; top: 100%; margin: .1em 0 0; }
+    [data-site='robot'] .stage p.name { top: auto; bottom: 13%; width: auto; white-space: nowrap; }
+    .stage p.note { left: min(67%, 100% - 6.95rem); } .note[data-n='0'] { top: 33%; } .note[data-n='1'] { top: 83%; }
+    [data-from='step'] .stage p.note[data-n='0'] { top: 34.6%; } [data-from='step'] .stage p.note[data-n='1'] { top: 84.6%; } /* below the blue words */
+    .stage p.mark { --down: 7cqh; font-size: .9375rem; } [data-from='step'] .stage p.mark { --down: 4.6cqh; }
+    .stage p.tilt { font-size: .9375rem; } [data-site='robot'] .stage p.tilt { left: 5.2%; }
+    .stage p.sim { top: calc(50% - 15px); right: 3%; font-size: .8125rem; line-height: 15px; } /* between the two pictures */
+    [data-site='robot'] .stage p.sim { top: 3.5rem; right: auto; left: 5.2%; }
   }
+  @container (max-width: 21rem) and (max-aspect-ratio: 1) { .mark span { width: 4.3em; white-space: normal; } }
+  @container (max-aspect-ratio: 1) { [data-from='step'] .mark span { width: auto; white-space: nowrap; } }
+  @container (max-width: 18.5rem) and (max-aspect-ratio: 1) { .stage p.note { top: 30.5%; } .stage p.note[data-n='1'] { top: 80.5%; } }
 </style>

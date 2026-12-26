@@ -9,26 +9,32 @@ films:
   robotics-cv:
     src: film/robotics.mp4
     narrow_src: film/robotics_tall.mp4
-    length: "1:23"
+    length: "1:31"
     title: "Robotics and computer vision"
   aec-fabrication:
     src: film/architecture.mp4
     narrow_src: film/architecture_tall.mp4
-    length: "1:37"
+    length: "1:34"
     title: "Architecture and robotic fabrication"
 bio: >
   I am a PhD candidate in the Constructed Environment program at the University of Virginia,
   trained as an architect (B.Arch, M.Arch). For my dissertation, I instrumented a KUKA robot
-  pellet-extrusion cell with robot telemetry and cameras, so that robot motion and material
-  flow can be measured and synchronized. Earlier lab projects cover clay paste printing,
+  pellet-extrusion cell with telemetry and cameras. They record robot motion, extruder speed
+  commands and the width of the printed bead. Earlier lab projects cover clay paste printing,
   toolpath design for mycelium-mineral panels, and studies of wood with sensors and machine learning.
   I work between design, robotics and computer vision.
 shop:
   heading: "Fab lab and shop"
   intro: "I have worked in the fab lab and robot cell at the UVA School of Architecture since 2023."
   items:
-    - machine: "KUKA KR 10"
-      made: "I printed mycelium-mineral panels up to 400 × 400 mm."
+    - machine: "KUKA KR 10, plastic pellets"
+      made: "I print with a single-screw extruder."
+      link: "/projects/vision-guided-pellet-extrusion/"
+    - machine: "KUKA KR 10, clay"
+      made: "I mounted, wired and calibrated the extruder and wrote the robot programs."
+      link: "/projects/clay-paste-extruder/"
+    - machine: "KUKA KR 10, oyster-shell paste"
+      made: "I printed mycelium-mineral panels up to 400\u00a0×\u00a0400\u00a0mm."
       link: "/projects/mycelium-mineral-panels/"
     - machine: "KUKA KR 120 large-format cell"
       made: "I helped supervise printing and prepare materials for my advisor's course project, a furniture-scale chair."

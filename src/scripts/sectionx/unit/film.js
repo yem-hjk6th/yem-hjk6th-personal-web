@@ -8,7 +8,7 @@ const span = (t, a, b) => clamp((t - a) / (b - a)), soft = (u) => { u = clamp(u)
 /** starts gently, runs out long: for things that come to rest far away */
 const glide = (u) => { u = clamp(u); const e = u * u * (3 - 2 * u); return 1 - (1 - e) ** 1.7; };
 
-export const LEN = { unit: 11.6, cast: 12.3 }, CAST = LEN.unit, END = LEN.unit + LEN.cast;
+export const LEN = { unit: 9.4, cast: 12.3 }, CAST = LEN.unit, END = LEN.unit + LEN.cast;
 export const DIR = { R: [0, 0, 1], F: [0, 0, -1], E: [0, 1, 0], D: [0, -1, 0], G: [-1, 0, 0], S: [1, 0, 0] };
 export const LIE = H / 2 - X / 2; // the mold lies: its middle is level with the middle of the unit
 // The unit that is cast here is the first one that the crane sets on the site. Drawing and model of the house differ by some centimeters: while the shell stands up, it takes on the measures of the house.
@@ -29,7 +29,7 @@ export const layout = (slim) => (slim ? TALL : WIDE), aside = (slim) => (slim ? 
 const far = new Map([WIDE, TALL].map((q) => { const m = {}; for (const p of parts) m[p.arm] = Math.max(m[p.arm] ?? 0, q[p.id]); return [q, m]; }));
 
 // ---- the three beats: [directions, start, seconds of one layer, seconds between the outermost and the innermost layer]
-export const BEATS = [[['D', 'E'], 1.15, 2.8, 0.6], [['R', 'F'], 3.35, 2.4, 0.6], [['G', 'S'], 5.15, 2.4, 0.6]], OPEN = 8.15;
+export const BEATS = [[['D', 'E'], 1.15, 2.7, 0.6], [['R', 'F'], 2.8, 2.3, 0.6], [['G', 'S'], 4.1, 2.3, 0.6]], OPEN = 7;
 const beatOf = Object.fromEntries(BEATS.flatMap(([arms, ...v]) => arms.map((a) => [a, v])));
 /** how far a layer is out at time t, 0 .. 1; the outermost leaves first, so that no layer overtakes another */
 export function out(p, t, slim) { const L = layout(slim), [t0, dur, lag] = beatOf[p.arm]; return glide((t - t0 - lag * (1 - L[p.id] / far.get(L)[p.arm])) / dur); }
@@ -105,7 +105,7 @@ const TRACK = { wide: film(false), tall: film(true) }, R = new Array(8).fill(0);
 /** pose at time t: [x, y, z, azimuth, height angle, meters over the height, fit, opening angle] */
 export function view(t, slim, res = R) {
   const k = slim ? 'tall' : 'wide'; if (t >= CAST) { TRACK[k](t, res); res[M_LOG] = Math.exp(res[M_LOG]); return res; }
-  const A = CLOSED[k], B = SPREAD[k], [, t0, dur] = BEATS[0], w = WALLS_OUT[k], m = A[M_LOG] + (w - A[M_LOG]) * glide((t - t0 + 0.12) / dur) + (B[M_LOG] - w) * soft(span(t, 3.2, OPEN)); // the picture grows with the outermost layers, just ahead of them
+  const A = CLOSED[k], B = SPREAD[k], [, t0, dur] = BEATS[0], w = WALLS_OUT[k], m = A[M_LOG] + (w - A[M_LOG]) * glide((t - t0 + 0.12) / dur) + (B[M_LOG] - w) * soft(span(t, 2.6, OPEN)); // the picture grows with the outermost layers, just ahead of them
   const u = (m - A[M_LOG]) / (B[M_LOG] - A[M_LOG]); for (let i = 0; i < 8; i++) res[i] = i === M_LOG ? m : lerp(A[i], B[i], u); return res;
 }
 

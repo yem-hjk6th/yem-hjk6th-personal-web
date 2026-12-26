@@ -9,6 +9,7 @@ export const VMAX = [300, 225, 330, 360, 360, 433].map((x) => x * D); // rad/s, 
 export const COST = { margin: 2 * D, limitZone: 30 * D, wristZone: 20 * D, speed: 12 }; // planner.yaml: weights of limits, wrist and smoothness are 1
 export const ARM = { forearm: 65, keep: 10, motor: [[-43, 43, -44, 44, 318, 491], [-29, 13, -57, -37, 438, 482]] }; // radius of the forearm as in planner.yaml; free distance to it; gearbox with motor and the terminal box as boxes in the head's frame (x towards the hopper, z up along the nozzle)
 export const PART = { x: 713, y: -410, a: 120, base: 10, height: 70, board: 0.95 }; // place and size of the repository's dome test; 70 mm high (there 80), so that the heater also clears the slope with a vertical nozzle
+export const NOZZLE = { r: 2.92, layer: 1.06 }; // flat end of the nozzle in the model and height of the new layer
 export const N = 301, K = 10, STEP = 5 * D, LINES = 6;
 
 /** height of the layer above the patch's flat rim and its slope: a smooth bump, level at r = a and at the top */
@@ -55,6 +56,16 @@ export function armGap(n, q) {
   for (let t = 0; t <= 515; t += 5) { const X = -TOOL[2] - D6 - t * a, Y = -TOOL[1] - t * b, Z = TOOL[0] - t * c; for (const m of ARM.motor) { const x = Math.max(m[0] - X, X - m[1], 0), y = Math.max(m[2] - Y, Y - m[3], 0), z = Math.max(m[4] - Z, Z - m[5], 0), d = x * x + y * y + z * z; if (d < best) best = d; } }
   return Math.sqrt(best) - ARM.forearm;
 }
+
+/** how deep the edge of the nozzle's flat end stands in the finished surface below the new layer (mm; below 0: clear of it). The dome is round and the tilt
+ *  leans away from its axis, so the distance r from the axis and the tilt are enough. Only shown, not part of the plan. */
+export function edgeDepth(r, tilt) {
+  const c = NOZZLE.r * Math.cos(tilt), s = NOZZLE.r * Math.sin(tilt), z = bump(r, 0); let deep = -Infinity;
+  for (let k = 0; k < 24; k++) { const a = (k * TAU) / 24, q = Math.hypot(r + c * Math.cos(a), NOZZLE.r * Math.sin(a)); deep = Math.max(deep, (bump(q, 0) - z + s * Math.cos(a)) * Math.cos(slope(q)) - NOZZLE.layer); }
+  return deep;
+}
+/** the smallest tilt at which that edge is clear of the surface */
+export function clearTilt(r) { let lo = 0, hi = slope(r); if (edgeDepth(r, 0) <= 0) return 0; for (let k = 0; k < 14; k++) { const t = (lo + hi) / 2; if (edgeDepth(r, t) > 0) lo = t; else hi = t; } return hi; }
 
 /** every pose of the task with its cost, and the cost of every change of tilt between neighbouring points */
 export function tabulate(P) {

@@ -25,7 +25,7 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
           </div>
           <div class="answer">
             <p class="left" data-out="left">&nbsp;</p>
-            <p class="says">{words.says}</p>
+            <p class="says" data-out="net">{words.says.replace('%', words.nets[3])}</p>
             <p class="name" data-out="answer">–</p>
             <p class="verdict" data-out="verdict">&nbsp;</p>
           </div>
@@ -91,10 +91,10 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
   .answer { top: 5rem; }
   .stats { top: 13rem; }
   .answer p { margin: 0; white-space: nowrap; transition: opacity .3s, transform .3s; }
-  .is-wait :is(.name, .verdict), .stats.is-wait { opacity: 0; }
+  .is-wait :is(.name, .verdict), .stats.is-wait, .is-swap .says { opacity: 0; }
   .answer.is-wait .name { transform: translateY(4px); }
   .left { color: var(--gold); font-size: .9375rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
-  .says { color: var(--muted); font-size: .9375rem; line-height: 1.4; }
+  .says { font-size: .9375rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' 96; }
   .answer .says { margin-top: .5rem; }
   .answer .name { font-size: 2.375rem; font-weight: 700; line-height: 1.12; letter-spacing: -.01em; font-variation-settings: 'wdth' 92; }
   .verdict { font-size: .9375rem; line-height: 1.4; }
@@ -159,9 +159,12 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
     .stats { column-gap: 1.25rem; }
     .kinds button, .objects button, .nets button, .chart input { scroll-margin-top: 21rem; }
   }
-  @container (max-width: 20rem) { /* the smallest phones: the line above the answer stays inside the picture */
+  @container (max-width: 22rem) { /* small phones: the line above the answer stays inside the picture */
     .answer { column-gap: .5rem; }
     .left, .answer .says { font-variation-settings: 'wdth' 82; }
+  }
+  @container (max-width: 20rem) {
+    .left, .answer .says { font-size: .875rem; }
     .kinds button { padding: 0 .1rem; font-variation-settings: 'wdth' 80; }
   }
   @media (max-height: 34rem) { .view { position: relative !important; } }

@@ -9,7 +9,7 @@ export function mountFourPairs(fig) {
   const $ = (s) => fig.querySelector(s), base = fig.dataset.base, words = JSON.parse(fig.dataset.words), rm = matchMedia('(prefers-reduced-motion: reduce)');
   const ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage > canvas'), play = $('[data-act="play"]'), slider = $('input[type="range"]'), rateBtn = $('[data-act="rate"]'), full = $('[data-act="full"]'), video = $('video'), band = $('.band canvas'), g = band.getContext('2d'), views = [...fig.querySelectorAll('[data-view]')], tags = [...fig.querySelectorAll('.tag')];
-  const out = { w: $('[data-out="w"]'), v: $('[data-out="v"]'), by: $('[data-out="by"]'), clock: $('[data-out="clock"]'), cam: $('[data-out="cam"]') };
+  const out = { w: $('[data-out="w"]'), goal: $('[data-out="goal"]'), v: $('[data-out="v"]'), by: $('[data-out="by"]'), clock: $('[data-out="clock"]'), cam: $('[data-out="cam"]') };
   const RATES = [1, 2, 4, 8, 16], TOUR = [[0, 'head'], [46, 'top'], [84, 'head'], [146, 'top'], [196, 'head'], [290, 'top']]; // until the visitor takes over, the view changes by itself: [log time, view]
   let rate = 4, playing = !rm.matches, t = 200, end = 0, wait = 0.5, renew = false, ghost = null, zones = [], gap = [], S4 = null, roll = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, filmT = -1, due = false, H = null;
 
@@ -18,7 +18,7 @@ export function mountFourPairs(fig) {
       const [{ createFour }, { createRoll }, { Texture }, model, cages, pairs, after, before] = await Promise.all([import('./scene.js'), import('./chart.js'), import('three'), loadPack(fig.dataset.model, signal), loadPack(fig.dataset.cages, signal), loadPack(`${base}pairs.bin`, signal), image(`${base}after.webp`, signal), image(`${base}before.webp`, signal)]);
       if (dead) return; const tex = (b) => { const p = new Texture(b); p.flipY = false; p.needsUpdate = true; return p; }, phone = matchMedia('(max-width: 40rem)').matches;
       fetch(`${base}film.mp4`, { signal }).then((r) => r.blob()).then((b) => { film = URL.createObjectURL(b); video.addEventListener('error', () => { video.src = `${base}film.mp4`; video.load(); }, { once: true, signal }); video.src = film; video.load(); }).catch(() => {}); // as one block, so that any moment can be reached at once; a browser that refuses the block gets the file itself
-      S4 = createFour({ canvas, model, cages, pairs, after: tex(after), before: tex(before), video, quality: { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 } }); H = S4.H;
+      S4 = createFour({ canvas, model, cages, pairs, after: tex(after), before: tex(before), video, quality: { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 } }); H = S4.H; if (words.target) out.goal.textContent = words.target.replace('%', H.target.toFixed(1)); // before size(): the camera numbers keep clear of the readouts
       slider.min = H.t0; slider.max = H.tEnd; roll = createRoll($('.chart canvas'), { D: S4.D, H, words }); if (rm.matches) t = calm(150);
       size(); await S4.warm(); if (dead) { S4.dispose(); return; } ghost = createGhost(canvas); S4.set(t); S4.frame(0, { still: true }); w = lastWidth(); v = S4.S.v; // the camera stands where it follows the nozzle, so the picture does not move while it takes the place of the still
       fig.classList.add('is-live'); label(); state(true); watch(); kick();

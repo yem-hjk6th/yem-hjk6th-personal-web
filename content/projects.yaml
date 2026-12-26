@@ -11,24 +11,24 @@
   role: "Doctoral research. I instrumented the lab's KUKA KR 10 pellet-extrusion cell with RSI telemetry, a stereo camera and four pairs of cameras and borescopes on custom printed mounts. I wrote a logger that records robot pose, speed and commanded extruder speed in sync with video, calibrated the stereo camera to the robot, and trained models that read bead width from the images. The robot, extruder and base control chain were set up earlier in the lab."
   credits: "Computational Tectonics Lab, University of Virginia; advisor Ehsan Baharlou."
   problem: "The amount of plastic leaving the nozzle changes during a print while the robot keeps its programmed speed, so the bead, the printed strand of plastic, gets thinner or wider. Corners add to this change, because the robot slows down there and the extruder does not. The process is hard to observe while it runs."
-  what_i_did: "I built the sensing and logging setup, ran the printing experiments, calibrated the stereo camera to the robot and benchmarked deep-learning models for bead-width measurement. I also built a controller that uses camera measurements of bead width to adjust robot speed. Every quarter second it checks whether the speed needs a correction. In the version that I ported to ROS 2, a separate process answers the robot controller every 4 ms through KUKA's Robot Sensor Interface (RSI)."
+  what_i_did: "I built the sensing and logging setup, ran the printing experiments, calibrated the stereo camera to the robot and benchmarked deep-learning models for bead-width measurement. I also built a controller that uses camera measurements of bead width to adjust robot speed. Every quarter second it checks whether the speed needs a correction. In the version that I ported to ROS 2, a separate process answers the robot controller every 4\u00a0ms through KUKA's Robot Sensor Interface (RSI)."
   story:
     - id: feed-change
-      heading: "When the pellet feed changes"
-      body: "The amount of material leaving the nozzle can change while the robot keeps its commanded speed. In this simulation both beads get the same pellet feed. On the left the robot speed is constant. On the right the controller reads the bead width behind the nozzle and corrects the speed every quarter second."
+      heading: "When the plastic flow changes"
+      body: "The amount of material leaving the nozzle can change while the robot keeps its commanded speed. In this simulation both beads get the same plastic flow. On the left the robot speed is constant. On the right the controller reads the bead width behind the nozzle and checks every quarter second whether to change the speed."
       feed_loop:
         model: /media/vision-guided-pellet-extrusion/cell/model.bin
         poster: vision-guided-pellet-extrusion/feed_loop_first.jpg
         narrow_poster: vision-guided-pellet-extrusion/feed_loop_first_phone.jpg
-        label: "Simulation of two beads printed with the same pellet feed, one at a constant robot speed and one with camera feedback."
-        caption: "Simulation. White lines mark the target width, blue the strip that the camera reads. The correction comes a little late, because the camera reads the bead behind the nozzle. Move the slider to change the pellet feed."
-        legend: "The correction follows the update rule in the published ROS 2 code. The bead is simplified: its width depends only on pellet feed and robot speed. The two white lines mark the target width of 5.25 mm. A light strip between them shows where the bead is too thin."
+        label: "Simulation of two beads printed with the same plastic flow. When the flow drops, both beads get thin. The robot with camera feedback slows down and its bead gets its width back; the other one stays thin."
+        caption: "Simulation. White lines mark the target width, blue the strip that the camera reads. When the plastic flow drops, both beads get thin. The robot with camera feedback then slows down until its bead is wide enough again. The correction comes a little late, because the camera reads the bead behind the nozzle. Move the slider to change the flow yourself."
+        legend: "The correction follows the update rule in the published ROS 2 code. The bead is simplified: its width depends only on plastic flow and robot speed. The two white lines mark the target width of 5.25\u00a0mm. A light strip between them shows where the bead is too thin.\n\nOn its own, the figure lowers the flow to 60%, holds it and lets it return. The simulation runs at 1.25 times real speed."
         words:
           left: "Constant speed"
           right: "Camera feedback"
           width: "Bead width"
           speed: "Robot speed"
-          feed: "Pellet feed"
+          feed: "Plastic flow"
           target: "Target width"
           play: "Play"
           pause: "Pause"
@@ -42,7 +42,7 @@
         poster: vision-guided-pellet-extrusion/four_pairs_first.jpg
         narrow_poster: vision-guided-pellet-extrusion/four_pairs_first_phone.jpg
         label: "Interactive 3D replay of a print on a square spiral: four cameras surround the nozzle, and their recordings lie on the board where each camera looks."
-        caption: "One print from November 2026, replayed from its logs and recordings. The outlined fields are the four camera recordings. Gold marks the bead, blue the camera that sets the speed and the strip it reads. Drag to turn the view."
+        caption: "Another print from November 2026, replayed from its logs and recordings. Its target width is larger than in the print at the top of the page. The outlined fields are the four camera recordings. Gold marks the bead, blue the camera that sets the speed and the strip it reads. Drag to turn the view."
         legend: "The nozzle follows a square spiral, and control passes to the next camera at every corner. During the change, the robot holds its last speed.\n\nThe four camera recordings are laid on the board where each camera looked. The rest of the board is a photo stitched from the same recordings. The board is shown in gray and the bead in gold; the small picture keeps its own colors. The dark stripes are black tape on the board, a test of how the cameras cope with a changing background.\n\nSelect a spot on the bead to go to that moment."
         words:
           views: "View"
@@ -60,7 +60,7 @@
           rate: "Playback speed: %×"
           camera: "Camera %"
           recorded: "Camera %, recorded"
-          held: "Last speed"
+          held: "Held"
           preset: "Preset"
       videos:
         - src: vision-guided-pellet-extrusion/vision_cl_print_fast.mp4
@@ -77,7 +77,7 @@
               text: "The robot uses the preset speed. This mode does not appear in this clip."
     - id: print-head
       heading: "The print head"
-      body: "The print head is a single-screw pellet extruder on a KUKA KR 10 robot arm. A 3D-printed cage holds the cameras and borescopes near the nozzle. The model follows a 3D scan of the extruder and the CAD files of the cage. The inside of the barrel and the motion of the pellets are schematic."
+      body: "The print head is a single-screw pellet extruder on a KUKA KR 10 robot arm. The camera mount is a 3D-printed cage around the barrel. It holds the cameras near the nozzle, and each borescope sits in its own holder. The model follows a 3D scan of the extruder and the CAD files of the mount of October 2026, which holds two camera pairs. The inside of the barrel and the motion of the pellets are schematic."
       head_tour:
         model: /media/vision-guided-pellet-extrusion/cell/model.bin
         poster: vision-guided-pellet-extrusion/head_tour_first.jpg
@@ -88,9 +88,9 @@
           play: "Play"
           pause: "Pause"
           steps:
-            whole: { name: "Whole head", text: "The motor, hopper and screw feed the nozzle. The printed cage around the heated barrel carries the cameras." }
+            whole: { name: "Whole head", text: "The motor, hopper and screw feed the nozzle. The printed mount around the heated barrel carries the cameras." }
             extruder: { name: "Extruder", text: "The motor turns the screw. Pellets slide from the hopper into the barrel, melt on their way down and leave through the nozzle." }
-            cage: { name: "Cage", text: "The cage clamps to the extruder housing. Its arms hold the cameras and its lower ring holds the borescopes." }
+            cage: { name: "Cage", text: "The cage is the camera mount. It clamps to the extruder housing. Its arms hold the cameras, and its lower ring carries the borescope holders." }
             cameras: { name: "Cameras", text: "The camera behind the nozzle reads the fresh bead. When the print turns back, the opposite camera takes over." }
             scopes: { name: "Borescopes", text: "A borescope on each side looks at the bead right where it leaves the nozzle." }
           parts:
@@ -99,7 +99,7 @@
             pipe: "Feed pipe"
             camera_a: "Camera A"
             camera_b: "Camera B"
-            cage: "Printed sensor cage"
+            cage: "Camera mount"
             nozzle: "Nozzle"
             coupling: "Shaft coupling"
             pellets: "Plastic pellets"
@@ -122,18 +122,18 @@
         - src: vision-guided-pellet-extrusion/head_site_site_labeled.png
           narrow_src: vision-guided-pellet-extrusion/head_site_portrait.png
           alt: "Drawing of the print head over the print bed: servo motor and gearbox on top, the pellet hopper and feed pipe, the extruder cut open to show the screw, and the printed sensor cage around the barrel holding cameras on tilted arms and borescopes beside the nozzle. A close-up shows the die exit, a borescope head, a camera's sight line and the fresh bead."
-          caption: "Drawing: the print head with its sensor cage. Gold marks the material, blue the cameras' sight lines."
+          caption: "Drawing: the print head. The printed sensor cage is its camera mount. Gold marks the material, blue the cameras' sight lines."
     - id: camera-mount
       heading: "How the camera mount changed"
-      body: "I built the sensor cage to keep the fresh bead in view as the nozzle changed direction. Each pair combines a camera and a borescope."
+      body: "I built the mount to keep the fresh bead in view as the nozzle changed direction. Each pair combines a camera and a borescope."
       cage_fig:
         model: /media/vision-guided-pellet-extrusion/cell/model.bin
         cages: /media/vision-guided-pellet-extrusion/cage/cages.bin
         poster: vision-guided-pellet-extrusion/cage_figure_first.jpg
         narrow_poster: vision-guided-pellet-extrusion/cage_figure_first_phone.jpg
-        label: "Interactive 3D model of four sensor cages around the same nozzle. The nozzle follows a closed path without turning, and a camera pair lights up while it looks at the fresh bead behind the nozzle."
+        label: "Interactive 3D model of four versions of the camera mount around the same nozzle. The nozzle follows a closed path without turning, and a camera pair lights up while it looks at the fresh bead behind the nozzle."
         caption: "Gold marks the material, blue what the camera pairs see. The percentages give the share of travel directions in which a pair sees the fresh bead. Each pair covers a quarter turn."
-        legend: "The arcs on the board show the directions the camera pairs cover. I computed the percentages for the path drawn here. At a corner, the robot holds its last speed for a moment while the next pair takes over. New parts light up white for a moment. The cages come from their CAD files. The break in the ear is schematic."
+        legend: "The arcs on the board show the directions the camera pairs cover. I computed the percentages for the path drawn here. At a corner, the robot holds its last speed for a moment while the next pair takes over. New parts light up white for a moment. The mounts come from their CAD files. The break in the ear is schematic."
         steps:
           - name: "One pair"
             text: "A single pair sees the fresh bead only while it trails the nozzle. The borescope also needed clearance from the heater, so I moved its holder out. A bevel on the holder's lower edge lets the camera see more of the bed beside the bead."
@@ -144,7 +144,7 @@
           - name: "Four pairs"
             text: "Two opposing views suit straight passes. With four pairs around the nozzle, the controller can switch views as the print path turns."
         words:
-          steps: "Version of the sensor cage"
+          steps: "Version of the camera mount"
           hint: "Drag to turn the view."
           in_view: "covered"
           seen: "The trailing pair sees the fresh bead"
@@ -163,9 +163,9 @@
         mount: /media/vision-guided-pellet-extrusion/scanfit/mount.bin
         poster: vision-guided-pellet-extrusion/scan_fit_first.jpg
         narrow_poster: vision-guided-pellet-extrusion/scan_fit_first_phone.jpg
-        label: "Interactive 3D figure: the finished mount in gold around the barrel of the scanned extruder, with two cameras and two borescopes (thin tube cameras). A blue line marks 3.4 mm between its top ring and the housing."
+        label: "Interactive 3D figure: the finished mount in gold around the barrel of the scanned extruder, with two cameras and two borescopes (thin tube cameras). A blue line marks 3.4\u00a0mm between its top ring and the housing."
         caption: "Gray is the scan of the real machine, gold the CAD model of the mount. In the versions, older parts of the mount are dark gray. The distances are computed. The moving light is added for illustration. Blue marks limits and distances. Drag to turn the view."
-        legend: "The scan has 2.3 million triangles; the figure shows a simplified copy with 88,000, finer near the nozzle. A bar that was later taken off the machine is left out.\n\nThe blue line shows how far the center of the ball can go: 3 mm of air around the ball, and 1 mm between the ball and the level of the nozzle tip. The barrel and the housing are hollow in the scan and count as closed.\n\nWhile the versions follow each other, gold marks the new parts and dark gray the parts that were there before. A small change between versions 3 and 4 is left out. The distances leave out the accuracy of the scanner and the places where the mount attaches to the machine. The cameras and borescopes are CAD models."
+        legend: "The scan has 2.3 million triangles; the figure shows a simplified copy with 88,000, finer near the nozzle. A bar that was later taken off the machine is left out.\n\nThe blue line shows how far the center of the ball can go: 3\u00a0mm of air around the ball, and 1\u00a0mm between the ball and the level of the nozzle tip. The barrel and the housing are hollow in the scan and count as closed.\n\nWhile the versions follow each other, gold marks the new parts and dark gray the parts that were there before. A small change between versions 3 and 4 is left out. The distances leave out the accuracy of the scanner and the places where the mount attaches to the machine. The cameras and borescopes are CAD models."
         words:
           views: "View"
           play: "Play"
@@ -176,7 +176,7 @@
           ball: "Gold ball, distance to the machine. The arrow keys move it."
           turn: "Turn the slice"
           level: "tip of the nozzle"
-          low: "ball 1 mm above the tip"
+          low: "lower limit: ball 1\u00a0mm above the tip"
           scan:
             tab: "Scan"
             name: "Scan of the extruder"
@@ -188,18 +188,18 @@
             tab: "Free space"
             name: "Free space"
             open: "A cut through the middle of the barrel shows the space around it."
-            text: "The gold ball stands for an arm of the mount, 8 mm thick. In the blue area it has at least 3 mm of air on every side. Above is the housing, below the print. Drag the ball."
+            text: "The gold ball stands for an arm of the mount, 8\u00a0mm thick. In the blue area it has at least 3\u00a0mm of air on every side. Above is the housing, below the print. Drag the ball."
             fits: "The ball fits here"
-            fits_what: "at least 3 mm of air"
+            fits_what: "at least 3\u00a0mm of air"
             tight: "Too close"
-            tight_what: "less than 3 mm of air"
+            tight_what: "less than 3\u00a0mm of air"
           versions:
             - name: "Two sides"
               when: "October 24, 2026"
-              text: "Rings hold two cameras and two borescopes. The top ring is 2.3 mm from the housing."
+              text: "Rings hold two cameras and two borescopes. The top ring is 2.3\u00a0mm from the housing."
             - name: "Centered"
               when: "October 24, 2026"
-              text: "A bare frame, centered on the barrel. The smallest gap grew from 2.3 to 3.4 mm."
+              text: "A bare frame, centered on the barrel. The smallest gap grew from 2.3 to 3.4\u00a0mm."
             - name: "Hooks"
               when: "October 24, 2026"
               text: "The hooks for the borescope cables are back. New: a light-strip groove and braces at the arms."
@@ -208,25 +208,25 @@
               text: "The cable arches are back, too. I printed it, and one ear broke when I removed the supports."
             - name: "Stronger ears"
               when: "October 26, 2026"
-              text: "Ribs outside both ears, posts under the hooks, open slots for the tool. Printed in PETG, not ABS."
+              text: "Ribs outside both ears, posts under the hooks, open slots so a tool reaches the screws. Printed in PETG instead of ABS."
           robot:
             tab: "On the robot"
             name: "Version 5 on the robot"
             what: "mounted in October 2026"
-            text: "Version 5 with two cameras and two borescopes (thin tube cameras). Except where it attaches to the machine, the mount comes no closer than 3.4 mm to the housing."
+            text: "Version 5 with two cameras and two borescopes (thin tube cameras). Except where it attaches to the machine, the mount comes no closer than 3.4\u00a0mm to the housing."
           places:
             - tab: "Side plates"
-              mm: "3.4 mm"
+              mm: "3.4\u00a0mm"
               name: "Between the side plates"
-              text: "The top ring sits between the two side plates of the housing, with 3.4 mm of air on one side and 4.8 mm on the other."
+              text: "The top ring sits between the two side plates of the housing, with 3.4\u00a0mm of air on one side and 4.8\u00a0mm on the other."
             - tab: "Barrel"
-              mm: "7.6 mm"
+              mm: "7.6\u00a0mm"
               name: "Around the barrel"
-              text: "The rings and arms stay at least 7.6 mm away from the heated barrel and its cables."
+              text: "The rings and arms stay at least 7.6\u00a0mm away from the heated barrel and its cables."
             - tab: "Nozzle tip"
-              mm: "8.0 mm"
+              mm: "8.0\u00a0mm"
               name: "Above the nozzle tip"
-              text: "The lowest point of the mount is 8.0 mm above the tip of the nozzle, so it stays clear of the printed layers."
+              text: "The lowest point of the mount is 8.0\u00a0mm above the tip of the nozzle, so it stays clear of the printed layers."
     - id: stereo-print
       heading: "The print as the stereo camera sees it"
       body: "This was the first setup, in March 2026. A stereo camera on the print head recorded the printing of a whole vase, while a log kept the robot's position. The camera's two lenses see each spot from two places, and the shift between the two pictures gives the distance. Together with the robot's position, all the pictures combine into one 3D model of the print. The camera looks from almost half a meter away, so the model shows the shape of the vase but not single beads, which are only 1.3\u00a0mm high. To measure the bead, later cameras sit close to the nozzle."
@@ -236,8 +236,8 @@
         poster: vision-guided-pellet-extrusion/stereo_print_first.jpg
         narrow_poster: vision-guided-pellet-extrusion/stereo_print_first_phone.jpg
         label: "Interactive 3D figure: a printed vase made of measured points stands on the board below the print head; a blue outline shows the stereo camera above it, with a line from each of its two lenses to the same spot on the rim."
-        caption: "Measured points of one real print, in the colors of the camera. Blue is the stereo camera, gold the nozzle path from the robot's log. The camera rides on one side, so some places stay hidden from it. Drag to turn the view."
-        legend: "Each point of the vase is the average of up to 12 readings of the same spot from different pictures, smoothed slightly with its neighbors. The print head is combined from 81 pictures. The light is added, and the newest points are tinted gold while the print grows. The camera body is drawn; its place comes from the calibration. Points and path do not meet exactly. Allowing for half the width of the bead, the points lie 2.6\u00a0mm from the logged path (median, computed across the wall). Most of this is one constant sideways shift of about 4\u00a0mm, which the figure leaves in. It shows fully only where the wall faces it, so the median is smaller. Without it, 1.1\u00a0mm would be left.\n\nDepth from the public network Fast-FoundationStereo."
+        caption: "Measured points of one real print, in the colors of the camera. Blue is the stereo camera, gold the nozzle path from the robot's log. A constant sideways shift remains between the gold path and the measured rim. The camera rides on one side, so some places stay hidden from it. Drag to turn the view."
+        legend: "Each point of the vase is the average of up to 12 readings of the same spot from different pictures, smoothed slightly with its neighbors. The print head is combined from 81 pictures. The light is added, and the newest points are tinted gold while the print grows. The camera body is drawn; its place comes from the calibration. Points and path do not meet exactly. Allowing for half the width of the bead, the points lie 2.6\u00a0mm from the logged path (median, computed across the wall). Most of this comes from one constant sideways shift of about 4\u00a0mm, which the figure leaves in. It shows fully only where the wall faces it, so the median is smaller. Without it, 1.1\u00a0mm would be left.\n\nDepth from the public network Fast-FoundationStereo."
         words:
           views: "View"
           play: "Play"
@@ -268,7 +268,7 @@
               way: "Moving into place"
               to: "With the robot"
               slider: "From the camera alone to the robot's position"
-              text: "The camera moves with the nozzle, so its pictures alone do not fit together. The robot's position at each moment and the calibration between robot and camera put every point in its place."
+              text: "The camera moves with the nozzle, so its pictures alone do not fit together. The robot's position at each moment and the calibration between robot and camera bring them into one coordinate system."
     - id: closed-loop
       heading: "Sensing and closed loop"
       body: "Trained models read the bead width from the camera images, and the controller adjusts the robot speed from these readings. A reading is used only if the picture looks like the training pictures in brightness, color and sharpness. If no reading passes, the robot keeps its last speed. Two ideas are under study: combining the views of several camera pairs, and starting each model from a pretrained vision network. The work is unpublished."
@@ -295,8 +295,8 @@
       poster: vision-guided-pellet-extrusion/print_cell_first.jpg
       narrow_poster: vision-guided-pellet-extrusion/print_cell_first_phone.jpg
       label: "Interactive 3D replay of one closed-loop print: a robot arm lays a bead in parallel lines on a board, with two cameras beside the nozzle."
-      caption: "One print from November 2026, replayed from its logs. Gold marks the material, blue the strip of bead that the trailing camera reads. In this print the borescopes set the speed. The peaks in the width follow the turns, where the robot slows down. Drag to turn the view."
-      legend: "The nozzle follows the logged path, and the arm's joint angles are computed from it. The bead has its measured width. Behind the nozzle, a photo of the real print appears. It was stitched from about 14,000 frames of the two cameras on the print head and is shown here with gray paper and a gold bead. The recording keeps its own colors.\n\nThe robot prints the first two lines at a preset speed. Then the controller adjusts the speed to hold the bead width at 5.25 mm. In this print it used the borescopes at the nozzle; the width shown here is the reading of the trailing camera. Select a spot on the bead to go to that moment."
+      caption: "One print from November 2026, replayed from its logs. Gold marks the material, blue the strip of bead that the trailing camera reads. The print starts at a preset speed. Then the borescope readings set the speed, with a target width of 5.25\u00a0mm. The peaks in the width follow the turns, where the robot slows down. Drag to turn the view."
+      legend: "The nozzle follows the logged path, and the arm's joint angles are computed from it. The bead has its measured width. Behind the nozzle, a photo of the real print appears. It was stitched from about 14,000 frames of the two cameras on the print head and is shown here with gray paper and a gold bead. The recording keeps its own colors.\n\nThe robot prints the first two lines at a preset speed. Then the controller adjusts the speed to hold the bead width at 5.25\u00a0mm. In this print it used the borescopes at the nozzle; the width shown here is the reading of the trailing camera. Select a spot on the bead to go to that moment."
       words:
         views: "View"
         view_cell: "Robot cell"
@@ -306,7 +306,7 @@
         unfull: "Leave full screen"
         width: "Bead width"
         speed: "Robot speed"
-        by: "Speed set by"
+        by: "Speed from"
         short_width: "Width"
         short_speed: "Speed"
         target: "Target"
@@ -314,22 +314,22 @@
         pause: "Pause"
         slider: "Time in the print"
         rate: "Playback speed %×"
-        recorded: "Camera %, recorded"
+        recorded: "Video from camera %"
         preset: "Preset speed"
         preset_short: "Preset"
         loop: "Speed set by the borescopes"
         pair: "Borescope %"
         model: "Model estimate"
-        held: "Last speed"
+        held: "Held"
         note_cell: "The nozzle follows its logged path."
-        note_nozzle: "The trailing camera reads the bead width 12 to 25 mm behind the nozzle."
+        note_nozzle: "The trailing camera reads the bead width 12 to 25\u00a0mm behind the nozzle."
         note_eye: "The recording sits in the model at the camera's calibrated pose. Drag to compare."
 
 - slug: mycelium-mineral-panels
   title: "Toolpaths for mycelium panels"
   card_summary: "I compared three toolpaths for printed mineral panels that mycelium grows over. The Hilbert curve offered the largest predicted area for growth."
   share:
-    text: "I compared three toolpaths for robot-printed panels that host mycelium. The Hilbert curve left the most room for growth, a predicted 44.6% of the print area."
+    text: "I compared three printing paths for mineral panels. The model predicted that the Hilbert path left the most space for mycelium, 44.6% of the print area."
   years: "2025"
   meta:
     role: "Co-author, digital fabrication"
@@ -346,30 +346,6 @@
     - label: "ACADIA 2025 paper (PDF, 4.7 MB, CUMINCAD)"
       url: "https://papers.cumincad.org/data/works/att/acadia25_v2_38.pdf"
   story:
-    - id: one-line
-      heading: "One line through every point"
-      body: "The first of the three toolpaths is one line through scattered points, shown here on 550 points that are not from the paper. A line that always goes on to the nearest unvisited point crosses itself 70 times. At each crossing in a single layer, the nozzle would run through the bead it has already laid. Swapping two strands at a time removes every crossing and makes the line 15% shorter."
-      one_line: # live 3D figure: src/scripts/oneline/
-        poster: mycelium-mineral-panels/one_line_first.jpg # the first live picture
-        narrow_poster: mycelium-mineral-panels/one_line_first_phone.jpg
-        label: "Three-dimensional view of a square panel on which one gold line passes through 550 white points without crossing itself"
-        caption: "Points and finished line are from my files, March 2025. This set of points is not the pattern compared in the paper. The page computes all 170 swaps itself and ends with the same line. The strand is drawn, and crossing strands are raised. Drag to turn the view."
-        legend: "The files give no unit, so the size of the panel and the thickness of the strand are drawn. The tangled line starts at the first point in the file. Its length, counted in straight steps from point to point, is 100%. The finished line is shorter, but not the shortest possible. After you move a point, the strands that changed are in a lighter gold."
-        words:
-          views: "View"
-          play: "Play"
-          pause: "Pause"
-          points: "Points"
-          crossings: "Crossings"
-          length: "Length"
-          fresh: "New strands"
-          time: "Time"
-          back: "Put the points back"
-          grip: "Point to move: the arrow keys move it, Enter takes the next one"
-          steps:
-            line: { name: "One line", start: "One line through 550 points.", text: "One closed line visits all 550 points and never crosses itself." }
-            untangle: { name: "Untangle", start: "Blue strands cross. In one layer, the nozzle would run through its own bead.", text: "Two strands at a time swap ends when that makes the line shorter.", end: "After 170 swaps, no crossing is left." }
-            move: { name: "Move a point", text: "Drag a point. The line repairs itself." }
     - id: printing-and-panels
       heading: "Printing and the final panels"
       body: "The photos show a Hilbert panel being printed by the KUKA arm and the two final panels, colonized by mycelium and stacked on their stand."
@@ -381,7 +357,7 @@
     thumbnail:
       src: mycelium-mineral-panels/card_3d.jpg
       loop: cards/mycelium-mineral-panels.mp4
-      alt: "White mycelium threads climb brown printed strands that follow a Hilbert curve."
+      alt: "A nozzle lays the fourth layer of a mineral strand that winds over a panel along a Hilbert curve."
       fit: cover
     video:
       src: mycelium-mineral-panels/lead_w18_v2.mp4
@@ -422,7 +398,7 @@
           growth: { name: "Growth", text: "Mycelium grows over the panel in four weeks." }
 - slug: living-column
   title: "Living Column"
-  card_summary: "I robotically printed the clay column and helped install its display case."
+  card_summary: "I used a robot to print the clay column and helped install its display case."
   key_result: "Living Column is a robot-printed clay column shown with living mycelium. I printed it and helped install its display case."
   share:
     text: "Living Column, by Ehsan Baharlou, is a clay column with mycelium in its core. I printed the clay with a robot and helped install the display case."
@@ -434,7 +410,7 @@
   role: "Research assistant: robotic printing of the column and, with I. Datta, installation of the display case."
   credits: "Created by Ehsan Baharlou; research assistants I. Datta and Y. Ma."
   problem: "How can a clay column be printed and displayed with living mycelium?"
-  what_i_did: "I printed the column using E. Baharlou’s pattern and installed the display case with I. Datta. The exhibition page gives 36 × 7.5 in (91.4 × 19.1 cm) for the whole work. The printed clay, 151 layers of 4 mm in the robot program, is about 24 in (60 cm) high."
+  what_i_did: "I printed the column using E. Baharlou’s pattern and installed the display case with I. Datta. The exhibition page gives 36 × 7.5\u00a0in (91.4 × 19.1\u00a0cm) for the whole work. The printed clay, 151 layers of 4 mm in the robot program, is about 24 in (60 cm) high."
   story:
     - id: finished-piece
       heading: "The piece in the exhibition"
@@ -446,7 +422,7 @@
           credit: "Photo by CT\u00a0.lab, University of Virginia, 2025."
     - id: column-toolpath
       heading: "How the loops are ordered"
-      body: "The outline has five smooth faces and, between them, five bays with one loop per layer. In each bay the loop takes four places in turn, then spans the whole bay for two layers. After six layers the order starts again. Each bay is one step ahead of the next."
+      body: "The outline has five smooth faces and, between them, five bays with one loop per layer. In each bay the loop takes four places in turn, then spans the whole bay for two layers. After six layers the order starts again. The five bays follow the same order, each starting at a different point."
       images:
         - src: living-column/loop_order.svg
           alt: "One bay from above in six successive layers: the loop stands at the right, right of the middle, left of the middle and at the left, then spans the whole bay twice"
@@ -471,7 +447,7 @@
       poster: living-column/column_poster.jpg
       narrow_poster: living-column/column_poster_phone.jpg
       label: "3D model of the clay column: a nozzle lays the bead along the programmed path, the free loops sink, and white growth spreads over the finished column in its glass case"
-      caption: "The nozzle follows the points of the KUKA program: 151 layers of 4\u00a0mm and about 99\u00a0m of path. On the last level only the first round is shown. Toolpath by E. Baharlou."
+      caption: "The nozzle follows the points of the KUKA program: 151 layers of 4\u00a0mm and about 99\u00a0m of path. Of the last layer, only the first pass is shown. Toolpath by E. Baharlou."
       legend: "The sinking of the loops is calculated, not measured. The core, the mycelium and the case are drawn from photographs of the exhibition."
       photo:
         src: living-column/3-CT-Lab_Bioph.jpg
@@ -497,8 +473,9 @@
         layer_to: "Layer 151"
         growth_from: "Clay after printing"
         growth_to: "As in the photograph"
-        note_whole: "Each layer is one line with a loop in each of five bays. In the next layer most loops take another place."
-        note_nozzle: "A loop hangs free when it leaves the nozzle, then sinks onto the clay below."
+        note_start: "The nozzle follows the robot program."
+        note_whole: "Each layer is one line with five loops. In the next layer most of them shift. Time-lapse, 12\u00a0times the program's speed."
+        note_nozzle: "A loop hangs free at first, then sinks onto the clay below. 1\u00a0× is the programmed speed, 50\u00a0mm/s, not a measured one."
         note_piece: "Mycelium grows from the core through the gaps between the loops. The growth is drawn to match this photograph."
     video:
       src: living-column/living_column_toolpath_v2_notext.mp4
@@ -522,13 +499,13 @@
   story:
     - id: speed-model
       heading: "From bench tests to a speed model"
-      body: "In one run, 10 mm of clay took 1.30 s to emerge at 4.5 bar and motor setting 400. Extrusion speed was timed three times for each air pressure and motor setting. I compared five regression models by holding out one setting at a time and predicting it from the others. The model with an interaction between pressure and motor setting predicted the held-out settings with a typical error of 1.2 mm/s. The mean speeds of the 15 settings range from 2.8 to 15 mm/s. Always guessing their average would give an error of 3.4 mm/s. It is weaker at the edges of the tested range: the mean error was 31% at 3.5 bar and 21% at 5.5 bar, compared with 7 to 12% in between. The motor driver also had to be calibrated. Set to 400 pulses per revolution, the motor ran at about twice the calculated speed. At a setting of 800, the two speeds matched."
+      body: "Extrusion was timed three times at each of 15 combinations of air pressure and motor setting. For settings left out of the fit, the model predicted the extrusion speed with a root mean square error (RMSE) of 1.2\u00a0mm/s. Guessing the average of the other 14 settings gives an RMSE of 3.3\u00a0mm/s.\n\nEach run measured how long 10\u00a0mm of clay took to emerge, for example 1.3\u00a0s at 4.5\u00a0bar and motor setting 400. I compared five regression models by holding out one setting at a time and predicting it from the others. In the best one, the effect of the motor setting depends on the air pressure.\n\nThe mean speeds of the 15 settings range from 2.8 to 15\u00a0mm/s. The model is weaker at the edges of the tested range: the mean error was 31% at 3.5\u00a0bar and 21% at 5.5\u00a0bar, compared with 7 to 12% in between.\n\nThe motor driver also had to be calibrated. Set to 400 pulses per revolution, the motor ran at about twice the calculated speed. With the driver set to 800 pulses per revolution, the two speeds matched."
       clay_bench:
         poster: clay-paste-extruder/clay_bench_poster.jpg
         narrow_poster: clay-paste-extruder/clay_bench_poster_narrow.jpg
         label: "Interactive speed model: a map of air pressure and motor setting, two speed bars, and a nozzle that lays a clay bead on a passing board."
-        caption: "Gold shows the extrusion speed that the model predicts, blue the timed runs. The bead is a drawing, not a measurement. Drag the ring to choose an air pressure and a motor setting."
-        legend: "At a tested setting (blue dot), three blue marks show the three timed runs. The white line joins the settings predicted to match the robot speed. The thin lines are 2 mm/s apart, and the map ends where the 45 runs end. For settings left out of the fit, the typical error was 1.2 mm/s (root mean square).\n\nThe width of the drawn bead is extrusion speed divided by robot speed, and nothing else. The light lane on the board is as wide as the bead when the speeds match."
+        caption: "Gold shows the extrusion speed that the model predicts. Each blue dot is one setting, timed three times. The bead is a drawing, not a measurement. Drag the ring to choose an air pressure and a motor setting."
+        legend: "At a tested setting (blue dot), three blue marks show the three timed runs. The white line joins the settings predicted to match the robot speed. The thin lines are 2 mm/s apart, and the map ends where the 45 runs end. For settings left out of the fit, the root mean square error (RMSE) was 1.2\u00a0mm/s.\n\nThe width of the drawn bead is extrusion speed divided by robot speed, and nothing else. The light lane on the board is as wide as the bead when the speeds match."
         runs:
           - { bar: 3.5, motor: 200, seconds: [3.7, 3.4, 3.6] }
           - { bar: 3.5, motor: 300, seconds: [2.4, 2.6, 2.3] }
@@ -551,7 +528,8 @@
           v: "Predicted extrusion speed"
           r: "Robot speed"
           x: "Bead width"
-          lane: "1.00×"
+          lane: "Target\n1.00×"
+          line: "Settings that match robot speed"
           unit: "% mm/s"
           setting: "% bar, motor setting %."
           tested: "Tested: 10 mm of clay took %, % and % s."
@@ -584,9 +562,9 @@
       fit: cover
     lead_section: speed-model # the interactive speed model
 - slug: wood-hygroscopic-ml
-  title: "Predicting how wood bends"
+  title: "Predicting how wood bends as it dries"
   card_summary: "I tracked wood strips as they dried and tested predictions on a held-out strip."
-  key_result: "I tested models that predict how far a wood strip bends as it dries. On one strip kept out of training, I measured a bending radius of 101 mm. CatBoost predicted 112 mm, the closest estimate among the machine-learning models."
+  key_result: "I tested models that predict how far a wood strip bends as it dries. On one strip kept out of training, I measured a bending radius of 101\u00a0mm. CatBoost predicted 112\u00a0mm, the closest estimate among the machine-learning models."
   share:
     text: "I tracked wood strips with a webcam as they dried and trained models to predict the bend. On a held-out strip: 101 mm radius measured, 112 mm predicted."
   years: "2024 - 2025"
@@ -596,8 +574,8 @@
   role: "First author. I built the humidity chamber, the camera-based curvature measurement, the dataset and the model comparison."
   credits: "With E. Baharlou (ARCC 2025)."
   problem: "Wood layers bend as moisture changes. Predicting the bending from measurements would help designers use it."
-  what_i_did: "I fabricated 30 bilayer samples of quarter-sawn maple veneer laminated to glass-fiber fabric with epoxy (45 × 135 mm, with the maple layer thickness as the variable). I designed an Arduino-controlled acrylic chamber that conditions the samples at 90% relative humidity. As the samples dried outside the chamber, I measured their curvature with a Raspberry Pi webcam and OpenCV (Canny edge detection and Hough circle fitting). I built the dataset with engineered features and benchmarked supervised regression models against the Timoshenko bilayer equation, tuning them by grid search with k-fold cross-validation and validating them on one held-out test sample."
-  result: "On the test sample, with a measured bending radius of 101 mm, CatBoost predicted 112 mm, the closest of the machine-learning models. Both radii are from the full manuscript, not the printed paper. Gaussian process, the best model in cross-validation, did not carry over to that sample."
+  what_i_did: "I fabricated 30 bilayer samples of quarter-sawn maple veneer laminated to glass-fiber fabric with epoxy (45 × 135 mm, with the maple layer thickness as the variable). I designed an Arduino-controlled acrylic chamber that conditions the samples at 90% relative humidity. As samples dried outside the chamber, I measured their curvature with a Raspberry Pi webcam and OpenCV (Canny edge detection and Hough circle fitting). For one set of six strips, I traced the bend on photos. I built the dataset with engineered features and benchmarked supervised regression models against the Timoshenko bilayer equation, tuning them by grid search with k-fold cross-validation and validating them on one held-out test sample."
+  result: "On the held-out strip, the measured bending radius was 101\u00a0mm and CatBoost predicted 112\u00a0mm. Both radii are from the full manuscript, not the printed paper. Gaussian process regression was best in cross-validation, but CatBoost came closest on the held-out strip."
   publications: [ma-2025-arcc]
   links:
     - label: "ARCC 2025 proceedings, pp. 219–226 (PDF page 244)"
@@ -605,12 +583,12 @@
   story:
     - id: bend-back
       heading: "Does the wood bend back?"
-      body: "I measured the same six strips eight times, early in 2024. Sanded thinner and dry, they bent toward the wood side. After 19 days in the room they were almost straight. After 17 hours in the wet chamber they had bent the other way, the thinnest strip the most. Dried again, they kept part of that bend."
+      body: "I measured the same six strips eight times, early in 2024. After sanding, the dry strips were bent toward the wood side. After 19 days in the room they were almost straight. After 17 hours in the wet chamber they had bent the other way, the thinnest strip the most. Dried again, they kept part of that bend."
       strip_states: # 3D figure; its numbers are in src/scripts/strips/strips.json
         poster: wood-hygroscopic-ml/strip_states_poster.jpg # the first live picture: the last measured state
         narrow_poster: wood-hygroscopic-ml/strip_states_poster_phone.jpg
         label: "Interactive 3D figure: six maple strips on glass fiber stand in small clamps, the thinnest on the left, each bent to its measured radius. Four hours after the second time in the wet chamber all of them still lean to the right of a thin blue line that marks straight; pale strips behind them show the farthest bend to each side."
-        caption: "Maple strips on glass fiber, 135 mm long, drawn to the same scale, with the wood on the left. The figure shows six strips in eight measured states and all 57 measured changes. The motion between two states is filled in. Blue lines mark the straight position, pale strips the farthest bend so far. Drag to turn the view."
+        caption: "Maple strips on glass fiber, 135 mm long, drawn to the same scale, with the wood on the left. The figure shows six strips in eight measured states and the 57 changes in the training data: 30 from these strips, 27 from other batches. The motion between two states is filled in. Blue lines mark the straight position, pale strips the farthest bend so far. Drag to turn the view."
         legend: "The bend comes from arcs that I traced on photos of the strips. I measured the thickness with a caliper and the moisture with a pin meter, which reads nothing below 6% and has an error of about 1.5 points. Wood with more moisture is drawn darker. Clamps, chamber and mist are schematic.\n\nIn “All 57 changes” every strip starts straight and bends to the same side; whether it really bent toward the wood or away from it is not shown. Strips with nearly the same numbers are shifted by up to 3% of the axis so that they do not touch."
         words:
           views: "View"
@@ -639,18 +617,18 @@
           bend: "radius"
           points: "points"
           axis_t: "Thickness"
-          axis_m: "Change of moisture, points"
+          axis_m: "Change in moisture content\n(percentage points)"
           between: "Between two measured states"
           between_text: "This position is filled in. Only the eight marked states were measured."
           all_name: "57 measured changes"
           all_start: "Each strip is one measured change in the bend. It starts straight and bends by the measured amount."
-          all_pair: "Thin strips with a large change of moisture bend most. But the two marked ones are nearly alike, and one bends twice as much. So I tested models."
-          all_one: "Thin strips with a large change of moisture bend most, but strips that are nearly alike can differ by a factor of two. So I tested models."
+          all_pair: "Thin strips with a large change in moisture bend most. But the two marked ones are nearly alike, and one bends twice as much. So I tested models."
+          all_one: "Thin strips with a large change in moisture bend most, but strips that are nearly alike can differ by a factor of two. So I tested models."
           states:
             sanded:
               name: "20 hours after sanding"
               short: "Sanded"
-              text: "Sanded thinner and dry, all six bend toward the wood."
+              text: "After sanding, all six are dry and bend toward the wood."
             days14:
               name: "14 days in the room"
               short: "14 days"
@@ -681,7 +659,7 @@
               text: "Four hours in the room bring them back, but not to straight: about 40% of the bend is still there."
     - id: humidity-chamber
       heading: "Humidity chamber"
-      body: "Two DHT22 sensors measure temperature and relative humidity every five seconds. Below 90% relative humidity, a relay switches on the mist makers."
+      body: "Two DHT22 sensors measure temperature and relative humidity every five seconds. A relay runs the mist makers while the relative humidity is below\u00a090%."
       images:
         - src: wood-hygroscopic-ml/chamber_circuit_uno_v3.png
           narrow_src: wood-hygroscopic-ml/chamber_circuit_uno_portrait_v3.png
@@ -689,7 +667,7 @@
           caption: "Humidity chamber circuit, redrawn from the original wiring sketch. Blue lines carry sensor signals. White lines show clock, control and output connections. The dashed line marks the shared ground."
         - src: wood-hygroscopic-ml/chamber_photo.jpg
           alt: "Photo of the humidity chamber: a clear acrylic box on a white backdrop, with sensor wires taped along its top edge and down to humidity sensors inside, a mist-maker container in one corner, and the relay, Arduino boards and a lit OLED display on the table to its right."
-          caption: "The humidity chamber and its electronics, November 2023."
+          caption: "The humidity chamber and its electronics."
   media:
     thumbnail:
       src: wood-hygroscopic-ml/card_3d.jpg
@@ -702,7 +680,7 @@
       narrow_poster: wood-hygroscopic-ml/wood_bend_poster_phone.jpg
       label: "Interactive 3D figure: wood strips in a humidity chamber, the same strips bending in front of a webcam with a circle fitted to each, and a held-out strip beside the bend that a model predicted."
       caption: "The bending follows camera estimates from a documentation video of six strips over 3.6 hours. The chamber, the humidity curve and the layers are schematic. Blue marks what was measured, gold what a model predicted. Drag to turn the view."
-      legend: "The radii in the last step come from the validation table of the full manuscript; the version printed in the proceedings does not include it.\n\nThe chamber layout, the humidity curve, the webcam view, the thickness of the layers and the motion of the held-out strip are schematic. The squares of the grid are 10 mm wide."
+      legend: "The radii in the last step come from the validation table of the full manuscript; the version printed in the proceedings does not include it.\n\nThe chamber layout, the humidity curve, the webcam view, the thickness of the layers and the motion of the held-out strip are schematic. The squares of the grid are 10\u00a0mm wide."
       words:
         views: "Steps of the experiment"
         play: "Play"
@@ -714,7 +692,8 @@
         "on": "On"
         "off": "Off"
         mist_axis: "Mist makers on"
-        humidity_axis: "Humidity in the chamber (schematic)"
+        humidity_axis: "Humidity in the chamber"
+        drawn: "Illustrative"
         time: "Drying time"
         radii: "Bending radii"
         curvature: "Curvature of the six strips (1/m)"
@@ -722,11 +701,12 @@
         measured: "Measured"
         difference: "Difference"
         none: "none"
-        none_text: "Gaussian process had the best score in cross-validation but did not carry over to this strip. Its two entries in the table do not agree, so no radius is shown."
+        none_text: "Gaussian process regression was best in cross-validation, but not on this strip. The manuscript gives two different values for it, so no radius is shown."
         steps:
           chamber:
             name: "Chamber"
-            text: "I designed and built this chamber. Two sensors read the humidity every five seconds, and below 90% a relay starts the mist makers."
+            start: "First, the strips take up moisture."
+            text: "I designed and built this chamber. A relay runs the mist makers while the humidity is below\u00a090%."
           bending:
             name: "Bending"
             text: "Outside the chamber the strips dry. The maple shrinks and the glass fiber does not, so each strip bends toward the wood. A circle fitted to its edge gives the bending radius."
@@ -767,78 +747,35 @@
       poster: wood-hygroscopic-ml/lead_radii_v4_poster.jpg
       caption: "Six bilayer samples bending, 3.6 hours in 5 seconds: a circle is fitted to each strip in every frame, then the view pulls back to show the full circles and their radii. Drawn by code on a documentation camera's video; the radii are camera estimates, not the paper's measurements."
 - slug: system-design
-  title: "Robotic printing systems"
-  card_summary: "I simulated a five-hour chair print on a KUKA KR 120 and ported the print controller to ROS 2. In a replay of one recorded print, the port matched every speed command. On-robot testing is pending."
+  title: "Robot motion and ROS\u00a02 control for 3D printing"
+  card_summary: "I ported a print controller to ROS\u00a02. In an offline replay, all 1,719 speed commands matched. I also simulated a chair print."
+  key_result: "I ported a print controller to ROS\u00a02. In an offline replay of one print on a KUKA KR\u00a010, all 1,719 speed commands matched the original. Tests on the robot are pending. I also simulated a chair print on a larger robot, a KUKA KR\u00a0120."
   share:
-    text: "I simulated a five-hour chair print on a KUKA KR 120 and ported a print controller to ROS 2. It matched every speed command in a replay of one print."
+    text: "I ported a print controller to ROS\u00a02. In an offline replay, all 1,719 speed commands matched. Tests on the robot are pending. I also simulated a chair print."
   years: "2025 - 2026"
   meta:
-    role: "Design and build"
-  tags: [robotics, software, sensing]
-  role: "I wrote a ROS 2 control stack for KUKA print cells with robot channels in parallel, simulated a chair print on a KUKA KR 120 from my advisor's toolpath, planned the nozzle tilt on a KR 10, and, with I. Datta and E. Baharlou, built a heat-flux test box for printed panels. I tested the ROS 2 port by replaying one recorded print. I haven’t run it on the robot yet."
-  credits: "ROS 2 repository author: Ye Ma. Chair toolpath by E. Baharlou; KR 10 robot model and DP baseline from the kuka-sim repository. Heat-flux test box: with I. Datta and E. Baharlou."
+    role: "Software, simulation and a test box"
+  tags: [robotics, fabrication, software, sensing]
+  role: "I wrote a ROS 2 control stack for KUKA print cells with robot channels in parallel, simulated a chair print on a KUKA KR 120 from my advisor's toolpath, planned the nozzle tilt for a KR 10 in simulation, and, with I. Datta and E. Baharlou, built a heat-flux test box for printed panels. I tested the ROS 2 port by replaying one recorded print. I haven’t run it on the robot yet."
+  credits: "ROS 2 repository author: Ye Ma. Chair toolpath by E. Baharlou; KR 10 robot model and planner from the kuka-sim repository. Heat-flux test box: with I. Datta and E. Baharlou."
   problem: "Robotic printing needs a control stack that can be shared and moved between robots, a way to plan nozzle tilt on non-planar layers before printing, and instruments that measure the printed parts."
   what_i_did: "I ported the closed-loop printing pipeline to ROS 2 with robot channels in parallel, simulated a chair print on a KUKA KR 120 and nozzle-tilt planning on a KR 10, and built a heat-flux test box for printed panels with I. Datta and E. Baharlou."
   story:
-    - id: nozzle-tilt
-      heading: "Why tilt the nozzle?"
-      body: "The simulated chair print at the top of this page uses flat layers and a nozzle at a fixed angle. Its walls lean up to about 50 degrees from vertical, and there flat layers form steps. Tilting the nozzle with the surface, known as non-planar printing, could smooth them. This is a concept."
-    - id: kr10-toy
-      heading: "A first tilt-planning test on the KR 10"
-      body: "The test layer is a dome of 301 points. At each point the planner chooses one of ten nozzle tilts between 0 and 45 degrees. The reward counts reachability, distance to the joint limits, wrist singularity and smooth motion, and leaves room for a print-quality term. A dynamic-programming (DP) planner finds the exact optimum. A tabular reinforcement-learning (RL) loop learns the same task from trials, and the exact plan shows how close it gets: within 0.05% in 287 of 288 test runs. With the motion costs alone, both keep the nozzle vertical. A tilt is only worth planning if print quality depends on it, and reinforcement learning becomes useful once that quality can only be measured on prints. That part of the project is still open."
-      tilt_plan:
-        model: /media/vision-guided-pellet-extrusion/cell/model.bin
-        poster: rl-nonplanar-nozzle-tilt/tilt_plan_poster.jpg
-        narrow_poster: rl-nonplanar-nozzle-tilt/tilt_plan_poster_narrow.jpg
-        label: "Interactive 3D simulation: a KR 10 robot lays one curved layer over a dome. Blue needles show the planned nozzle axis at each of 301 points."
-        caption: "Simulation, shown at four times print speed. Gold marks the material, blue the planned nozzle axis, the dotted line the surface normal. The planner's print-quality term is a placeholder. Drag to turn the view."
-        legend: "At each of 301 points the planner can tilt the nozzle by 0 to 45 degrees; moving the slider plans the whole layer again. The motion costs come from the public kuka-sim code: joint limits, wrist singularity and smooth joint motion. Tilts that bring the motor within 10 mm of the forearm are ruled out. The print-quality term favors a nozzle at right angles to the surface. The thin white line is the path ahead."
-        words:
-          play: "Play"
-          pause: "Pause"
-          views: "View"
-          view_robot: "Robot"
-          view_dome: "Layer"
-          weight: "How much print quality depends on tilt"
-          tilt: "Planned tilt"
-          slope: "Slope of the surface"
-          blocked: "Motor too close to the arm"
-          along: "Position along the layer"
-          axis: "Distance along the layer"
-          now_tilt: "Nozzle tilt"
-          now_slope: "Slope here"
-          off: "Mean angle off the surface normal"
-          turn: "Joint motion for the layer"
-          learn: "Learn from trials"
-          learn_stop: "Stop learning"
-          learn_again: "Learn again"
-          learned: "Learned tilt"
-          learn_hint: "A second method can find the tilts by trying."
-          learn_note: "Reinforcement learning on the same task. It is not given the costs in advance. It sees only the cost of each step that it tries, with 30% noise on print quality."
-          learn_state: "After %n simulated layers, the learned tilts cost %c more than the plan."
-          learn_same: "After %n simulated layers, the learned tilts cost the same as the plan."
-      videos:
-        - src: rl-nonplanar-nozzle-tilt/rl_toy_web.mp4
-          poster: rl-nonplanar-nozzle-tilt/rl_toy_web_poster.jpg
-          caption: "KR 10 simulation, drawn as a stick figure from forward kinematics, on a dome-shaped layer. Gold: DP planner; blue: reinforcement learning (tabular stub). The quality term in the second half is a placeholder, not a measurement."
-      link:
-        label: "Simulation base: kuka-sim (KR 10 model and DP baseline)"
-        url: "https://github.com/yem-hjk6th/kuka-sim"
     - id: ros2-port
       heading: "ROS 2 control stack with parallel robot channels"
-      body: "The closed-loop pipeline is one ROS 2 (Jazzy) graph for a PC next to the robot: camera capture, two bead-width readers, the control law and a session recorder (rosbag2). The same speed commands go to whichever robot channel the cell has. Automatic tests check three rules in the software: the code never corrects the path, keeps the speed within set limits, and returns to the default speed when the controller falls silent. The figure replays the recording of a real print."
+      body: "The closed-loop pipeline is one ROS 2 (Jazzy) graph for a PC next to the robot: camera capture, two bead-width readers, the control law and a session recorder (rosbag2). I tested it offline against one KR\u00a010 recording, not on the robot. Automatic tests check three rules in the software: the code never corrects the path, keeps the speed within set limits, and returns to the default speed when the controller falls silent. The figure replays the recording of a real print. The three robot channels are at different stages:"
       list_style: bullets
       list:
-        - "**RSI · KR 10** — A separate process replies every 4 ms. I checked the ROS 2 port against a recording of one print."
-        - "**EthernetKRL** — The bridge for controllers without RSI is a template. It has yet to be run."
-        - "**KukaVarProxy · KR 120** — The lab's separate system sends speed commands every 250 ms. Its code is outside the public repository."
+        - "**RSI · KR 10** — A separate process replies every 4\u00a0ms. It has been tested with a simulated robot controller."
+        - "**EthernetKRL** — The bridge for controllers without RSI has been tested only in software. Its files for the robot are templates and have not run."
+        - "**KukaVarProxy · KR 120** — The lab's separate system sends speed commands every 250\u00a0ms. Its code is outside the public repository."
       ros_replay:
         model: /media/system-design/ros_replay.bin
         pictures: /media/system-design/ros_replay_pictures.webp
         poster: system-design/ros_replay_poster.png
         narrow_poster: system-design/ros_replay_poster_phone.png
-        label: "Interactive recording of one print on a time axis, from seven minutes down to single data packets 4 ms apart: camera pictures, bead width, speed commands and replies to the robot"
-        caption: "Everything except the last view comes from the recording of one print on the KR 10, made with the lab's Python pipeline. The ROS 2 port ran on this recording afterwards; it has not run on the robot yet. Drag to move along the print."
+        label: "Interactive recording of one print on a time axis, from seven minutes down to single data packets 4\u00a0ms apart: camera pictures, bead width, speed commands and replies to the robot"
+        caption: "The white speed line and all other data come from the recording of one print on the KR\u00a010, made with the lab's Python pipeline. My ROS 2 port computed the gold speed line afterwards from the recorded widths; it has not run on the robot yet. The last view is calculated. Drag to move along the print."
         words:
           play: "Play"
           pause: "Pause"
@@ -862,12 +799,15 @@
           sent: "sent to the robot"
           sent_short: "sent"
           port: "ROS 2 port"
+          matched: "% of % commands matched"
+          matched_short: "% of % matched"
+          difference: "difference now"
           calculated: "calculated"
           law: "control law"
           robot: "robot"
           bridge: "bridge"
           life: "Sign of life"
-          alive: "every 50 ms"
+          alive: "every 50\u00a0ms"
           silent: "silent for % s"
           waits: "waits"
           leads: "back to 40%"
@@ -878,10 +818,10 @@
             reply: "One reply"
             stop: "Controller stops"
           texts:
-            whole: "Seven minutes of one print. White is the speed sent to the robot, where 100% is 30 mm/s. Gold is what my ROS 2 port computes from the bead widths in the same recording. They agree at all 1,719 updates."
+            whole: "Seven minutes of one print. White is the speed sent to the robot, where 100% is 30\u00a0mm/s. Gold is what my ROS 2 port computes from the recorded bead widths. The lines lie on each other: all 1,719 commands matched."
             ten: "A new line starts too wide. The borescope at the nozzle sees it first, and the control law raises the speed from 37% to 47%."
-            one: "The camera takes about 78 pictures a second. The width, marked on the pictures in blue, is ready about 12 ms after a picture. Four times a second, the control law checks the width and keeps or changes the speed. In this print it always used the borescope."
-            reply: "The robot asks for its speed every 4 ms and counts every late reply. It counted none in this print. The replies run in a process of their own and do not wait for the pictures. The path correction is always zero."
+            one: "The camera takes about 78 pictures a second. The width, marked on the pictures in blue, is ready about 12\u00a0ms after a picture. Four times a second, the control law checks the width and keeps or changes the speed. In this print it always used the borescope."
+            reply: "The robot asks for its speed every 4\u00a0ms and counts every late reply. It counted none in this print. The replies run in a process of their own and do not wait for the pictures. The path correction is always zero."
             stop: "Calculated with the fallback rule in the code. When the controller is silent for one second, the bridge leads the speed back to the program's 40% within two seconds. Once the controller reports again, its own, lower value applies at once. The robot keeps printing."
       videos:
         - src: system-design/ros_arch.mp4
@@ -890,6 +830,52 @@
       link:
         label: "GitHub repository: RSI_proj_ROS"
         url: "https://github.com/yem-hjk6th/RSI_proj_ROS"
+    - id: nozzle-tilt
+      heading: "Why tilt the nozzle?"
+      body: "The simulated chair print at the top of this page uses flat layers and a nozzle at a fixed angle. Its walls lean up to about 50 degrees from vertical, and there flat layers form steps. Toolpaths that follow the surface (non-planar printing) could reduce these steps, and a robot can tilt the nozzle with the surface. This is a concept."
+    - id: kr10-toy
+      heading: "A first tilt-planning test in simulation"
+      body: "The test layer is a dome of 301 points. At each point the planner chooses one of ten nozzle tilts between 0 and 45 degrees. It weighs reach, distance to the joint limits, wrist singularity and smooth motion, and leaves room for print quality. It does not yet check the nozzle and barrel against the part.\n\nI compared two methods. Dynamic programming is given all the costs and computes the best tilts for the whole layer. Reinforcement learning is not told the costs in advance and finds its tilts by trial and error. In all but one of 288 simulated runs, its tilts cost at most 0.05% more than the best ones.\n\nWith the motion costs alone, both keep the nozzle upright. On the steep sides, the edge of an upright nozzle cuts into the layer below. That is why print quality has to count in the plan, but so far it is only a placeholder. Reinforcement learning could become useful once quality has to be measured on prints. That has not been tested."
+      tilt_plan:
+        model: /media/vision-guided-pellet-extrusion/cell/model.bin
+        poster: rl-nonplanar-nozzle-tilt/tilt_plan_poster.jpg
+        narrow_poster: rl-nonplanar-nozzle-tilt/tilt_plan_poster_narrow.jpg
+        label: "Interactive 3D simulation: a KR 10 robot lays one curved layer over a dome. Blue needles show the planned nozzle axis at each of 301 points."
+        caption: "Simulation, shown at four times print speed. Gold marks the material, blue the planned nozzle axis, the dotted line the surface normal. On the steep sides, a nozzle that stands too upright cuts into the layer below; a label marks it. The planner does not check this yet. The effect of nozzle tilt on print quality has not been measured. The slider sets how strongly the planner favors a nozzle at right angles to the surface. Drag to turn the view."
+        legend: "At each of 301 points the planner can tilt the nozzle by 0 to 45 degrees; moving the slider plans the whole layer again. The motion costs come from the public kuka-sim code: joint limits, wrist singularity and smooth joint motion. Tilts that bring the motor within 10\u00a0mm of the forearm are ruled out (upper hatching in the chart). The lower hatching shows the tilts at which the edge of the nozzle's flat end cuts into the layer below. Where the two meet, no tilt is free. The assumed weight favors a nozzle at right angles to the surface. The thin white line is the path ahead."
+        words:
+          play: "Play"
+          pause: "Pause"
+          views: "View"
+          view_robot: "Robot"
+          view_dome: "Layer"
+          weight: "Assumed weight for nozzle alignment"
+          tilt: "Planned tilt"
+          slope: "Slope of the surface"
+          blocked: "Motor too close to the arm"
+          cuts: "Nozzle edge cuts in"
+          cuts_here: "Nozzle edge cuts into the layer below"
+          along: "Position along the layer"
+          axis: "Distance along the layer"
+          now_tilt: "Nozzle tilt"
+          now_slope: "Slope here"
+          off: "Mean angle off the surface normal"
+          turn: "Joint motion for the layer"
+          learn: "Learn from trials"
+          learn_stop: "Stop learning"
+          learn_again: "Learn again"
+          learned: "Learned tilt"
+          learn_hint: "A second method can find the tilts by trying."
+          learn_note: "Reinforcement learning on the same task. It is not given the costs in advance. It sees only the cost of each step that it tries, with 30% noise on print quality."
+          learn_state: "After %n simulated layers, the learned tilts cost %c more than the plan."
+          learn_same: "After %n simulated layers, the learned tilts cost the same as the plan."
+      videos:
+        - src: rl-nonplanar-nozzle-tilt/rl_toy_web.mp4
+          poster: rl-nonplanar-nozzle-tilt/rl_toy_web_poster.jpg
+          caption: "KR 10 simulation, drawn as a stick figure from forward kinematics, on a dome-shaped layer. Gold, marked DP, is the exact planner; blue, marked RL, is an early version of reinforcement learning. The quality term in the second half is a placeholder, not a measurement."
+      link:
+        label: "Simulation base: kuka-sim (KR 10 model and planner)"
+        url: "https://github.com/yem-hjk6th/kuka-sim"
     - id: heat-flux-test-box
       heading: "Heat-flux test box for printed panels"
       body: "An insulated box measures how well printed mycelium-mineral panels resist heat flow. A heating mat and an aluminum plate lie under the panel, three heat-flux sensors lie on it, and thermocouples read the temperature above and below. An Arduino with a 24-bit converter records the sensors. The analysis in Python follows the ASTM C1046 and C1155 methods. Results are not yet published."
@@ -923,7 +909,7 @@
   links:
     - label: "GitHub repository: RSI_proj_ROS"
       url: "https://github.com/yem-hjk6th/RSI_proj_ROS"
-    - label: "kuka-sim (KR 10 model and DP baseline)"
+    - label: "kuka-sim (KR 10 model and planner)"
       url: "https://github.com/yem-hjk6th/kuka-sim"
   media:
     thumbnail:
@@ -958,7 +944,7 @@
         length_all: "915\u00a0m"
         axes: "Joint angles within their limits"
         rail: "Rail"
-        rail_at: "1,935 mm"
+        rail_at: "1,935\u00a0mm"
         layer_from: "Layer 1"
         layer_to: "Layer 211"
         turn_from: "As printed"
@@ -971,25 +957,25 @@
       src: rl-nonplanar-nozzle-tilt/kr120_chair_lead_v5.mp4
       poster: rl-nonplanar-nozzle-tilt/kr120_chair_lead_v5_poster.jpg
       caption: "In this simulation, a KR 120 on a KL4000 rail prints a chair in 211 flat layers with the nozzle at a fixed angle. The time-lapse speeds up from 30× to about 1,280×. Toolpath by E. Baharlou."
-      legend: "White bands highlight walls that lean up to about 50° from vertical. In the inset, the edges of the flat 2.85 mm layers form blue steps. The tilted white nozzle illustrates how the tool could follow the slope."
+      legend: "White bands highlight walls that lean up to about 50° from vertical. In the inset, the edges of the flat 2.85\u00a0mm layers form blue steps. The tilted white nozzle illustrates how the tool could follow the slope."
 - slug: non-planar-slicing
   title: "Curved layers for robotic printing"
-  card_summary: "One part, printed in simulation with flat and with curved layers. On its leaning shoulder, only the curved beads rest on the ones below."
+  card_summary: "In a simulation, curved layers reduced the largest sideways step between beads from 6.2 to 2.7\u00a0mm, so each bead rests on the one below."
   share:
-    text: "One part, printed twice in simulation. On its leaning shoulder, beads in flat layers hang over the edge. In curved layers, each bead rests on the one below."
+    text: "I simulated two ways to print the same overhang. Curved layers reduced the largest sideways step between beads from 6.2 to 2.7\u00a0mm."
   years: "2026"
   meta:
     role: "Slicing method and print simulation"
   tags: [robotics, fabrication, software]
-  key_result: "Where a wall leans far out, a flat layer puts the next bead past the edge of the last one, and the bead hangs. Curved layers follow the wall, and the nozzle tilts with them, so each bead rests on the one below."
-  role: "In March 2026 I adapted the open-source S4 Slicer for a KUKA robot. The part, toolpaths and robot motion in this simulation were computed for this page."
-  credits: "Slicing in curved layers is an established idea. The open-source S4 Slicer (GPL-3.0) is one example. This part was sliced without its code: its curved layers follow the wall directly."
+  key_result: "I simulated two ways to print the same overhang. Curved layers reduced the largest sideways step between beads from 6.2 to 2.7\u00a0mm. A bead is 6\u00a0mm wide: a step of 6.2\u00a0mm leaves nothing under it, and a step of 2.7\u00a0mm lets it rest on the bead below."
+  role: "I made the slicing and the print simulation on this page. I adapted S4 Slicer for a KUKA robot in an earlier project. For this comparison, I generated both toolpaths independently of S4."
+  credits: "Slicing in curved layers is an established idea, and the open-source S4 Slicer (GPL-3.0) is one example. The slicing on this page follows the wall directly."
   problem: "A six-axis robot arm can tilt the nozzle while it prints. A standard slicer still cuts a part into flat layers and keeps the nozzle vertical. On a wall that leans far out, the next bead then has nothing under it."
-  what_i_did: "One part with a slanted shoulder is sliced twice, into flat layers and into curved ones. The curved layers start level. At the shoulder they turn with the wall, and the nozzle tilts by up to 30 degrees. Each print is one unbroken bead, so the extruder runs from start to end. Both prints are simulated, and the beads that hang are drawn to show the effect, not computed. This part has not been printed."
+  what_i_did: "One part with a slanted shoulder is sliced twice, into flat layers and into curved ones. The curved layers start level. At the shoulder they turn with the wall, and the nozzle tilts by up to 30\u00a0degrees. I chose this limit: with more tilt, the joints of the robot arm soon come too close to the ends of their range. Each print is one unbroken bead, so the extruder runs from start to end. Both prints are simulated, and the beads that hang are drawn to show the effect, not computed. This part has not been printed."
   story:
     - id: at-the-shoulder
       heading: "At the shoulder"
-      body: "The wall of the shoulder leans 64 degrees from vertical. In flat layers, each bead lands up to 6.2\u00a0mm to the side of the one below. A bead is 6\u00a0mm wide, so nothing is under it. In curved layers, the largest step is 2.7\u00a0mm, less than half a bead."
+      body: "The wall of the shoulder leans 64\u00a0degrees from vertical. In flat layers, each bead lands up to 6.2\u00a0mm to the side of the one below. A bead is 6\u00a0mm wide, so nothing is under it. In curved layers, the largest step is 2.7\u00a0mm, less than half a bead. Each lap of the bead adds 3\u00a0mm. In flat layers the laps add up to the height of the part, 118\u00a0mm, and in curved layers to the length of its wall, 135\u00a0mm. One more lap levels the rim. That makes 41 flat layers, the last one not complete, and 46 curved ones."
       layer_print:
         path: non-planar-slicing/print3d/print.bin
         model: vision-guided-pellet-extrusion/cell/model.bin
@@ -1002,10 +988,13 @@
           curved: "Curved layers"
           flat_note: "Beads hang over\nthe edge"
           curved_note: "Each bead rests\non the one below"
-          extruder: "Extruder on"
+          extruder: "Extruder on, no stops"
+          sim: "Toolpath simulation, sag drawn" # stands in the picture all the time
+          tilt: "Nozzle tilt"
           nothing: "Nothing under it"
           layer: "Layer"
           of: "of"
+          lapse: "Time-lapse"
           views: "View"
           both: "Both"
           close: "Close"
@@ -1039,9 +1028,9 @@
     lead_section: at-the-shoulder # the interactive print
 - slug: hsr-station-competitions
   title: "Selected rail stations and a tower retrofit"
-  card_summary: "I designed Xiayan Road Station and developed a facade option for a Shanghai office tower."
+  card_summary: "I designed Xiayan Road Station and contributed to its construction drawings. For a Shanghai office tower I designed a facade option."
   share:
-    text: "At CCTN in Shanghai I designed Xiayan Road Station and a facade for an office tower, and worked on bids for other rail stations in eastern China."
+    text: "At CCTN in Shanghai I designed Xiayan Road Station, from the bid to part of its construction drawings, and a facade option for an office tower."
     picture:
       src: hsr-station-competitions/skyline_station_poster.webp
       alt: "3D model of Xiayan Road Station from above: two long white roofs, each with a wave in the middle, on both sides of an elevated railway, with low white blocks and planted roofs around them."
@@ -1050,15 +1039,15 @@
     place: "CCTN, Shanghai"
     role: "Architectural designer"
   tags: [aec, design]
-  role: "I was an architectural designer. I designed Xiayan Road Station and a facade for the office tower. In Rhino and Grasshopper I modeled the site and facade of the station and the facade of the tower. For the Cixi bid I designed part of the ancillary podium and the landscape buildings. I worked on the bid for four stations on the Weifang-Suqian high-speed rail line (Anqiu, Yinan, Lanling and Tancheng West) and on a small part of the interior of Nanjing South. For the campus of a rail technology innovation center in Chengdu, I took one podium building through design development."
-  credits: "Work at CCTN, Shanghai. Xiayan Road Station and the tower facade are my own designs. The other projects are team work. Several of the renders are by render studios that CCTN commissioned. The clips are drawn by code from the designs’ Rhino exports. The 3D models of Xiayan Road Station, the office tower and Lanling Station are rebuilt from those clips and the renders. The cup outlines at the start of the Lanling clip are redrawn from the scheme’s concept slides."
+  role: "I was an architectural designer. I designed Xiayan Road Station from the competition through the bid stage, worked on some of its construction drawings, and designed a facade option for the office tower. In Rhino and Grasshopper I modeled the site and facade of the station and the facade of the tower. For the Cixi bid I designed part of the ancillary podium and the landscape buildings. I worked on the bid for four stations on the Weifang-Suqian high-speed rail line (Anqiu, Yinan, Lanling and Tancheng West) and on a small part of the interior of Nanjing South. For the campus of a rail technology innovation center in Chengdu, I took one podium building through design development."
+  credits: "Work at CCTN, Shanghai. Xiayan Road Station and the tower facade are my own designs. I worked on the other projects as part of a team. CCTN commissioned render studios for several of the pictures. The clips are drawn by code from the designs’ Rhino exports. The 3D models of Xiayan Road Station, the office tower and Lanling Station are rebuilt from those clips and the renders. The cup outlines at the start of the Lanling clip are redrawn from the team’s concept slides."
   problem: "At CCTN in Shanghai I worked on competition bids for rail stations in eastern China and on the renewal of an older office tower in a transit-oriented development (TOD) area."
   what_i_did: "Two designs are my own: Xiayan Road Station and a facade for the tower. On the other projects I worked on parts of a larger team’s design."
   story:
     - id: xiayan-road
       heading: "Xiayan Road Station"
       group: "My design"
-      body: "The station stands on both sides of an elevated line, with a park beside the river. I used the skyline on each side of the tracks to shape the station above the platform. I took the design through the bid stage and worked on some of the construction drawings before leaving CCTN."
+      body: "My proposal places station buildings on both sides of the elevated tracks and a park along the river. I used the skyline on each side of the tracks to shape the station above the platform. I took the design through the bid stage and worked on some of the construction drawings before leaving CCTN."
       images:
         - src: hsr-station-competitions/xiayan_aerial.jpg
           alt: "Aerial render: two long white roofs, each with a wave-like rise in the middle, stand on both sides of an elevated rail line with open tracks between them; low white ancillary blocks with planted roofs stand on both sides, with parking, sports courts and a river park in front."
@@ -1088,7 +1077,7 @@
             facade: { name: "Facade", text: "Seams and louvers follow the curves of the roofs. Metal fins and glass stand where their edges rise." }
             park: { name: "Park", text: "The finished design: two roofs beside the open tracks, planted roofs on the blocks and a park by the river." }
           view: "View"
-          views: { whole: "Whole site", rails: "Along the tracks", facade: "Facade close" }
+          views: { whole: "Whole site", rails: "Along the tracks", facade: "Facade close-up" }
           compare: "Compare with the render"
           render_note: "The aerial render of February 2022 over the model, both seen from the same place. Drag the handle to compare them."
           render: "Render, 2022"
@@ -1103,10 +1092,10 @@
           list:
             - "Locate the river, roads and elevated railway."
             - "Trace each skyline as a folding screen, then project the two screens onto opposite sides of the tracks."
-            - "Raise the two halves of the main volume beside the tracks (25 January 2022)."
-            - "Add the ancillary blocks one by one (25 January 2022)."
-            - "Lay out the roof surfaces and slabs (11–14 February 2022)."
-            - "Add the metal fins, glass and louvers (14 February 2022)."
+            - "Raise the two halves of the main volume beside the tracks (January 25, 2022)."
+            - "Add the ancillary blocks one by one (January 25, 2022)."
+            - "Lay out the roof surfaces and slabs (February 11–14, 2022)."
+            - "Add the metal fins, glass and louvers (February 14, 2022)."
     - id: office-facade
       heading: "A continuous facade and canopy for a Shanghai office tower"
       group: "My design"
@@ -1213,11 +1202,19 @@
     - id: cixi
       heading: "Cixi Station bid"
       group: "Team bids"
-      body: "This station bid dates from September and October 2021. A lake lies in the middle of the station area. I designed part of the ancillary podium and the landscape buildings. Both renders come from the bid document."
+      body: "This station bid dates from September and October 2021. A lake lies in the middle of the station area. I designed part of the ancillary podium and the landscape buildings. The two renders below the film come from the bid document."
+      videos_first: true
+      videos:
+        - src: hsr-station-competitions/cixi_rain.mp4
+          poster: hsr-station-competitions/cixi_rain_poster.jpg
+          narrow_src: hsr-station-competitions/cixi_rain_tall.mp4
+          narrow_poster: hsr-station-competitions/cixi_rain_tall_poster.jpg
+          caption: "A walk to the station on a rainy evening, rebuilt from the bid’s drawing and renders."
+          credit: "Design by the bid team. Heights are estimated. Weather, people and interiors are added."
       images:
         - src: hsr-station-competitions/cixi_aerial_station.jpg
           alt: "Aerial render in soft morning light: a long station with white, upswept roofs over many tracks and a steel footbridge across them; terraced white pavilions stand among trees on the far side, a plaza with red sculptures runs down to a lake, and green-roofed low buildings and a white ribbon-like bridge over a canal are in front."
-          caption: "The station, its ancillary buildings and the lake, October 2021. My scope included part of the podium and the landscape buildings."
+          caption: "The station, its ancillary buildings and the lake, October 2021."
         - src: hsr-station-competitions/cixi_aerial_sunset.jpg
           alt: "Aerial render at sunset: the station's white roofs at the right edge, a rounded lake with moored boats in front of it, office towers on the left, and low landscape buildings with oval planted roofs among trees in the foreground."
           caption: "The lake and the landscape buildings at sunset, October 2021."
@@ -1227,7 +1224,7 @@
       body: "A research campus of five building groups beside a lake in Chengdu, 2021. I took one of its podium buildings through design development, working out its plans, facade and links to the neighboring blocks."
       images:
         - src: hsr-station-competitions/chengdu_campus_lakeside.jpg
-          alt: "Render of a glass-clad research campus seen from a lakeside cycle path: a long low building of stacked, offset glass boxes with a timber-clad base, a taller glass block at its left end and a city skyline behind."
+          alt: "Render of a glass-clad research campus seen from a lakeside bike path: a long low building of stacked, offset glass boxes with a timber-clad base, a taller glass block at its left end and a city skyline behind."
           caption: "The campus seen from the lakeside path, 2021."
           credit: "I took one podium building through design development, including its plans, facade and links to neighboring blocks."
     - id: patents
@@ -1244,9 +1241,9 @@
     lead_section: xiayan-road # the interactive station
 - slug: student-work
   title: "Selected student work"
-  card_summary: "I explored how timber parts fit together and how people share space in dense housing."
+  card_summary: "I designed housing from precast concrete modules and explored how timber stairs and joints could be assembled."
   share:
-    text: "Architecture projects from 2017 to 2021, in China and at USC: housing, timber joints, a CLT stair and prefabricated concrete units."
+    text: "I designed housing from precast concrete modules and explored how timber stairs and joints could be assembled."
     picture:
       src: student-work/section_x_poster.webp
       alt: "3D model of a narrow concrete house at night, cut open along its long side: a studio, a courtyard with a stair and a tree, and three floors of rooms."
@@ -1257,32 +1254,48 @@
   role: "Architecture student."
   credits: "The 3D models are rebuilt from the drawings and model photographs in my portfolios. The images come from the same portfolios, adapted to the dark page, and the clips are redrawn or made from the model photographs."
   problem: "These projects include undergraduate work in China and graduate work at the University of Southern California (USC) in Los Angeles."
-  what_i_did: "They cover housing, a workplace, timber joinery, a CLT stair system and prefabricated concrete units."
+  what_i_did: "They cover housing, a workplace in cross-laminated timber, timber joinery and prefabricated concrete units."
   story:
     - id: section-x
       heading: "Section X (2017)"
-      body: "Spring 2017. Undergraduate studio. Housing for young graduates in an urban village, Haidian, Beijing, designed from prefabricated concrete units. The model at the top of the page shows how one unit is made and how the units go together."
+      body: "Spring 2017. Undergraduate studio. Housing for young graduates in an urban village in Haidian, Beijing: a former village that the city has grown around, crowded with rented rooms. The house is designed from prefabricated concrete units. The model at the top of the page shows how one unit is made and how the units go together. I rebuilt the assembly sequence from my 2017 drawings."
       section_x:
         path: /media/student-work/section-x/
         poster: student-work/section_x_unit_poster.webp
         narrow_poster: student-work/section_x_unit_poster_narrow.webp
         label: "Interactive 3D model of a prefabricated concrete house: one unit comes apart in six directions and is cast in a mold, a crane sets the units between two neighbors, then the long side opens and shows a studio, a courtyard with a stair and a tree, and three floors of rooms"
-        caption: "Section X (2017): a house of prefabricated concrete units in a narrow gap. The model is rebuilt from my studio drawings; some sizes and the furniture are estimates. Gold marks the part being set or explained. Drag to turn it."
+        caption: "A house of prefabricated concrete units for a narrow gap, rebuilt in 3D from my drawings of 2017. The unit sizes are measured from them; the neighbors, the crane and the furniture are estimates. Gold marks the part being set or explained. Drag to turn the model."
+        legend: "One unit: the concrete shell is 2.1 m wide, 4.2 m deep and 3.7 m high in my drawing of a single unit, with walls 0.2 m thick. In my long section of the house the units are 2.7 to 3.4 m high, and the model of the house follows it.\n\nThe house has 19 units. Five have a floor slab and a roof slab, like the first one (U5 in the drawing below). Eleven have only a roof slab (U12), and three have only a floor slab (U8).\n\nEstimates: walls 0.25 m thick in the house, the thickness of the thin layers, the steel bars of the cage, the neighbor houses, the crane, the truck and the furniture."
         words:
           play: "Play"
           pause: "Pause"
           slider: "Steps of the construction"
+          counter: "Unit {n} of {all}" # while the crane sets the units
           arms_label: "Take apart"
           rooms_label: "Look inside"
           steps:
-            unit: { name: "Unit", text: "One unit comes apart in six directions: roof, floor and foundation, a solid wall, a window wall, sliding doors, and the cage and mold that shape its concrete." }
-            cast: { name: "Casting", text: "The steel cage goes into a mold and concrete fills the space around it. The unit leaves the mold in one piece: two walls and two slabs." }
-            base: { name: "Foundation", text: "Posts and cross beams come in pairs, with an insulation strip on top." }
-            hoist: { name: "Hoisting", text: "A crane lifts the open unit over the neighbors and lowers it into the gap. The next one comes by truck. Connectors on the walls line them up.", later: "The next units follow faster. The near house is hidden to show the gap." }
+            unit: { name: "Unit", text: "This is one concrete unit, the size of a small room: 2.1 m wide, 4.2 m deep and 3.7 m high. It comes apart into all its layers (U5 in my drawing below)." }
+            cast:
+              name: "Casting"
+              text: # one after the other
+                - "A steel cage goes into the mold, and concrete fills the space around it."
+                - "From here on, the model shows only the bare shell: two solid walls and two slabs, without insulation, mortar or pipes."
+            base: { name: "Foundation", text: "The foundation comes first: posts on the street side, low walls at the back. Each bottom unit will stand on two cross beams." }
+            hoist:
+              name: "Hoisting"
+              text:
+                - "A crane lifts the unit over the neighbors into the narrow gap. The next one comes by truck. Connectors on the walls line them up."
+                - "The house takes 19 units: five complete boxes like the first one, the others with only a floor or only a roof slab. The near house is hidden here."
             walls: { name: "Windows and stair", text: "The end walls, the windows, the stair and the tree are set in." }
-            tubes: { name: "Steel tubes", text: "Steel tubes, grouted into the walls, tie the units together." }
-            room: { name: "Furniture", text: "The long side is cut open to show the inside. Floors and furniture slide in. The roof layers come down." }
-            house: { name: "House", text: "In the design, the studio stands on posts above a parking space. Behind it come a courtyard with the stair and a tree, and three floors of rooms." }
+            tubes: { name: "Steel tubes", text: "Steel tubes slide down through holes in the walls and are grouted in place. They tie the units together against sideways forces." }
+            room: { name: "Furniture", text: "The long side is cut open. Floors and furniture slide in, and the roof layers come down." }
+            house:
+              name: "House"
+              text: # they follow the way along the house
+                - "The finished design, cut open along its length: work on the street side, a courtyard in the middle, living at the back."
+                - "The studio stands on posts above a parking space. It is two floors high, with a gallery for books."
+                - "In the courtyard, a stair and a tree stand under a skylight."
+                - "At the back are three floors: kitchen and dining below, and two rooms with a bed and a desk above. Each floor has a bathroom."
           arms:
             roof: { name: "Roof", text: "Sand and a thin concrete layer protect a waterproof sheet. Below them lie insulation and the concrete slab that carries the roof.", parts: { R1: "Sand", R3: "Waterproof sheet", R4: "Insulation", R7: "Concrete slab" } }
             wall: { name: "Solid wall", text: "Steel tubes, the power line and the water pipes run inside the concrete. Insulation and mortar cover its outside.", parts: { E2: "Steel tubes", E5: "Concrete", E6: "Insulation board", E8: "Mortar facing" } }
@@ -1293,31 +1306,30 @@
           rooms:
             studio: { name: "Studio", text: "The studio is two floors high. A gallery with books hangs over the sofa." }
             court: { name: "Courtyard", text: "The stair climbs between the two parts of the house, beside the tree, under a skylight." }
-            room: { name: "Top room", text: "One room at the north end, with a bed, a desk and a bathroom behind a thin wall." }
+            room: { name: "Top room", text: "The top room at the back has a bed, a desk and a bathroom behind a thin wall." }
           parts:
             cage: "Rebar cage"
             mold: "Mold"
             concrete: "Concrete"
             posts: "posts"
-            beams: "cross beams in pairs"
+            beams: "cross beams"
             strip: "insulation strip"
             frame: "lifting frame"
             gap: "neighbor house"
-            pads: "connectors for the next unit"
+            pads: "connectors"
             front: "glass front"
             yard: "courtyard wall"
             light: "skylight"
             tubes: "steel tubes"
-            rail: "cap"
             layers: "roof layers"
-            slope: "tilted roof panels"
+            terrace: "roof terrace"
       images:
-        - src: student-work/section_x_explosion_legend.jpg
-          alt: "Axonometric in white lines on black: prefabricated concrete room units, wall panels, windows, doors and roof and floor layers exploded outward along six directions from a central unit, each part coded, with a legend beside it."
-          caption: "My drawing from 2017: one unit pulled apart in six directions. The legend names 47 parts and 12 versions of the unit."
-          parts: # the words of the legend in correct English (the drawing itself stays as it was in 2017)
+        - src: student-work/section_x_explosion.jpg
+          alt: "Axonometric in white lines on black: prefabricated concrete room units, wall panels, windows, doors and roof and floor layers exploded outward along six directions from a central unit, each part marked with a code."
+          caption: "My drawing from 2017: one unit pulled apart in six directions, with other versions of the unit around it. The list below gives the name of each code."
+          parts: # the legend of the drawing in correct English; the picture shows the drawing without its legend (whole sheet: section_x_explosion_legend.jpg)
             list: "All 47 parts by name"
-            first: "U1 to U12 are the versions of the unit: two construction units (U1, U6), eight variations (U2 to U4, U7 to U11), a box-shaped unit (U5) and a portal-shaped unit (U12)."
+            first: "U1 to U12 are the versions of the unit: two construction units (U1, U6), eight variations (U2 to U4, U7 to U11), a box-shaped unit (U5) and a portal-shaped unit (U12). The model at the top of the page starts with the box-shaped unit."
             names:
               E1: "Facing"
               E2: "Steel column"
@@ -1366,60 +1378,142 @@
               S3: "Concrete slab"
               S4: "Insulation board"
               S5: "Mold"
-    - id: clt-egress-stairs
-      heading: "CLT Egress Stairs (2020)"
-      body: "Student work, spring 2020. I designed a stair in cross-laminated timber (CLT). Tenons set into the wall carry the stringer that supports the steps."
-      list:
-        - "Slide the tenons into the holes in the wall and lower them into place."
-        - "Move the stringer toward the wall, then lower it onto the tenons."
-        - "Slide the first landing panel into the long slot in the wall, then lower it into place."
-        - "Fit the second panel alongside the first so the two support each other."
-        - "Working upward, set each tread in place, then fit its riser."
-      list_when: no_scripts
-      list_after: "The design calls for two people to assemble the stair by hand."
-      stair_build:
-        poster: student-work/stair_build_poster.webp
-        narrow_poster: student-work/stair_build_poster_narrow.webp
-        label: "Interactive 3D model of a cross-laminated timber stair that is assembled step by step in its core"
-        caption: "Gold marks the part being fitted. The model is rebuilt from small drawings in my 2020 portfolio, so its sizes and the joint between the landing panels are estimates. Drag to turn it."
-        legend: "The second flight is assumed, and so is the landing above it, drawn in outline. Handrails are not shown."
-        words:
-          play: "Play"
-          pause: "Pause"
-          slider: "Progress of the assembly"
+    - id: parallel
+      heading: "Parallel: A Workplace in CLT (2020)"
+      body: "Spring 2020. Graduate studio. A workplace on the LA River in Los Angeles that explores how far cross-laminated timber (CLT) can go as a structure. The massing idea is the mixing bar, a two-level volume that joins three others, for commuters, residents and tourists. Around the concrete cores, I tried to build the whole structure in CLT, including the egress stair and the circulation by the lobby."
+      parts:
+        - id: showcase-stair
+          heading: "Showcase stair"
+          body: "This corner is cut from the volume for tourists. Its continuous stair is meant as a social space and stands on display behind the glass facade. The columns, the slabs of the upper floors and the roof panel around it are CLT. The joists under the floors are glulam, like the beams of the stair."
+          parallel_bay:
+            poster: student-work/parallel_bay_poster.webp
+            narrow_poster: student-work/parallel_bay_poster_narrow.webp
+            label: "Interactive 3D model of one corner bay of the Parallel project with its showcase stair, pulled apart into its 41 kinds of parts as in the drawing below"
+            caption: "One corner bay with the showcase stair, rebuilt in 3D from the drawing below."
+            legend: "Shapes and gaps are measured from the drawing. How the layers meet when the bay is closed, the colors and the light are estimated.\n\nAt the zigzag lines the drawing leaves out the floors in between; here the two halves slide together at that point."
+            list: "All 41 parts by name"
+            words:
+              play: "Play"
+              pause: "Pause"
+              slider: "Pull the bay apart or put it together"
+              apart: "apart"
+              together: "together"
+              empty: "Choose a group to read the names of its parts here."
+              groups:
+                whole: { name: "Whole bay" }
+                ground: { name: "Ground", text: "The ground floor in layers, from the tiles down to the footings." }
+                frame: { name: "Frame", text: "Columns, beams and joists. The ceilings and the air ducts hang from them." }
+                stair: { name: "Stair and floor", text: "Each stair: wood steps on glulam beams. Between them the next floor in layers, with its CLT slab." }
+                facade: { name: "Facade", text: "Steel support, panel framing, window frames and glass, on both sides of the corner." }
+                roof: { name: "Roof", text: "The roof from the CLT panel up to the glazing. Touch the small parts for their names." }
+              steps:
+                apart: "Pulled apart as in the drawing. Touch a part to read its name, drag to turn the bay."
+                ground: "Facade and roof step aside. The ground floor in layers, then the lower stair."
+                floor: "The next floor: a CLT slab on glulam joists, then floor panels and finish."
+                stair: "The upper stair: glulam beams carry the wood steps. The ceiling is lifted up to the joists."
+                frame: "The upper half comes down onto the lower one."
+                facade: "Facade: steel support, panel framing, window frames, then glass."
+                roof: "Roof: from the CLT panel up to the glazing."
+                closed: "Closed, at dusk. Pull the slider back to open it again."
+                opens: "The bay opens again."
+              parts:
+                - 'low-e glazing'
+                - 'light steel skylight framing'
+                - 'metal mounting angle'
+                - 'C-shape skylight support'
+                - 'window insulation infill'
+                - 'aluminum roof panel'
+                - 'roof flashing'
+                - 'roof drainage gutter'
+                - 'light framing for the roof slope'
+                - 'panel connection anchor'
+                - 'vapor barrier'
+                - 'insulation layer'
+                - '5-ply CLT roof panel'
+                - 'CLT column'
+                - 'VAV return duct'
+                - '"Attic" pattern facade'
+                - '"Bamboo Forest" pattern facade'
+                - 'light steel framing support'
+                - 'aluminum panel framing'
+                - 'thermally broken window framing'
+                - 'glazing panel'
+                - 'hanger and plate for the suspended ceiling'
+                - 'CLT suspended ceiling'
+                - 'aluminum facade plate'
+                - 'stainless steel handrails'
+                - 'wood stair'
+                - 'glulam stair beam'
+                - 'glass guardrails'
+                - 'C-shape stainless steel cover at double height'
+                - 'floor finish'
+                - 'wood floor panels'
+                - '3-ply CLT slab'
+                - 'glulam joist'
+                - 'ground floor ceramic panels'
+                - 'light steel framing for panel support'
+                - 'cast-in-place concrete slab'
+                - 'mud slab'
+                - 'drainage pipe'
+                - 'cast-in-place concrete footing'
+                - 'drainage mat'
+                - 'glazed entry door'
+          images:
+            - src: student-work/parallel_detail_axon_legend.jpg
+              alt: "Exploded detail axonometric in white lines on black: glass roof layers, a light-wood CLT frame, long timber staircases and facade fins pulled apart, with numbered leader lines and a legend of 41 building parts beside it."
+              caption: "Exploded detail axonometric with legend."
+        - id: clt-egress-stairs
+          heading: "Egress stair"
+          body: "I designed this stair in CLT as a purely functional component, the way out in an emergency. Tenons set into the wall carry the stringer that supports the steps. The design calls for two people to assemble the stair by hand."
           steps:
-            tenons: { name: "Tenons", text: "Each tenon slides into its hole in the wall, then drops to the bottom of the hole." }
-            stringer: { name: "Stringer", text: "The stringer moves to the wall and drops onto the tenons. The landing beam and the inner stringer follow." }
-            panel_1: { name: "First panel", text: "The first landing panel slides into the long slot in the wall, then drops into place." }
-            panel_2: { name: "Second panel", text: "The second panel slides in beside it and drops onto its tongues, so that the two support each other." }
-            steps: { name: "Treads and risers", text: "Working upward, each tread is laid on the stringers and a riser drops into its notches. The last pair slides in under the landing." }
-            flight_2: { name: "Next flight", text: "The next flight repeats the same steps from the landing." }
-            done: { name: "Finished", text: "Two flights and a landing, carried by tenons in the walls." }
-          parts:
-            tenon: "tenon"
-            wall_tenon: "tenons for the stringer"
-            beam_tenon: "tenon for the beam"
-            hole: "hole in the wall"
-            layers: "wall, cut open"
-            stringer: "stringer on the wall"
-            beam: "landing beam"
-            inner: "inner stringer"
-            panel_1: "first landing panel"
-            panel_2: "second landing panel"
-            slot: "long slot in the wall"
-            section: "slot, cut open"
-            tongue: "tongue"
-            tread: "tread"
-            riser: "riser"
-            notch: "notches for the riser"
-            landing: "landing"
-            first: "first flight"
-            next: "next flight"
-      videos:
-        - src: student-work/clt_stairs_assembly_v5.mp4
-          poster: student-work/clt_stairs_assembly_v5_poster.jpg
-          caption: "Wall tenons carry the timber stair. This schematic shows one flight and a landing, redrawn from my 2020 portfolio."
-          legend: "Gold marks the part being fitted. The close-ups show the wall tenons and the joint between a tread and a riser."
+            - "Slide the tenons into the holes in the wall and lower them into place."
+            - "Move the stringer toward the wall, then lower it onto the tenons."
+            - "Slide the first landing panel into the long slot in the wall, then lower it into place."
+            - "Fit the second panel alongside the first so the two support each other."
+            - "Working upward, set each tread in place, then fit its riser."
+          stair_build:
+            poster: student-work/stair_build_poster.webp
+            narrow_poster: student-work/stair_build_poster_narrow.webp
+            label: "Interactive 3D model of the egress stair in cross-laminated timber, assembled step by step in its core"
+            caption: "Gold marks the part being fitted. The model is rebuilt from small drawings in my 2020 portfolio, so its sizes and the joint between the landing panels are estimates. Drag to turn it."
+            legend: "The second flight is assumed, and so is the landing above it, drawn in outline. Handrails are not shown."
+            words:
+              play: "Play"
+              pause: "Pause"
+              slider: "Progress of the assembly"
+              steps:
+                tenons: { name: "Tenons", text: "Each tenon slides into its hole in the wall, then drops to the bottom of the hole." }
+                stringer: { name: "Stringer", text: "The stringer moves to the wall and drops onto the tenons. The landing beam and the inner stringer follow." }
+                panel_1: { name: "First panel", text: "The first landing panel slides into the long slot in the wall, then drops into place." }
+                panel_2: { name: "Second panel", text: "The second panel slides in beside it and drops onto its tongues, so that the two support each other." }
+                steps: { name: "Treads and risers", text: "Working upward, each tread is laid on the stringers and a riser drops into its notches. The last pair slides in under the landing." }
+                flight_2: { name: "Next flight", text: "The next flight repeats the same steps from the landing." }
+                done: { name: "Finished", text: "Two flights and a landing, all in CLT, carried by tenons in the walls." }
+              parts:
+                tenon: "tenon"
+                wall_tenon: "tenons for the stringer"
+                beam_tenon: "tenon for the beam"
+                hole: "hole in the wall"
+                layers: "wall, cut open"
+                stringer: "stringer on the wall"
+                beam: "landing beam"
+                inner: "inner stringer"
+                panel_1: "first landing panel"
+                panel_2: "second landing panel"
+                slot: "long slot in the wall"
+                section: "slot, cut open"
+                tongue: "tongue"
+                tread: "tread"
+                riser: "riser"
+                notch: "notches for the riser"
+                landing: "landing"
+                first: "first flight"
+                next: "next flight"
+          videos:
+            - src: student-work/clt_stairs_assembly_v5.mp4
+              poster: student-work/clt_stairs_assembly_v5_poster.jpg
+              caption: "Wall tenons carry the timber stair. This schematic shows one flight and a landing, redrawn from my 2020 portfolio."
+              legend: "Gold marks the part being fitted. The close-ups show the wall tenons and the joint between a tread and a riser."
     - id: ply-tenon
       heading: "Ply Tenon (2018)"
       body: "Spring 2018. Undergraduate studio. Prefabricated plywood houses for Hancheng, Shaanxi, with joints that need no glue, assembled by hand."
@@ -1509,94 +1603,40 @@
             joist: "tie beam"
             purlin: "purlin"
             rafter: "rafter"
-    - id: parallel
-      heading: "Parallel (2020)"
-      body: "Spring 2020. Graduate studio. CLT workplace on the LA River, Los Angeles. Three volumes for commuters, residents and tourists, joined by a two-level mixing bar."
-      images:
-        - src: student-work/parallel_detail_axon_legend.jpg
-          alt: "Exploded detail axonometric in white lines on black: glass roof layers, a light-wood CLT frame, long timber staircases and facade fins pulled apart, with numbered leader lines and a legend of 41 building parts beside it."
-          caption: "Exploded detail axonometric with legend."
-      parallel_bay:
-        poster: student-work/parallel_bay_poster.webp
-        narrow_poster: student-work/parallel_bay_poster_narrow.webp
-        label: "Interactive 3D model of one corner bay of the Parallel project, pulled apart into its 41 kinds of parts as in the drawing below"
-        caption: "One corner bay of the 2020 studio project, rebuilt in 3D from the drawing below."
-        legend: "Shapes and gaps are measured from the drawing. How the layers meet when the bay is closed, the colors and the light are estimated.\n\nAt the zigzag lines the drawing leaves out the floors in between; here the two halves slide together at that point."
-        list: "All 41 parts by name"
-        words:
-          play: "Play"
-          pause: "Pause"
-          slider: "Pull the bay apart or put it together"
-          apart: "apart"
-          together: "together"
-          empty: "Choose a group to read the names of its parts here."
-          groups:
-            whole: { name: "Whole bay" }
-            ground: { name: "Ground", text: "The ground floor in layers, from the tiles down to the footings." }
-            frame: { name: "Frame", text: "Columns, beams and joists. The ceilings and the air ducts hang from them." }
-            stair: { name: "Stair and floor", text: "The next floor in layers, with the lower stair below it and the upper stair above it." }
-            facade: { name: "Facade", text: "Steel support, panel framing, window frames and glass, on both sides of the corner." }
-            roof: { name: "Roof", text: "The roof from the CLT panel up to the glazing. Touch the small parts for their names." }
-          steps:
-            apart: "Pulled apart as in the drawing. Touch a part to read its name, drag to turn the bay."
-            ground: "Ground: pipe, mat and footings, then the layers of the floor and the lower stair."
-            floor: "The next floor: joists, CLT slab, floor panels and finish."
-            stair: "The upper stair comes in, and the ceiling is lifted up to the joists."
-            frame: "The upper half comes down onto the lower one."
-            facade: "Facade: steel support, panel framing, window frames, then glass."
-            roof: "Roof: from the CLT panel up to the glazing."
-            closed: "Closed, at dusk. Pull the slider back to open it again."
-            opens: "The bay opens again."
-          parts:
-            - 'low-e glazing'
-            - 'light steel skylight framing'
-            - 'metal mounting angle'
-            - 'C-shape skylight support'
-            - 'window insulation infill'
-            - 'aluminum roof panel'
-            - 'roof flashing'
-            - 'roof drainage gutter'
-            - 'light framing for the roof slope'
-            - 'panel connection anchor'
-            - 'vapor barrier'
-            - 'insulation layer'
-            - '5-ply CLT roof panel'
-            - 'CLT column'
-            - 'VAV return duct'
-            - '"Attic" pattern facade'
-            - '"Bamboo Forest" pattern facade'
-            - 'light steel framing support'
-            - 'aluminum panel framing'
-            - 'thermally broken window framing'
-            - 'glazing panel'
-            - 'hanger and plate for the suspended ceiling'
-            - 'CLT suspended ceiling'
-            - 'aluminum facade plate'
-            - 'stainless steel handrails'
-            - 'wood stair'
-            - 'glulam stair beam'
-            - 'glass guardrails'
-            - 'C-shape stainless steel cover at double height'
-            - 'floor finish'
-            - 'wood floor panels'
-            - '3-ply CLT slab'
-            - 'glulam joist'
-            - 'ground floor ceramic panels'
-            - 'light steel framing for panel support'
-            - 'cast-in-place concrete slab'
-            - 'mud slab'
-            - 'drainage pipe'
-            - 'cast-in-place concrete footing'
-            - 'drainage mat'
-            - 'glazed entry door'
     - id: sanhe-dreamland
       heading: "SanHe Dreamland (2018)"
-      body: "2018. Personal project. I drew a continuous section through Shenzhen's Sanhe district to show how the street, internet cafés, bunk rooms and rooftops fit together."
+      body: "2018. Personal project. I drew this section through Shenzhen's Sanhe district: street, internet cafés, bunk rooms, rooftops. Young people came here from villages and inland towns for work paid by the day. “Work one day, play for three” was the saying there. A day's wage of 100 to 200\u00a0yuan paid for noodles at 4 a bowl, a bed at 15 a night and an internet café at 1.50 an hour. The games were free."
       videos:
-        - src: student-work/sanhe_dreamland_v3.mp4
-          poster: student-work/sanhe_dreamland_v3_poster.jpg
+        - src: student-work/sanhe_dreamland_v5.mp4
+          narrow_src: student-work/sanhe_dreamland_v5_narrow.mp4
+          poster: student-work/sanhe_dreamland_v5_poster.webp
+          narrow_poster: student-work/sanhe_dreamland_v5_poster_narrow.webp
           play: manual
-          caption: "I rebuilt my 2018 section as a night scene. The figures are illustrative. Amber marks lamps and cyan marks screens."
+          caption: "The houses of my 2018 section turn into an imagined scene before dawn, then into a game, and back. People, signs and the game are illustrative. Prices: China Daily (2017), China Story Yearbook (2021)."
+      sheet_walk:
+        path: student-work/sanhe-sheet
+        from: -27.35
+        poster: student-work/sanhe_sheet_poster.webp
+        narrow_poster: student-work/sanhe_sheet_poster_narrow.webp
+        label: "A long section through a street and a row of houses at five in the morning. It begins as thin white lines, turns into an ink drawing full of people in bunk rooms and internet cafés, and ends as a colorful pixel game of the same houses."
+        caption: "The whole sheet: my lines of 2018 on the left, the drawn houses in the middle, the game on the right. Drag to walk through it, or choose a place."
+        places:
+          - { name: "Whole sheet", at: [47, 19.8, 166] }
+          - { name: "Bed 14", at: [1.2, 4.75, 9.5] }
+          - { name: "Street, 5:00", at: [-11.2, 3.6, 22] }
+          - { name: "Internet café", at: [19.7, 2.35, 13.5] }
+          - { name: "Rooftops", at: [22, 23.2, 24] }
+          - { name: "World map", at: [95.7, 34.6, 26] }
+          - { name: "Final boss", at: [121, 5.6, 26.2] }
+        words:
+          in: "Zoom in"
+          out: "Zoom out"
+          full: "Full screen"
+          unfull: "Leave full screen"
+          places: "Places on the sheet"
+          keys: "Arrow keys move the sheet, plus and minus zoom, Home shows all of it."
+          shown: "Shown: %"
+          link: "Open the whole sheet as one picture"
   result: null
   links: []
   media:
@@ -1607,11 +1647,11 @@
       alt: "A 3D model of a plywood joint: beams pass through a forked column, and a gold beam drops into its notch on top."
       fit: cover
 - slug: cs-projects
-  title: "Vision and signal processing"
+  title: "3D shape recognition and signal processing"
   card_summary: "I fine-tuned the 3D shape classifier Point-MAE on incomplete shapes for a team test of how missing geometry affects recognition."
-  key_result: "Point-MAE, a network that names 3D shapes, mistook a guitar for a keyboard once 70% of its points were cut off. I then fine-tuned it on shapes with points removed, and it recognized the guitar again. After such a cut it named 81.4% of all test shapes correctly, compared with 49.6% after the same training on complete shapes."
+  key_result: "I fine-tuned Point-MAE on 3D shapes with points removed. With 70% of the points cut away by a plane, it names 81.4% of the ModelNet40 test shapes, compared with 49.6% after the same training on complete shapes."
   share:
-    text: "Projects in 3D vision, image alignment, EEG and sound. With 70% of the points cut off, my network names 81.4% of test shapes; trained on whole shapes, 49.6%."
+    text: "I fine-tuned Point-MAE on 3D shapes with points removed. With 70% of a shape cut away, it names 81.4% of test shapes; after training on complete ones, 49.6%."
   years: "2022 - 2026"
   meta:
     place: "UVA and earlier"
@@ -1620,19 +1660,19 @@
   role: "I wrote the EEG paper (IEEE ICFTIC 2022). At UVA I evaluated models for Machine Learning in Image Analysis, made signal processing examples and trained models for 3D Computer Vision (CS 6501, final report submitted in December 2026). In Smart Buildings (CE 6070), I handled data cleaning and mining."
   credits: "My EEG study used the SEED dataset from the BCMI laboratory. The Fourier-Net team used the original authors’ model and code. The 3D vision team (Team 10) tested four released classifiers on ModelNet40, ShapeNetPart and ScanObjectNN. The Smart Buildings team collected the wireless measurements. All audio is synthesized."
   problem: "Can a model recognize a shape from a partial scan, or align a sketch after training only on digits?"
-  what_i_did: "I fine-tuned Point-MAE on incomplete shapes and evaluated 16 Fourier-Net models on unseen sketches. The projects below also explore EEG signals, wireless sensing and sound."
+  what_i_did: "I fine-tuned Point-MAE on incomplete shapes and evaluated 16 Fourier-Net-Diff models on unseen sketches. The projects below also explore EEG signals, wireless sensing and sound."
   story:
     - id: pointcloud-robustness
       heading: "Where missing points matter"
       group: "3D vision · 2026"
-      body: "A real sensor sees an object from one side, while point-cloud classifiers are mostly tested on complete shapes. In this team project, four released classifiers were tested on ModelNet40 shapes with 10 to 70% of the points removed. The points were taken at random, in local patches or behind a planar cut. A fourth test kept only what one to five cameras can see. With 70% of the points gone, Point-MAE still named 88.1% of the shapes after random loss, but 49.4% after a planar cut. Where the geometry is missing matters, not only how much."
+      body: "A real sensor sees an object from one side, while point-cloud classifiers are mostly tested on complete shapes. In this team project, four released classifiers were tested on ModelNet40 shapes with 10 to 70% of the points removed. The points were taken at random, in local patches or behind a planar cut. A fourth test kept only what one to five cameras can see. With 70% of the points gone, the released Point-MAE still named 88.1% of the shapes after random loss, but 49.4% after a planar cut. Where the geometry is missing matters, not only how much."
       point_columns:
         data: /media/cs-projects/cloud_test.json
         object: car
         poster: cs-projects/point_columns_poster.png
         narrow_poster: cs-projects/point_columns_poster_phone.png
         label: "Interactive 3D figure: three columns, each with the same car made of points. The car loses points at random, in patches or by a planar cut, and the column sinks with the accuracy."
-        caption: "The height of a column is the share of all 2,468 test shapes that Point-MAE names correctly. Blue points are taken away. The light part of a column is what my fine-tuning adds."
+        caption: "The height of a column is the share of all 2,468 test shapes that Point-MAE names correctly. Blue points are taken away. The light part of a column is what my fine-tuning adds to the released network."
         legend: "In all three, the same number of points is taken away. They turn blue and fall down. Below each share stands the network's answer for the car on top.\n\nShapes and answers are the stored results of the benchmark. The shares are means over three draws of the missing points."
         words:
           play: "Play"
@@ -1642,12 +1682,12 @@
           share: "% of the points removed"
           calls: "Calls it %"
           kinds: ["At random", "In patches", "Planar cut"]
-          nets: ["Point-MAE", "After my fine-tuning"]
+          nets: ["Released Point-MAE", "My fine-tuned Point-MAE"]
           nets_label: "Network"
     - id: pointcloud-training
       heading: "Fine-tuning Point-MAE on incomplete shapes"
       group: "3D vision · 2026"
-      body: "My part was the model training. I fine-tuned Point-MAE on UVA’s HPC cluster, once on complete shapes and once with points removed, five runs each. Everything else stayed the same. I chose the best epoch on 10% of the training shapes and used the test shapes only for the final numbers. The figure compares the two on every test shape of ModelNet40. After a planar cut of 70% of the points, the network trained with points removed names 81.4% of the shapes correctly, compared with 49.6% for the other one. The standard deviation over the five runs is 1.9 and 1.1 percentage points. It also does better on the view of a single camera, which was not part of its training. The gain has a price. With noise of 3% of the shape’s radius on every point, it names 44.6% of the shapes correctly, compared with 72.2% for the network trained on complete shapes. On real scans (ScanObjectNN) the gain is smaller, 66.0% instead of 52.6% after the same cut."
+      body: "My part was the model training. I fine-tuned Point-MAE on UVA’s HPC cluster, once on complete shapes and once with points removed, five runs each. Everything else stayed the same. I chose the best epoch on 10% of the training shapes and used the test shapes only for the final numbers. The figure compares the two on every test shape of ModelNet40. After a planar cut of 70% of the points, the network trained with points removed names 81.4% of the shapes correctly. The one trained on complete shapes names 49.6%, about as many as the released network (49.4%). The standard deviations over the five runs are 1.9 percentage points for the training with points removed and 1.1 for the training on complete shapes. The network trained with points removed also does better on the view of a single camera, which was not part of its training. The gain has a price. With noise of 3% of the shape’s radius on every point, it names 44.6% of the shapes correctly, compared with 72.2% for the network trained on complete shapes. On real scans (ScanObjectNN) the gain is smaller, 66.0% instead of 52.6% after the same cut."
       shape_city:
         data: /media/cs-projects/shape_city.bin
         first: [49.6, 81.4]
@@ -1655,13 +1695,13 @@
         narrow_poster: cs-projects/shape_city_poster_phone.png
         label: "Interactive 3D figure: two fields with the same 2,468 bars, one bar per test shape, in 40 blocks. The bars turn tall and gold where a network names the shape correctly. After a planar cut the left field, trained on complete shapes, is mostly dark; the right one, trained with points removed, is mostly gold."
         caption: "Each bar is one of 2,468 test shapes, and each block is a class of objects. The more often a network names the shape correctly, the taller and brighter the bar. Choose a block to see its class."
-        legend: "The training with points removed took away up to 70% of them: at random, in patches or by a planar cut. Single views and noise were not part of it.\n\nThe height is the share of 15 answers: five training runs, each tested on three draws. Noise moves every point; at level 3 the standard deviation is 3% of the shape’s radius."
+        legend: "The training with points removed took away up to 70% of them: at random, in patches or by a planar cut. Camera views and noise were not part of it.\n\nThe height is the share of 15 answers: five training runs, each tested on three draws. Noise moves every point; at level 3 the standard deviation is 3% of the shape’s radius."
         words:
           play: "Play"
           pause: "Pause"
-          ways: ["Planar cut", "Single view", "Noise"]
+          ways: ["Planar cut", "Camera views", "Noise"]
           ways_label: "What is done to the shapes"
-          nets: ["Trained on complete shapes", "Trained with points removed"]
+          nets: ["My training on complete shapes", "My training with points removed"]
           levels:
             - ["Complete shapes", "10% of the points cut off", "20% of the points cut off", "30% of the points cut off", "50% of the points cut off", "70% of the points cut off"]
             - ["Complete shapes", "Seen by 5 cameras", "Seen by 4 cameras", "Seen by 3 cameras", "Seen by 2 cameras", "Seen by 1 camera"]
@@ -1679,16 +1719,16 @@
     - id: fourier-net
       heading: "Can a model trained on digits align sketches?"
       group: "Registration · 2024"
-      body: "I tested 16 Fourier-Net-Diff models, each trained on one MNIST digit, on five unseen classes of QuickDraw sketches: circle, envelope, moon, T-shirt and triangle. The 80 test runs were scored by Dice overlap. The median was 0.47 to 0.58 per class, highest for the envelope and lowest for the triangle, and the model trained on the digit 1 was the weakest in every class. A perfect match would be 1. The report does not give the overlap before alignment, so the scores rank the models but do not show how much they help. In this team project I ran and evaluated the models on a university HPC cluster and wrote the report’s introduction, background and conclusion.\n\nIn an unpublished trial I trained the same kind of model on clips of bending wood strips. It followed about 85% of the motion of the tips but not the trend of the curvature, and classical optical flow did better."
+      body: "I tested 16 Fourier-Net-Diff models, each trained on one MNIST digit, on five unseen classes of QuickDraw sketches: circle, envelope, moon, T-shirt and triangle. The 80 test runs were scored by Dice overlap. The median was 0.47 to 0.58 per class, highest for the envelope and lowest for the triangle, and the model trained on the digit 1 was the weakest in every class. A perfect match would be 1. The report does not give the overlap before alignment, so the table ranks the models but does not show how much they help. In this team project I ran and evaluated the models on a university HPC cluster and wrote the report’s introduction, background and conclusion.\n\nIn an unpublished trial I trained the same kind of model on clips of bending wood strips. It followed about 85% of the motion of the tips but not the trend of the curvature, and classical optical flow did better."
       warp_nets:
         data: /media/cs-projects/fourier_net.json
         poster: cs-projects/warp_nets_poster.png
         narrow_poster: cs-projects/warp_nets_poster_phone.png
         label: "Interactive 3D figure: an envelope and a triangle, each drawn in gold in a net above a blue target. The net of the envelope is bent; pulled straight, it moves the sketch onto the target. The net of the triangle is straight and moves nothing."
-        caption: "The blue sketch is the target. The network lays a net over the gold sketch and bends it. When the net is pulled straight, it carries the sketch along. Pairs and final scores are stored test results."
-        legend: "The envelope comes to lie on its target. The model trained on the digit 1 leaves the net straight, so the triangle stays where it is.\n\nThe net is traced from the stored picture of its grid and drawn with fewer lines. Scores before the end are computed from the pictures and adjusted to end at the stored score. Dice is 1 when two sketches cover each other exactly and 0 when they do not touch."
+        caption: "The blue sketch is the target. The network lays a net over the gold sketch and bends it. When the net is pulled straight, it carries the sketch along. Each score belongs to the pair shown. The final scores are stored test results; the score before alignment is computed for this figure from the two sketches."
+        legend: "The envelope comes to lie on its target. The model trained on the digit 1 leaves the net straight, so the triangle stays where it is.\n\nThe net is traced from the stored picture of its grid and drawn with fewer lines. Scores before the end are computed from the sketches and adjusted to end at the stored score. Dice is 1 when two sketches cover each other exactly and 0 when they do not touch."
         table: "Mean Dice of each model on each class of sketches"
-        notes: "Each number is the mean of one test run. The two runs shown above have 380 pairs of sketches each. Brighter gold means closer overlap. The two runs shown above are outlined. “Type” marks variants of the same digit. An asterisk marks a checkpoint after 5,000 iterations."
+        notes: "Each number is the mean of one test run. The two runs shown above are outlined. They have 380 pairs of sketches each, and each pair shown scores the same as the mean of its run. Brighter gold means closer overlap. “Type” marks variants of the same digit. An asterisk marks a checkpoint after 5,000 iterations."
         words:
           play: "Play"
           pause: "Pause"
@@ -1724,9 +1764,9 @@
           - name: "Network"
             text: "A convolutional network reads the picture and separates positive from negative emotion."
         bands:
-          - { name: "Theta", hz: "4 to 8 Hz" }
-          - { name: "Alpha", hz: "8 to 12 Hz" }
-          - { name: "Beta and low gamma", hz: "12 to 40 Hz" }
+          - { name: "Theta", hz: "4 to 8\u00a0Hz" }
+          - { name: "Alpha", hz: "8 to 12\u00a0Hz" }
+          - { name: "Beta and low gamma", hz: "12 to 40\u00a0Hz" }
         answers: ["Positive", "Negative"]
         scores:
           title: "Accuracy, positive against negative emotion"
@@ -1745,7 +1785,7 @@
       videos:
         - src: eeg-emotion-cnn/eeg_cnn_pipeline_v3.mp4
           poster: eeg-emotion-cnn/eeg_cnn_pipeline_v3_poster.jpg
-          caption: "The paper's pipeline re-drawn: 62 electrodes, band amplitudes mapped to color, the CNN, and the results of the paper's Table 1. The signals in the clip are synthetic."
+          caption: "The paper's pipeline redrawn: 62 electrodes, band amplitudes mapped to color, the CNN, and the results of the paper's Table 1. The signals in the clip are synthetic."
     - id: smart-buildings
       heading: "Can a wireless signal tell when a room is occupied?"
       group: "Smart Buildings · 2024"
@@ -1772,7 +1812,7 @@
         narrow_poster: cs-projects/sound_string_poster_phone.png
         label: "Interactive 3D figure with sound: a ring of balls is the delay loop of a synthesized string. A burst of noise goes round and turns into a smooth wave."
         caption: "Each ball is one sample in the loop, its height the value. Every round averages neighboring samples, so the noise turns into a tone. The sound is computed in the browser and starts only after a click."
-        legend: "A burst of random values fills the ring. On every round each sample becomes the mean of itself and the one before it, times 0.996. The fast changes cancel first. The heights are enlarged as the sound fades.\n\nThe size of the ring sets the pitch: 100 samples at 22,050 per second give 219 Hz. The loop, its gain and the six notes follow the course demo linked below."
+        legend: "A burst of random values fills the ring. On every round each sample becomes the mean of itself and the one before it, times 0.996. The fast changes cancel first. The heights are enlarged as the sound fades.\n\nThe size of the ring sets the pitch: 100 samples at 22,050 per second give 219\u00a0Hz. The loop, its gain and the six notes follow a course demo."
         words:
           pluck: "Pluck"
           phrase: "Six notes"
@@ -1808,7 +1848,7 @@
         narrow_poster: cs-projects/sound_combs_poster_phone.png
         label: "Interactive 3D figure with sound: four nested rings are delay loops of 90 to 120 milliseconds. A note runs round in each and comes back weaker."
         caption: "Each ring is one loop, and the height of a bar is the loudness. What passes the blue marker is written into the ring and comes back one round later, 20 to 27% weaker. The phrase is synthesized."
-        legend: "The loops are 90, 100, 110 and 120 ms long. The sound that comes back is added to the next sound. The four loops return at different moments, so the echoes blur into a tail. Delays and gains are those of my homework."
+        legend: "The loops are 90, 100, 110 and 120\u00a0ms long. The sound that comes back is added to the next sound. The four loops return at different moments, so the echoes blur into a tail. Delays and gains are those of my homework."
         words:
           dry: "Dry"
           wet: "With four loops"
@@ -1831,7 +1871,7 @@
     thumbnail:
       src: cs-projects/card_3d.jpg
       loop: cards/cs-projects.mp4
-      alt: "A guitar made of points. A plane cuts it: the points of the neck stay gold, those of the body turn blue and leave."
+      alt: "A guitar made of points. A plane has cut it: the neck, which stays, is gold; the body, which leaves, is blue."
       fit: cover
     video:
       src: cs6501-dsp-visualisations/pointmae_incomplete_training_v3.mp4
@@ -1843,16 +1883,16 @@
       poster: cs-projects/cloud_test_poster.png
       narrow_poster: cs-projects/cloud_test_poster_phone.png
       label: "Interactive 3D figure: an object made of 1,024 points loses most of them; a classifier names what is left."
-      caption: "Real test shapes and stored answers. Gold points are left for the network, blue points are taken away. My part is the last network, Point-MAE fine-tuned on shapes with points removed. Drag to turn the object."
-      legend: "Each object is one of the 2,468 test shapes of ModelNet40, reduced to 1,024 points. The network gets the remaining points centered and scaled to full size, so the view closes in on them.\n\nThe curves show how many of all test shapes each network names correctly, as a mean over three draws of the missing points. The curve of the last network is the mean of five training runs, its answers come from the first run. That training did not include the camera views."
+      caption: "Real test shapes and stored answers. Gold points are left for the network, blue points are taken away. The first four networks are released ones that the team tested. The last one is mine: Point-MAE, fine-tuned on shapes with points removed. Drag to turn the object."
+      legend: "Each object is one of the 2,468 test shapes of ModelNet40, reduced to 1,024 points. The network gets the remaining points centered and scaled to full size, so the view closes in on them.\n\nThe curves show how many of all test shapes each network names correctly, as a mean over three draws of the missing points. The curve of the last network is the mean of five training runs; its answers come from the first run. That training did not include the camera views."
       words:
-        says: "The network's answer"
+        says: "% says"
         right: "Right."
-        wrong: "Wrong, this is %."
+        wrong: "Wrong: this is %."
         confidence: "Three most likely answers with the network's confidence"
         class: "% named correctly"
         all: "All test shapes"
-        left: "% of 1,024 points left"
+        left: "% of 1,024 points"
         left_all: "1,024 points"
         cameras: "5 cameras"
         objects: "Object"
@@ -1872,17 +1912,17 @@
           patch: { name: "In patches", text: "Points around randomly chosen spots are dropped, which leaves holes." }
           plane: { name: "Planar cut", text: "All points beyond a plane are dropped." }
           views: { name: "Cameras", text: "Only points that one to five cameras can see are kept." }
-        nets: ["PointNet", "PointNet++", "DGCNN", "Point-MAE", "Point-MAE, fine-tuned"]
+        nets: ["PointNet", "PointNet++", "DGCNN", "Released Point-MAE", "My fine-tuned Point-MAE"]
         plural: { guitar: "Guitars", chair: "Chairs", bottle: "Bottles", car: "Cars", toilet: "Toilets", airplane: "Airplanes", lamp: "Lamps", piano: "Pianos" }
 - slug: tachi-miura-bellows
   title: "Load testing folded bellows"
   card_summary: "I folded paper and cardboard bellows and measured how much side load each could carry."
-  key_result: "I tested how much load folded bellows carry from the side. Once its folding angle reached the self-locking range, the 120 gsm cardboard bellows carried 8.5 kg."
+  key_result: "I tested folded cardboard under a side load. As the folding angle increased from 44.4° to 48.2°, the maximum load rose from 1.7 to 7.6\u00a0kg. It reached 8.5\u00a0kg at\u00a055.2°."
   share:
     text: "I folded Tachi-Miura bellows from paper and cardboard and measured the side load each could carry. A cardboard one held 8.5 kg in its self-locking range."
     picture:
       src: tachi-miura-bellows/bellows_fold_poster.jpg
-      alt: "A folded card bellows carries a stack of books marked in kilograms, with a ruler beside it."
+      alt: "A folded cardboard bellows carries a stack of books marked in kilograms, with a ruler beside it."
   years: "2022 - 2023"
   meta:
     role: "Sole author"
@@ -1890,12 +1930,12 @@
   role: "Sole author. I folded the paper and cardboard models, analyzed their folding geometry and ran the radial load tests."
   credits: "Single-author paper (Journal of Physics: Conference Series, 2023)."
   problem: "Tachi-Miura polyhedron bellows fold flat and open again, but how much load they carry across their axis had hardly been tested."
-  what_i_did: "I folded Tachi-Miura bellows from paper and 120 gsm cardboard with different crease parameters, related their folding angles to the sheet geometry, and measured the largest radial load each model carried at increasing axial pre-compression."
+  what_i_did: "I folded Tachi-Miura bellows from paper and 120\u00a0gsm cardboard with different crease parameters, related their folding angles to the sheet geometry, and measured the largest radial load each model carried at increasing axial pre-compression."
   story:
     - id: radial-load
       heading: "How pre-compression affects radial load capacity"
-      body: "Each step compresses the bellows axially, which sets its base width and folding angle, then loads it across its axis. The capacity jumps once the folding angle enters the self-locking range."
-  result: "The radial capacity rose with axial pre-compression and jumped once the folding angle reached the self-locking range: the 120 gsm cardboard bellows carried 8.5 kg under radial load."
+      body: "Each step compresses the bellows axially, which sets its base width and folding angle, then loads it across its axis. The largest rise in capacity came within the self-locking range, from 1.7\u00a0kg at 44.4° to 7.6\u00a0kg at 48.2°."
+  result: "The radial capacity rose with axial pre-compression, most of all within the self-locking range. The 120\u00a0gsm cardboard bellows carried up to 8.5\u00a0kg under radial load."
   publications: [ma-2023-jpcs]
   links:
     - label: "JPCS paper (open access)"
@@ -1914,8 +1954,8 @@
       poster: tachi-miura-bellows/bellows_fold_poster.jpg # the first live picture, for a stage of 16:10, 4:3 and 1:1.02
       middle_poster: tachi-miura-bellows/bellows_fold_poster_middle.jpg
       narrow_poster: tachi-miura-bellows/bellows_fold_poster_phone.jpg
-      label: "Three-dimensional model of a folded card bellows that can be folded, compressed and loaded"
-      caption: "The motion is rigid folding, computed from the crease pattern of model D in the paper. The six loads are the values measured there for 120 gsm cardboard (Table 4). The books, the thickness of the card and the way the bellows collapses are drawn for illustration."
+      label: "Three-dimensional model of a folded cardboard bellows that can be folded, compressed and loaded"
+      caption: "The motion is rigid folding, computed from the crease pattern of model D in the paper. The six loads are the values measured there for 120 gsm cardboard (Table 4). The books, the thickness of the cardboard and the way the bellows collapses are drawn for illustration."
       states:
         - { fold: 35.95, base: 170, load: 0.5 }
         - { fold: 40.37, base: 160, load: 0.6 }
@@ -1936,15 +1976,15 @@
         load_now: "Load"
         mountain: "Mountain fold"
         valley: "Valley fold"
-        flat: "Below the self-locking range the bellows collapses at % kg. The books stand for the load, one book for each kilogram."
+        flat: "Below the self-locking range the bellows collapses at % kg. The thin book stands for this load."
         carries: "At %° it carries % kg."
-        holds: "In the self-locking range the bellows carries up to % kg. The books stand for the load, one book for each kilogram."
+        holds: "In the self-locking range the bellows carries up to % kg. Each full book stands for 1\u00a0kg, the thin one for the rest."
         locking: "Self-locking"
         axis_load: "Maximum load, kg, against folding angle"
         axis_load_short: "Load, kg"
         steps:
-          pattern: { name: "Creases", text: "Two sheets of card carry the same creases, one row apart. Solid lines fold up, dashed lines fold down." }
+          pattern: { name: "Creases", text: "Two sheets of cardboard carry the same creases, one row apart. Solid lines fold up, dashed lines fold down." }
           fold: { name: "Fold", text: "All creases move together, so a single angle sets the whole shape. The facets stay flat." }
           join: { name: "Join", text: "The second sheet turns over and meets the first edge to edge. The cut shows the hollow tube." }
           compress: { name: "Compress", text: "Pushing the ends together raises the folding angle and narrows the base. The self-locking state begins near 43 degrees." }
-          load: { name: "Load test", text: "The bellows lies on a cutting mat under a load that covers its top. Each book stands for one kilogram." }
+          load: { name: "Load test", text: "The bellows lies on a cutting mat under a load that covers its top. Each full book stands for 1\u00a0kg, the thin one for the rest." }

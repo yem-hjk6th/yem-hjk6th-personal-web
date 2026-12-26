@@ -12,14 +12,14 @@ const TAGS = {
   panel_2: { panel_2: ['panel_2', [205, 352, 147], 1, 0.3], section: ['', [222, 481, 160], 1] },
   steps: { tread: ['tread_1', [112, 146, 15], 1, 0.2, 4.6], riser: ['riser_2', [6, 158, 24], -1, 0.2, 5.8], notch: ['tread_2', [84, 188, 34], 1, 0.3, 6.4] },
   flight_2: { landing: ['panel_1', [40, 352, 147], -1], next: ['stringer_inner_up', [138, 292, 216], 1, 0.4] },
-  done: { first: ['stringer_inner', [112, 220, 56], 1], landing: ['panel_1', [30, 352, 147], -1], next: ['stringer_inner_up', [138, 292, 216], 1] },
+  done: { first: ['tread_3', [100, 200, 51], 1], landing: ['panel_1', [30, 352, 147], -1], next: ['stringer_inner_up', [138, 292, 216], 1] },
 };
 const STILL = { tenons: 2.25, stringer: 9.15, panel_1: 15, panel_2: 19.15, steps: 26, flight_2: 36.2 }; // the moment that explains a step when the figure does not play
 
 export function mountStairBuild(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), W = JSON.parse(fig.dataset.words), play = $('[data-act="play"]'), pills = [...fig.querySelectorAll('[data-step]')], note = $('[data-out="note"]'), range = $('input[type="range"]'), tags = names(fig, [0.19, 0.81]);
   let S = null, T = 0, spin = 0, mode = 'turn', playing = !rm.matches, seek = null, goal = null, step = '', wait = 0, opening = false, calm = 0, w = 0, h = 0, small = false, first = null;
-  const orbit = () => (mode === 'turn' ? (opening ? -0.62 : -2 * Math.PI) * ramp(clamp(spin / (opening ? OPEN : TURN))) : 0), stepAt = () => (mode === 'turn' || T >= S.total ? 'done' : ORDER.find((k) => k !== 'done' && T < S.steps[k][1]) ?? 'done');
+  const orbit = () => (mode === 'turn' ? (opening ? -0.38 : -2 * Math.PI) * ramp(clamp(spin / (opening ? OPEN : TURN))) : 0), stepAt = () => (mode === 'turn' || T >= S.total ? 'done' : ORDER.find((k) => k !== 'done' && T < S.steps[k][1]) ?? 'done');
   const label = () => { play.textContent = playing ? W.pause : W.play; };
   const dip = dipper(fig.querySelector('.stage canvas')); /** back in time: through black */ function back(to, k) { dip.go(() => { T = to; mode = 'run'; spin = 0; opening = false; seek = goal = null; wait = 0.2; const u = S.stage.user; if (!u.held) u.az = u.el = u.vaz = u.vel = 0; }, k); }
   function mark(force) {

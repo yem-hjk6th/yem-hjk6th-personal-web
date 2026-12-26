@@ -23,6 +23,7 @@ import MycoPanel from '../../components/MycoPanel.astro';
 import RailPrint from '../../components/RailPrint.astro';
 import HeatBox from '../../components/HeatBox.astro';
 import SoundLoop from '../../components/SoundLoop.astro';
+import SheetWalk from '../../components/SheetWalk.astro';
 import FullView from '../../components/FullView.astro';
 import { profile, projects, publicationsFor, tagLabel, placesOf, type Project, firstSentence } from '../../lib/content';
 import { rasterAsset, resolveAudio, resolveImage, resolveVideo } from '../../lib/media';
@@ -43,15 +44,17 @@ const sections = [
   { id: 'approach', h: 'Approach', body: p.what_i_did },
   { id: 'result', h: 'Result', body: p.result },
 ].filter((s) => s.body || (import.meta.env.DEV && s.id !== 'result')); // no result written: no Result section, on the dev server too
+const clip = (v: NonNullable<NonNullable<Project['story']>[number]['videos']>[number]) => {
+  const r = resolveVideo(v, p.slug)!;
+  if (!r.url) throw new Error(`${p.slug}: story video ${r.path} is not in the repo`);
+  return { ...r, manual: v.play === 'manual' };
+};
 // Illustrated sections (`story:`) go between "Approach" and "Result"; those with `after_result: true` go behind the result.
 const story = (p.story ?? []).map((s) => ({
   ...s,
-  videos: (s.videos ?? []).map((v) => {
-    const r = resolveVideo(v, p.slug)!;
-    if (!r.url) throw new Error(`${p.slug}: story video ${r.path} is not in the repo`);
-    return { ...r, manual: v.play === 'manual' };
-  }),
+  videos: (s.videos ?? []).map(clip),
   audios: (s.audios ?? []).map((a) => resolveAudio(a, p.slug)),
+  parts: (s.parts ?? []).map((q) => ({ ...q, videos: (q.videos ?? []).map(clip) })),
 }));
 const before = sections.filter((s) => s.id !== 'result');
 const after = sections.filter((s) => s.id === 'result');
@@ -168,10 +171,9 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           {s.list && s.list_when && <noscript><ol class="steps">{s.list.map((t) => <li set:html={inline(t)} />)}</ol></noscript>}
           {s.list_after && <p set:html={inline(s.list_after)} />}
           {s.head_tour && <HeadTour data={s.head_tour} poster={cellPosterOf(s.head_tour)} narrow={s.head_tour.narrow_poster ? posterOf(s.head_tour.narrow_poster) : undefined}>{(s.images ?? []).map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}</HeadTour>}
-          {s.stair_build && <StairBuild data={s.stair_build} poster={cellPosterOf(s.stair_build)} narrow={posterOf(s.stair_build.narrow_poster)}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</StairBuild>}
           {s.pair_chart && <PairChart data={s.pair_chart} />}
-          {s.parallel_bay && <ParallelBay data={s.parallel_bay} poster={cellPosterOf(s.parallel_bay)} narrow={posterOf(s.parallel_bay.narrow_poster)} />}
           {(s.tower_skin || s.lanling_cups) && s !== leadSection && <LiveFigure s={s} slug={p.slug} />}
+          {s.videos_first && <div class="clips">{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={v.manual} />)}</div>}
           {!s.head_tour && s.images && s.images.length > 0 && (
             <div class:list={['figs', s.images_layout === 'pair' && 'figs-pair']}>
               {s.images.map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}
@@ -184,13 +186,14 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           {s.ros_replay && <RosReplay data={s.ros_replay} poster={cellPosterOf(s.ros_replay)} narrow={s.ros_replay.narrow_poster ? posterOf(s.ros_replay.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</RosReplay>}
           {s.tilt_plan && <TiltPlan data={s.tilt_plan} poster={cellPosterOf(s.tilt_plan)} narrow={s.tilt_plan.narrow_poster ? posterOf(s.tilt_plan.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</TiltPlan>}
           {s.heat_box && <HeatBox data={s.heat_box} poster={cellPosterOf(s.heat_box)} narrow={posterOf(s.heat_box.narrow_poster)} />}
-          {!s.tilt_plan && !s.ros_replay && !s.stair_build && !s.skyline_station && !s.four_pairs && !s.videos_when && s.videos.length > 0 && (
+          {!s.tilt_plan && !s.ros_replay && !s.skyline_station && !s.four_pairs && !s.videos_when && !s.videos_first && s.videos.length > 0 && (
             <div class="clips">
               {s.videos.map((v) => (
                 <ClipFigure v={v} title={p.title} manual={v.manual} />
               ))}
             </div>
           )}
+          {s.sheet_walk && <SheetWalk data={s.sheet_walk} poster={posterOf(s.sheet_walk.poster)} narrow={posterOf(s.sheet_walk.narrow_poster)} />}
           {(() => {
             const files = s.audios.length > 0 && (
               <div class="audios">
@@ -205,6 +208,16 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
             );
             return s.sound_loop ? <SoundLoop data={s.sound_loop} poster={cellPosterOf(s.sound_loop)} narrow={posterOf(s.sound_loop.narrow_poster)}>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</SoundLoop> : <>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</>;
           })()}
+          {s.parts.map((q) => (
+            <section id={q.id} class="story part">
+              <h3>{q.heading}</h3>
+              {q.body.split('\n\n').map((t) => <p>{t}</p>)}
+              {q.steps && <noscript><ol class="steps">{q.steps.map((t) => <li set:html={inline(t)} />)}</ol></noscript>}
+              {q.parallel_bay && <ParallelBay data={q.parallel_bay} poster={cellPosterOf(q.parallel_bay)} narrow={posterOf(q.parallel_bay.narrow_poster)} />}
+              {q.stair_build && <StairBuild data={q.stair_build} poster={cellPosterOf(q.stair_build)} narrow={posterOf(q.stair_build.narrow_poster)}>{q.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</StairBuild>}
+              {q.images && <div class="figs">{q.images.map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}</div>}
+            </section>
+          ))}
         </section></>
       ))}
       {late.length === 0 && after.map((s) => (
@@ -344,6 +357,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
   section p { margin: 0; max-width: 66ch; }
   section > p + p { margin-top: .75rem; }
   h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 700; margin: 0 0 .5rem; font-variation-settings: 'wdth' 100; }
+  h3 { font-size: 1.0625rem; line-height: 1.25; font-weight: 700; margin: 0; font-variation-settings: 'wdth' 100; } /* one part of a project (`parts:`) */
   section ul { margin: 0; padding-left: 1.1rem; }
   section .papers { list-style: none; padding: 0; display: grid; gap: .75rem; max-width: 66ch; }
   .paper-title { font-weight: 650; }
@@ -354,7 +368,9 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
   .video figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; }
   /* Illustrated sections: text first, then figures and clips. Clips are one per row at every width; image pairs sit side by side from 40rem. */
   .story { display: grid; gap: 1.25rem; }
-  .story > h2 { margin-bottom: -.6rem; }
+  .story > :is(h2, h3) { margin-bottom: -.6rem; }
+  .part { margin-top: .5rem; }
+  .part + .part { margin-top: 1.5rem; } /* as far from the part before as one section from the next */
   .group-label { margin: 0 0 -.9rem; color: var(--muted); font-size: .9375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
   .figs, .clips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   @media (min-width: 40rem) {

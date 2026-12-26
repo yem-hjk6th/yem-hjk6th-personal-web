@@ -114,8 +114,8 @@ const { words } = data;
     .read { left: .75rem; right: .75rem; bottom: .7rem; gap: .5rem 1.1rem; justify-content: space-between; }
     .read dd { font-size: 1.0625rem; min-width: 0; }
     .read dt { font-size: .8125rem; }
-    .live { bottom: 4.1rem; right: .75rem; width: 31%; }
-    .live span { font-size: .75rem; left: .4rem; bottom: .2rem; }
+    .live { bottom: 4.1rem; right: .75rem; width: 34%; }
+    .live span { font-size: .75rem; left: .4rem; bottom: .2rem; white-space: nowrap; font-variation-settings: 'wdth' 80; }
     .stage::after { height: 26%; background: linear-gradient(transparent, rgb(0 0 0 / .8) 60%); }
     .bar { grid-template-columns: auto 1fr; gap: .75rem 1rem; }
     .chart { grid-column: 1 / -1; grid-row: 1; height: 7rem; }
@@ -123,7 +123,7 @@ const { words } = data;
   }
   @container (max-width: 22rem) { /* the smallest phones: the three views end before the full screen button, the three readings inside the picture */
     .views { left: .4rem; gap: .2rem; } .views button { padding: 0 .5rem; font-variation-settings: 'wdth' 78; }
-    .full { right: .4rem; }
+    .full { right: .4rem; } .live span { font-variation-settings: 'wdth' 68; }
     .read { left: .6rem; right: .6rem; gap: .5rem; } .read dd { font-size: 1rem; }
   }
 </style>

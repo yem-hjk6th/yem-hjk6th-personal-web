@@ -1,7 +1,8 @@
 ---
 // A clip with its words: player, caption, legend, term list, numbered list (see listFields in content.config.ts).
-// A clip with a portrait cut (narrow_src) also carries narrow_legend; Video.astro sets data-narrow on this figure
+// A clip with a portrait cut (narrow_src) can carry narrow_legend; Video.astro sets data-narrow on this figure
 // when the portrait file is the one playing, and only then does the narrow legend show (and the wide legend hide).
+// Without narrow_legend the legend stays where it is, after the caption, on phones too.
 import Video from './Video.astro';
 import { inline } from '../lib/media';
 interface Props {
@@ -42,7 +43,7 @@ const Tag = v.list_style === 'bullets' ? 'ul' : 'ol';
   .legend p + p { margin-top: .5rem; }
   .legend-narrow { display: none; margin-top: .6rem; }
   .clipfig[data-narrow] .legend-narrow { display: block; }
-  .clipfig[data-narrow] .legend-wide { display: none; }
+  .clipfig[data-narrow]:has(.legend-narrow) .legend-wide { display: none; }
   .terms { margin: .6rem 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; max-width: 66ch; font-size: .9375rem; }
   .terms dt { color: var(--ink); font-weight: 650; }
   .terms dd { margin: 0; color: var(--muted); }
