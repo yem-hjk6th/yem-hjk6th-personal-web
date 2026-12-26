@@ -65,7 +65,7 @@ export async function createPanel({ canvas, model, quality, threads = 34000 }) {
   const facing = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (-9 * Math.PI) / 180), home = [0, -0.55, 1.35, 0, -0.8, 0], q6 = home.slice(), pos = new Vector3(), tmp = new Vector3();
   const pose = (p, seed) => { for (let i = 0; i < 6; i++) q6[i] = seed[i]; return reach(arm, q6, p, facing); };
   arm.root.updateMatrixWorld(true); pose(PANEL.clone().setZ(200), home); const middle = q6.slice(); const PARK = new Vector3(560, 60, 520);
-  const S = { step: 'print', s: 0, park: 0, gold: 0, week: 0, met: true, len: rails.length, SPEED };
+  const S = { step: 'print', s: 0, park: 0, gold: 0, week: 0, sink: null, met: true, len: rails.length, SPEED }; // sink: how low the camera of the growth stands, null = by the week
   const tip = new Vector3(), e3 = new Vector3();
   function setPrint() {
     const l = rails.cut(S.s, e3); S.layer = l; end.set(e3.x, e3.y, 0, S.s >= rails.length - 1e-3 ? rails.length + 1e3 : S.s); tip.copy(e3).add(PANEL);
@@ -82,8 +82,8 @@ export async function createPanel({ canvas, model, quality, threads = 34000 }) {
     space: { target: new Vector3(TILE.x - 12, PANEL.y, TILE.z), az: 0.0, el: 1.0, dist: 474, fov: 30, fit: 1.55 },
     close: { target: world(FOCUS[0], FOCUS[1], 3), az: 0.62, el: 0.60, dist: 165, fov: 30, fit: 1.3 }, whole: { target: world(27, 18, 0), az: 0.50, el: 0.96, dist: 965, fov: 30, fit: 1.3 },
   }, view = { ...V.nozzle, target: V.nozzle.target.clone() };
-  const HIGH = new Vector3(0.42, -0.78, 1.25).normalize(), LOW = new Vector3(0.30, -1.0, 0.74).normalize(), sun = new Vector3();
-  let low = 0, jump = false, seen = 'print', left = '', time = 0, far = 0, shift = 0, wide = 0, gen = growThreads(threads), ready = false, still = false, shadowKey = '', dim = 0;
+  const from = new Vector4(), HIGH = new Vector3(0.42, -0.78, 1.25).normalize(), LOW = new Vector3(0.30, -1.0, 0.74).normalize(), sun = new Vector3();
+  let low = 0, jump = false, seen = 'print', left = '', gone = 0, time = 0, far = 0, shift = 0, wide = 0, gen = growThreads(threads), ready = false, still = false, shadowKey = '', dim = 0;
   const grow = (ms) => { if (ready) return true; const a = performance.now(); for (;;) { const r = gen.next(); if (r.done) { hair.fill(r.value); ready = true; gen = null; return true; } if (performance.now() - a > ms) return false; } };
 
   function twoRows(h) { // two samples above, one below, and room for three lines of words under each: the camera goes back just far enough
@@ -104,13 +104,14 @@ export async function createPanel({ canvas, model, quality, threads = 34000 }) {
       wide = beside; stage.resize(w, h); if (!wide) stage.camera.clearViewOffset(); renderer.getDrawingBufferSize(hair.uniforms.uRes.value); },
     /** draws one picture of the present state */
     frame(dt, { drift = 1 } = {}) {
-      time += dt * drift; const st = S.step; if (st !== seen) { left = seen; seen = st; } const robot = st === 'print' || (left === 'print' && stage.blending); arm.root.visible = hose.mesh.visible = robot; grow(st === 'growth' ? 14 : 3);
+      time += dt * drift; const st = S.step; if (st !== seen) { left = seen; seen = st; gone = 0; from.copy(field.uPool.value); } gone += dt; const robot = st === 'print' || (left === 'print' && stage.blending); arm.root.visible = hose.mesh.visible = robot; grow(st === 'growth' ? 14 : 4);
       setPrint(); field.uWeek.value = S.week; uGold.value = S.gold; for (const t of samples) t.uLim.value = t.share.edge(S.gold); const wet = S.week > 0; skin.visible = wet && S.week > 0.3; hair.mesh.visible = wet; strands.material = st === 'growth' ? grown.material : mat.material; uDeep.value = clamp(S.s / (rails.length / LAYERS) - 0.6);
       let v; const sway = 0.05 * Math.sin(time * 0.21);
-      if (st === 'print') { const k = jump ? 1 : 1 - Math.exp(-dt * 1.6); V.nozzle.target.x += (tip.x - V.nozzle.target.x) * k; V.nozzle.target.y += (tip.y - V.nozzle.target.y) * k; V.nozzle.target.z += (tip.z + 12 - V.nozzle.target.z) * k; v = mix(V.nozzle, V.cell, far); } else if (st === 'space') v = mix(V.space, V.space, 0); else { const u = smooth(S.week / 2.7), c = V.close; c.az = lerp(0.50, 0.82, u); c.el = lerp(0.68, 0.47, u); c.dist = lerp(172, 150, u); v = mix(c, V.whole, far); } // the camera sinks and turns slowly while the panel grows
+      if (st === 'print') { const k = jump ? 1 : 1 - Math.exp(-dt * 1.6); V.nozzle.target.x += (tip.x - V.nozzle.target.x) * k; V.nozzle.target.y += (tip.y - V.nozzle.target.y) * k; V.nozzle.target.z += (tip.z + 12 - V.nozzle.target.z) * k; v = mix(V.nozzle, V.cell, far); } else if (st === 'space') v = mix(V.space, V.space, 0); else { const u = S.sink ?? smooth(S.week / 2.7), c = V.close; c.az = lerp(0.50, 0.82, u); c.el = lerp(0.68, 0.47, u); c.dist = lerp(172, 150, u); v = mix(c, V.whole, far); } // moved by hand, the camera sinks and turns while the panel grows; in the round it only moves back
       // the lamp follows the story: [centre in the panel frame, full light up to, dark from]
-      const lamp = st === 'print' ? [lerp(tip.x - PANEL.x, -190 * far, 0.35 + 0.65 * far), lerp(tip.y - PANEL.y, 0, 0.35 + 0.65 * far), lerp(150, 330, far), lerp(430, 1020, far)] : st === 'space' ? [TILE.x - PANEL.x + 30, 0, 120, 270] : [lerp(FOCUS[0], 0, far), lerp(FOCUS[1], 0, far), lerp(34, 262, far), lerp(118, 470, far)], g = still || jump || dt > 1 ? 1 : 1 - Math.exp(-dt * 2.6), U = field.uPool.value;
-      U.set(...lamp.map((x, i) => U.getComponent(i) + (x - U.getComponent(i)) * g)); uLamp.value.set(U.x + PANEL.x, U.y + PANEL.y, U.z, U.w); uLit.value += ((st === 'space' ? 1 : 0) - uLit.value) * g; tiles.visible = uLit.value > 0.004;
+      const lamp = st === 'print' ? [lerp(tip.x - PANEL.x, -190 * far, 0.35 + 0.65 * far), lerp(tip.y - PANEL.y, 0, 0.35 + 0.65 * far), lerp(150, 330, far), lerp(430, 1020, far)] : st === 'space' ? [TILE.x - PANEL.x + 30, 0, 120, 270] : [lerp(FOCUS[0], 0, far), lerp(FOCUS[1], 0, far), lerp(34, 262, far), lerp(118, 470, far)], g = still || jump || dt > 1 ? 1 : 1 - Math.exp(-dt * 4.5), U = field.uPool.value;
+      const way = st === 'space' && left === 'print' && stage.blending ? smooth(gone * stage.pace) : -1; U.set(...lamp.map((x, i) => (way < 0 ? U.getComponent(i) + (x - U.getComponent(i)) * g : lerp(from.getComponent(i), x, way)))); // on the way to the samples the light travels with the camera, so the picture never goes dark
+      uLamp.value.set(U.x + PANEL.x, U.y + PANEL.y, U.z, U.w); uLit.value += ((st === 'space' ? 1 : 0) - uLit.value) * g; tiles.visible = uLit.value > 0.004;
       const soft = st === 'growth' ? 1 : st === 'space' ? 0.8 : 0; dim += (soft - dim) * g; scene.environmentIntensity = lerp(1.25, 0.72, dim); key.intensity = lerp(3.4, 3.1, dim);
       v.az += sway; const r = st === 'print' ? lerp(300, 720, far) : st === 'space' ? 320 : lerp(150, 330, far); const at = st === 'print' ? tmp.copy(V.cell.target).lerp(PANEL, 1 - far) : v.target; stage.light(at, r); low += ((st === 'growth' ? 0.35 + 0.65 * far : 0) - low) * g; key.position.copy(at).addScaledVector(sun.lerpVectors(HIGH, LOW, low).normalize(), r * 3); Object.assign(view, v); // a lower sun brings out the relief of the grown panel
       stage.look(v, dt);
@@ -122,7 +123,7 @@ export async function createPanel({ canvas, model, quality, threads = 34000 }) {
       stage.render(); jump = false;
     },
     /** the next picture shows another moment: the camera goes there at once */
-    cut() { jump = !stage.blending; },
+    cut() { stage.leave(1e-3); jump = true; },
     async warm() { S.week = 2; field.uWeek.value = 2; skin.visible = hair.mesh.visible = true; setPrint(); stage.look(V.nozzle, 1); await renderer.compileAsync(scene, stage.camera); strands.material = grown.material; await renderer.compileAsync(scene, stage.camera); strands.material = mat.material; S.week = 0; },
     dispose() { gen = null; hair.dispose(); for (const u of [field.uNode, field.uArrive, field.uFibre, field.uSlope, field.uNoise]) u.value.dispose(); dropMaps(); ext.texture.dispose(); stage.dispose(); },
   };

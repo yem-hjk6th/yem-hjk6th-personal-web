@@ -133,9 +133,9 @@ export function createCageScene(canvas, quality, pack, cages) {
     /** the next version; true: the bead (S: where it ends, laid: its length) now belongs to an older one */
     show(k, instant, S, laid) {
       if (k === step) return false; if (!instant && k === 2 && step === 1) steps[2].fans.forEach((f, i) => { f.a = steps[1].fans[i].a; f.dir = steps[1].fans[i].dir; }); /* the same cameras: their light fades */ const was = step, far = (k === 2) !== (step === 2), cut = !instant && !(k === 2 && step === 1); // the close-up opens on the version of the step before it: no cut
-      if (instant) old.length = 0; if (cut) { old.unshift({ end: S, laid: Math.min(laid, LOOP), read: Math.min(laid - dark, LOOP), n: steps[step].pairs.length, a: 1 }); old.length = Math.min(old.length, 3); } if (cut || instant) dark = 0;
+      if (instant) { old.length = 0; placed = false; } if (cut) { old.unshift({ end: S, laid: Math.min(laid, LOOP), read: Math.min(laid - dark, LOOP), n: steps[step].pairs.length, a: 1 }); old.length = Math.min(old.length, 3); } if (cut || instant) dark = 0;
       steps.forEach((s, i) => { s.g.visible = i === k || (cut && i === step); s.u.uLo.value = -99; s.u.uHi.value = 999; s.u.uEdge.value = 0; }); steps.forEach((s, i) => { if (i !== k) s.fans.forEach((f) => { f.a = 0; f.g.visible = false; }); }); from = cut ? step : -1; step = k; wipe = cut ? 0 : 1; glow = cut ? 1 : 0;
-      if (far || step === 3 || was === 3) stage.leave(instant ? 0.01 : 1.5); if (far) { stage.user.az = stage.user.el = 0; stage.user.zoom = 1; } own = stage.user.az; turned = false; return cut;
+      if (far || step === 3 || was === 3) stage.leave(instant ? 0.01 : 1.2); if (far) { stage.user.az = stage.user.el = 0; stage.user.zoom = 1; } own = stage.user.az; turned = false; return cut;
     },
     /** S: distance travelled, laid: length of bead on the board, t: seconds since the step began */
     frame(dt, { S, laid, t, speed, calm }) {
@@ -145,13 +145,13 @@ export function createCageScene(canvas, quality, pack, cages) {
       const lead = laid > NEAR + 2 ? sees(now.pairs, o.trail) : -1, still = step === 2 || wipe < 0.72 ? 0 : 1; // no light before the cut has passed the new lenses
       now.fans.forEach((f, i) => { const on = lead === i ? 1 : 0; f.a += ((on ? 1 : 0.16) * still - f.a) * (1 - Math.exp(-dt * 12)); const d = Math.atan2(Math.sin((on ? o.trail : now.pairs[i]) - f.dir), Math.cos((on ? o.trail : now.pairs[i]) - f.dir)); f.dir += d * (1 - Math.exp(-dt * (on ? 26 : 9))); f.set(f.dir, f.a); f.g.visible = f.a > 0.01; arcs.material.uniforms.uOn.value[i] = f.a; now.pu[i].uOn.value = Math.max(0, f.a - 0.16) / 0.84; });
       // change of version: a cut runs down the cage, the new version is above it
-      if (wipe < 1) { wipe = Math.min(1, wipe + dt / 1.15); const z = 190 - 196 * smooth(wipe), e = wipe < 1 ? 1 : 0, old = steps[from]; now.u.uLo.value = z; now.u.uEdge.value = e; if (old) { old.pu.forEach((q) => { q.uOn.value *= Math.exp(-dt * 12); }); old.u.uHi.value = z; old.u.uLo.value = -99; old.u.uEdge.value = 0; if (wipe >= 1) { old.g.visible = false; old.u.uHi.value = 999; } } if (wipe >= 1) now.u.uLo.value = -99; } else { now.u.uLo.value = -99; now.u.uHi.value = 999; now.u.uEdge.value = 0; }
+      if (wipe < 1) { wipe = Math.min(1, wipe + dt / 0.95); const z = 190 - 196 * smooth(wipe), e = wipe < 1 ? 1 : 0, old = steps[from]; now.u.uLo.value = z; now.u.uEdge.value = e; if (old) { old.pu.forEach((q) => { q.uOn.value *= Math.exp(-dt * 12); }); old.u.uHi.value = z; old.u.uLo.value = -99; old.u.uEdge.value = 0; if (wipe >= 1) { old.g.visible = false; old.u.uHi.value = 999; } } if (wipe >= 1) now.u.uLo.value = -99; } else { now.u.uLo.value = -99; now.u.uHi.value = 999; now.u.uEdge.value = 0; }
       // the ear of v1.3 tips over, then v1.4 with its ribs takes its place
       if (step === 2) {
-        const snap = calm ? 0 : smooth((t - 1.5) / 0.22) * (1 - smooth((t - 3.3) / 0.5)), grown = calm ? 1 : smooth((t - 3.7) / 0.7), ear = now.ear; now.old.forEach((m) => { m.visible = grown < 0.5; }); now.add.forEach((m) => { m.visible = grown > 0; m.scale.z = Math.max(0.001, grown); m.position.z = (1 - grown) * 119.2; });
-        const a = 0.27 * snap + 0.02 * Math.sin(t * 30) * snap * Math.exp(-(t - 1.6) * 5), px = 52.1, pz = 139.6; ear.rotation.y = a; ear.position.set(px - Math.cos(a) * px - Math.sin(a) * pz + snap * 0.8, 0, pz + Math.sin(a) * px - Math.cos(a) * pz + snap * 1.2);
-        now.u.uNew.value = calm ? 0 : grown * (1 - smooth((t - 6) / 1.4));
-      } else { if (wipe >= 1) glow = Math.max(0, glow - dt / 2.4); now.u.uNew.value = calm ? 0 : smooth(Math.min(1, glow * 1.8)); }
+        const snap = calm ? 0 : smooth((t - 1.1) / 0.22) * (1 - smooth((t - 2.8) / 0.35)), grown = calm ? 1 : smooth((t - 2.95) / 0.55), ear = now.ear; now.old.forEach((m) => { m.visible = grown < 0.5; }); now.add.forEach((m) => { m.visible = grown > 0; m.scale.z = Math.max(0.001, grown); m.position.z = (1 - grown) * 119.2; });
+        const a = 0.27 * snap + 0.02 * Math.sin(t * 30) * snap * Math.exp(-(t - 1.2) * 5), px = 52.1, pz = 139.6; ear.rotation.y = a; ear.position.set(px - Math.cos(a) * px - Math.sin(a) * pz + snap * 0.8, 0, pz + Math.sin(a) * px - Math.cos(a) * pz + snap * 1.2);
+        now.u.uNew.value = calm ? 0 : grown * (1 - smooth((t - 4) / 0.8));
+      } else { if (wipe >= 1) glow = Math.max(0, glow - dt / 1.4); now.u.uNew.value = calm ? 0 : smooth(Math.min(1, glow * 1.8)); }
       const f = top.uFade.value, e = 1 - Math.exp(-dt * 4), near = step === 2 ? 1 : 0; f.x += (146 + 40 * near - f.x) * e; f.y += (214 + 40 * near - f.y) * e;
       for (const m of turning) m.rotation.z += dt * speed * 0.03;
       // the view goes along with half of the motion

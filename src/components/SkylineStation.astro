@@ -66,7 +66,7 @@ const [small, large] = await Promise.all([1600, 2400].map((width) => getImage({ 
   .is-ready .stage canvas { opacity: 1; }
   .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
   .cover { position: absolute; inset: 0; opacity: 0; visibility: hidden; cursor: ew-resize; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; transition: opacity .5s, visibility 0s .5s; }
-  .is-shot .cover { opacity: 1; visibility: visible; transition: opacity .7s; }
+  .is-shot .cover { opacity: 1; visibility: visible; transition: opacity .4s; }
   .shot { position: absolute; inset: 0; overflow: hidden; }
   .shot img { position: absolute; max-width: none; display: block; pointer-events: none; }
   .shot.is-inset img { -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }

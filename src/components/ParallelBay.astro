@@ -1,5 +1,5 @@
 ---
-// One corner bay of the Parallel project in 3D, pulled apart as in the detail drawing and put together part by part (`parallel_bay:` in
+// The complete corner of the Parallel project with its showcase stair in 3D: all five floors, pulled apart and put together part by part (`parallel_bay:` in
 // projects.yaml). The still picture is its first live picture. Code: ../scripts/parallel/.
 import type { ImageMetadata } from 'astro';
 import Still from './Still.astro';
@@ -79,6 +79,7 @@ const named = [...Object.values(GROUPS), NAMED].map(({ names }) => Object.keys(n
   .play { min-width: 5rem; }
   .now { margin: .7rem 0 0; min-height: 3.2em; max-width: 60ch; }
   .key { display: none; }
+  .parallel:is(:fullscreen, .is-full) > :global(details) { display: none; } /* the open list would leave no room for the picture */
   figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
   .is-small .ctl button { padding: 0 .8rem; font-size: .875rem; }
   .is-small .tags :global(span) { width: 24px; height: 24px; padding: 0; overflow: hidden; border-radius: 50%; background: rgb(0 0 0 / .72); border: 1.5px solid var(--ink); display: grid; place-items: center; font-size: 0; }

@@ -85,14 +85,14 @@ export function createBellows(canvas, quality, table) { // table: rows { fold, b
     plane.constant = X.cut > 0 ? lerp(M.side + 6, 0, ease(X.cut)) : 900; U.cut.value = X.cut > 0 ? 1 : 0; U.draw.value = draw; U.closed.value = part(join, 0.86, 1) * (1 - 0.75 * X.cut);
   }
 
-  const GAP = () => (stack.length > 3 ? 0.24 : 0.4); // seconds from book to book
+  const GAP = () => (stack.length > 3 ? 0.09 : 0.2), FALL = 0.55, REST = 0.35, SINK = 0.7; // seconds: from book to book, the way of one, before a weak bellows gives way, and until it lies flat
   function load(dt) { // books come down one after another, a state below self-locking goes flat, then the stack leaves
-    if (test && !test.set) { if (join >= 1 && X.cut < 0.02 && Math.abs(X.fold - table[test.i].fold) < 1.4 && away >= 1) { test.set = true; test.t = 0; stack = split(table[test.i].load); stack.forEach((kg, i) => books[i].set(kg)); away = 0; } }
-    else if (test) test.t += dt; const last = test?.set ? 0.1 + (stack.length - 1) * GAP() + 0.75 : 0; // the moment the last book rests
-    const leave = !test || !test.set; if (leave && stack.length) { away = Math.min(1, away + dt / 0.5); if (away >= 1) { stack = []; } }
-    const gap = GAP(), fall = 0.75, H = M.height + CARD + 0.1; let z = H, kg = 0, up = 0;
-    books.forEach((b, i) => { const on = i < stack.length; b.g.visible = false; if (!on) return; const u = test?.set ? clamp((test.t - 0.1 - i * gap) / fall) : 1, e = 1 - (1 - u) ** 3, lift = (1 - e) * 210 + (leave ? away * away * 460 : 0); const sway = (1 - e) * (i % 2 ? -1 : 1); b.g.position.set(sway * 10, 0, z + lift); b.g.rotation.set(sway * 0.05, sway * 0.09, b.turn + sway * 0.16); b.g.visible = u > 0 && !(leave && away >= 1); z += b.t; if (u > 0) up = z; kg += b.kg * clamp((u - 0.72) / 0.28); });
-    if (test?.set) { test.kg = kg; test.full = test.t > last; const over = test.t - last - 0.5; test.down = table[test.i].fold < 43 && test.live && over > 0 ? clamp(over / 0.85) : 0; if (test.down > 0) { const u = test.down * test.down; X.fold = lerp(table[test.i].fold, 4, u); X.v.fold = 0; } test.done = over > (test.live && table[test.i].fold < 43 ? 0.85 : 0); }
+    if (test && !test.set) { if (join >= 1 && X.cut < 0.02 && Math.abs(X.fold - table[test.i].fold) < 3 && away >= 1) { test.set = true; test.t = 0; stack = split(table[test.i].load); stack.forEach((kg, i) => books[i].set(kg)); away = 0; } }
+    else if (test) test.t += dt; const last = test?.set ? 0.1 + (stack.length - 1) * GAP() + FALL : 0; // the moment the last book rests
+    const leave = !test || !test.set; if (leave && stack.length) { away = Math.min(1, away + dt / 0.28); if (away >= 1) { stack = []; } }
+    const gap = GAP(), H = M.height + CARD + 0.1; let z = H, kg = 0, up = 0;
+    books.forEach((b, i) => { const on = i < stack.length; b.g.visible = false; if (!on) return; const u = test?.set ? clamp((test.t - 0.1 - i * gap) / FALL) : 1, e = 1 - (1 - u) ** 3, lift = (1 - e) * 210 + (leave ? away * away * 460 : 0); const sway = (1 - e) * (i % 2 ? -1 : 1); b.g.position.set(sway * 10, 0, z + lift); b.g.rotation.set(sway * 0.05, sway * 0.09, b.turn + sway * 0.16); b.g.visible = u > 0 && !(leave && away >= 1); z += b.t; if (u > 0) up = z; kg += b.kg * clamp((u - 0.72) / 0.28); });
+    if (test?.set) { test.kg = kg; test.full = test.t > last; const over = test.t - last - REST; test.down = table[test.i].fold < 43 && test.live && over > 0 ? clamp(over / SINK) : 0; if (test.down > 0) { const u = test.down * test.down; X.fold = lerp(table[test.i].fold, 4, u); X.v.fold = 0; } test.done = over > (test.live && table[test.i].fold < 43 ? SINK : 0); }
     const goldTo = test?.set && test.full && !leave ? 1 : 0; X.gold += (goldTo - X.gold) * (1 - Math.exp(-dt * 8)); weight.visible = X.gold > 0.02; weight.material.opacity = X.gold; weight.position.set(0, 0, Math.max(H, up) + 9 + (1 - X.gold) * 20);
   }
 
@@ -102,25 +102,25 @@ export function createBellows(canvas, quality, table) { // table: rows { fold, b
       const wantJoin = joined() ? 1 : 0, busyBooks = stack.length && !(test && test.set);
       if (instant) { X.fold = goalFold(); X.v = {}; join = wantJoin; X.cut = step === 'join' && hand === null ? 1 : 0; draw = 1; if (test) { test.set = true; test.t = 99; test.live = false; stack = split(table[test.i].load); stack.forEach((kg, i) => books[i].set(kg)); away = 0; } else { stack = []; away = 1; } X.gold = test ? 1 : 0; }
       else {
-        draw = Math.min(1, draw + k / (hand === null ? 1.8 : 0.5)); const cutTo = step === 'join' && join >= 1 && wait > 0.35 ? 1 : 0; if (join >= 1) wait += k; else wait = 0; X.cut = clamp(X.cut + clamp(cutTo - X.cut, -k / 0.6, k / 1.2));
-        if (join > wantJoin && X.cut <= 0 && !stack.length && ruled < 0.4) join = Math.max(0, join - k / 2.4); else if (join < wantJoin && X.fold > 27) join = Math.min(1, join + k / 3.8);
+        draw = Math.min(1, draw + k / (hand === null ? 1.1 : 0.5)); const cutTo = step === 'join' && join >= 1 && wait > 0.15 ? 1 : 0; if (join >= 1) wait += k; else wait = 0; X.cut = clamp(X.cut + clamp(cutTo - X.cut, -k / 0.4, k / 0.7));
+        if (join > wantJoin && X.cut <= 0 && !stack.length && ruled < 0.4) join = Math.max(0, join - k / 1.6); else if (join < wantJoin && X.fold > 27) join = Math.min(1, join + k / 2.3);
         // In the compression step the ruler and the arrows arrive before the fold starts.
         const hold = wantJoin === 0 && join > 0 ? Math.max(X.fold, 24) : draw < 1 && step === 'fold' && hand === null && X.fold < 0.1 ? 0 : busyBooks ? X.fold : step === 'compress' && hand === null && join < 1 ? table[0].fold : step === 'compress' && hand === null && (X.cut > 0 || ruled < 1 || X.push < 0.7) ? X.fold : goalFold();
-        if (!(test?.set && test.down > 0)) damp(X, 'fold', hold, hand === null ? (step === 'load' ? 0.42 : 0.62) : 0.12, k, hand === null ? (step === 'load' ? 60 : step === 'pattern' ? 45 : step === 'compress' && X.fold > 30 ? 8 : 18) : 400); if (Math.abs(X.fold - hold) < 0.02) X.fold = hold;
+        if (!(test?.set && test.down > 0)) damp(X, 'fold', hold, hand === null ? (step === 'load' ? 0.36 : 0.5) : 0.12, k, hand === null ? (step === 'load' ? 110 : step === 'pattern' ? 60 : step === 'compress' && X.fold > 30 ? 12 : 30) : 400); if (Math.abs(X.fold - hold) < 0.02) X.fold = hold;
       }
     }
     if (instant) pose(); load(k); pose();
     // camera
     const V = step === 'load' ? { x: 0, y: 0, z: 0, az: -1.16, el: 0.2, dist: 0 } : VIEW[step]; let goal = V; if (step === 'load') { const h = M.height + (test ? table[test.i].load * BOOK.kg : 20) + 74; goal = { ...V, z: h * 0.44, dist: Math.max(570, h * 2.3), fit: lerp(1.3, 1.08, clamp((h - 200) / 160)) }; }
     if (join > 0 && join < 1) { const b = Math.sin(Math.PI * join); goal = { ...goal, y: goal.y - 14 * b, dist: goal.dist + 150 * b }; }
-    for (const q of ['x', 'y', 'z', 'az', 'el', 'dist', 'fit']) if (instant) { cam[q] = goal[q]; cam.v[q] = 0; } else damp(cam, q, goal[q], q === 'az' || q === 'el' ? 1.15 : 1.0, dt); // the camera follows its goal without a break, whatever is pressed
+    for (const q of ['x', 'y', 'z', 'az', 'el', 'dist', 'fit']) if (instant) { cam[q] = goal[q]; cam.v[q] = 0; } else damp(cam, q, goal[q], q === 'az' || q === 'el' ? 0.95 : 0.85, dt); // the camera follows its goal without a break, whatever is pressed
     const lowTo = step === 'load' ? 1 : 0; low += (lowTo - low) * (instant ? 1 : 1 - Math.exp(-dt * 1.8)); KEY.lerpVectors(KEYS[0], KEYS[1], low).normalize();
     const steep = part(X.fold, 6, 36); key.intensity = 2.7 + 0.72 * steep; scene.environmentIntensity = 0.78 + 0.24 * steep * (1 - 0.7 * low); // steep facets catch less of the lamp: the exposure follows the fold
-    const ruleTo = join >= 1 && (step === 'compress' || step === 'load') ? 1 : 0; if (k || instant) ruled = instant ? ruleTo : clamp(ruled + clamp(ruleTo - ruled, -k / 0.6, k / 0.8));
+    const ruleTo = join >= 1 && (step === 'compress' || step === 'load') ? 1 : 0; if (k || instant) ruled = instant ? ruleTo : clamp(ruled + clamp(ruleTo - ruled, -k / 0.4, k / 0.5));
     const sway = Math.sin(clock * 0.32) * 0.05 * drift * ease(clock / 4); const lit = step === 'load' ? { r: 150 + M.height * 0.2 + (test ? table[test.i].load * BOOK.kg * 0.42 : 0), z: 50 + (test ? table[test.i].load * BOOK.kg * 0.4 : 0) } : { r: step === 'compress' && join >= 1 ? 165 : 235, z: 40 }; for (const q of ['r', 'z']) if (instant) sun[q] = lit[q]; else damp(sun, q, lit[q], 0.8, dt);
     const R = Math.ceil(sun.r / 12) * 12; stage.light(T.set(0, 0, sun.z), R); key.position.copy(key.target.position).addScaledVector(KEY, 3 * R); key.shadow.radius = 2.3 * key.shadow.mapSize.x / (2 * R); // soft edge of about 2 mm
     uR.value += ((step === 'load' ? 380 : 340) - uR.value) * (instant ? 1 : 1 - Math.exp(-dt * 3));
-    const pTo = step === 'compress' && join >= 1 && hand === null && ruled > 0.6 ? 1 : 0; X.push = instant ? pTo : X.push + (pTo - X.push) * (1 - Math.exp(-dt * 5)); push.forEach((m, i) => { const s = i ? -1 : 1; m.visible = X.push > 0.02; m.material.opacity = X.push; m.position.set(s * (M.length / 2 + 5 + (1 - X.push) * 26), 0, M.height / 2); });
+    const pTo = step === 'compress' && join >= 1 && hand === null && ruled > 0.6 ? 1 : 0; X.push = instant ? pTo : X.push + (pTo - X.push) * (1 - Math.exp(-dt * 8)); push.forEach((m, i) => { const s = i ? -1 : 1; m.visible = X.push > 0.02; m.material.opacity = X.push; m.position.set(s * (M.length / 2 + 5 + (1 - X.push) * 26), 0, M.height / 2); });
     stage.look({ target: T.set(cam.x, cam.y, cam.z), az: cam.az + sway, el: cam.el, dist: cam.dist, fov: 30, fit: cam.fit }, dt); scene.updateMatrixWorld(); contact.update(X.fold * 1000 + X.cut * 10 + join * 100); stage.render();
   }
   const T = new Vector3(), contact = createContact(stage.renderer, { size: [420, 420], reach: 16, soft: 11, dark: 0.9, px: 768 }); parts.forEach((p) => contact.add(p.m)); contact.add(rule); scene.add(contact.film); // the mat is darker where paper and ruler touch it

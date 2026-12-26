@@ -89,12 +89,13 @@ const share = (r: number) => `${((100 * Math.min(r, 480)) / 480).toFixed(1)}%`;
   .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
   .stage > canvas:active { cursor: grabbing; }
   .is-live .stage > canvas { opacity: 1; }
+  .is-live.is-cut .stage > canvas { opacity: 0; transition: opacity .25s; } /* the tour begins again */
   .is-live .stage :global(.poster) { opacity: 0; }
   .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 30%; pointer-events: none; background: radial-gradient(110% 130% at 10% 110%, rgb(0 0 0 / .85), rgb(0 0 0 / .5) 38%, transparent 70%); }
   .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 auto auto 0; width: 62%; height: 44%; pointer-events: none; background: radial-gradient(100% 100% at 0 0, rgb(0 0 0 / .85), rgb(0 0 0 / .55) 45%, transparent 78%); }
   .stage > :is(.views, .read, .tags, .live, .lens), .note { z-index: 2; }
-  .note, .read { transition: opacity .2s; }
-  .is-turning :is(.note, .read) { opacity: 0; } /* text and numbers wait for the picture they belong to */
+  .note, .read, .tags { transition: opacity .2s; }
+  .is-turning :is(.note, .read), .is-cut :is(.note, .read, .tags) { opacity: 0; } /* text and numbers wait for the picture they belong to */
   .note { position: absolute; left: 1.1rem; top: 4.25rem; margin: 0; max-width: 25rem; font-size: .9375rem; line-height: 1.4; color: var(--ink); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
   .views, .read, .bar { visibility: hidden; }
   .is-live :is(.views, .bar) { visibility: visible; }

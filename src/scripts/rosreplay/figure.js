@@ -2,13 +2,13 @@
 import { below, clamp, lerp, smooth } from '../printcell/pack.js';
 
 const BLUE = '#A3C8FF', GOLD = '#F2C14E', INK = '#F2F2F2', MUTED = '#C8C8C8', RULE = 'rgba(255,255,255,.16)';
-// Windows in seconds, share of the height per row (pictures, width, sign of life, speed, replies) and seconds one sweep takes.
+// Windows in seconds, share of the height per row (pictures, width, sign of life, speed, replies) and seconds one sweep takes: the pace beside the slider is the first by the last, 138 and 4 times faster than real, 3 and 120 times slower, 3 times faster.
 export const VIEWS = [
-  { id: 'whole', a: 17, b: 431, rows: [0.13, 0.13, 0, 0.56, 0.18], sweep: 8 },
-  { id: 'ten', a: 121.6, b: 133.6, rows: [0.12, 0.35, 0, 0.38, 0.15], sweep: 12 },
-  { id: 'one', a: 125.09, b: 126.34, rows: [0.36, 0.24, 0, 0.25, 0.15], sweep: 10 },
-  { id: 'reply', a: 125.5028, b: 125.5268, rows: [0.13, 0.15, 0, 0.24, 0.48], sweep: 9.6 },
-  { id: 'stop', a: 312.6, b: 321.6, rows: [0, 0, 0.17, 0.67, 0.16], sweep: 9 },
+  { id: 'whole', a: 17, b: 431, rows: [0.13, 0.13, 0, 0.56, 0.18], sweep: 3 },
+  { id: 'ten', a: 121.6, b: 133.6, rows: [0.12, 0.35, 0, 0.38, 0.15], sweep: 3 },
+  { id: 'one', a: 125.09, b: 126.34, rows: [0.36, 0.24, 0, 0.25, 0.15], sweep: 3.75 },
+  { id: 'reply', a: 125.5028, b: 125.5268, rows: [0.13, 0.15, 0, 0.24, 0.48], sweep: 2.88 },
+  { id: 'stop', a: 312.6, b: 321.6, rows: [0, 0, 0.17, 0.67, 0.16], sweep: 3 },
 ];
 export const STOP = 314; // the controller falls silent here in the calculated case
 const fade = (x, a, b) => smooth((x - a) / (b - a));

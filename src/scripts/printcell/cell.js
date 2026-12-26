@@ -81,8 +81,10 @@ export function createCell({ canvas, model, replay, photo, eye, video, quality }
     stage, S, tip, H, D, views, eye, leadAt: leadOf,
     get busy() { return stage.user.held || Math.abs(stage.user.vaz) + Math.abs(stage.user.vel) > 0.002 || Math.abs(cur.eye - (view === 'eye' ? 1 : 0)) > 0.002; },
     get view() { return view; },
-    setView(v, seconds, lens = '') { if (v === view) return; const front = view === 'eye' ? 12 : v === 'eye' ? -12 : 0; view = v; goal = v === 'eye' ? lens : ''; late = 0; stage.leave(seconds ?? (v === 'eye' ? 1.8 : 1.4), front); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
+    setView(v, seconds, lens = '') { if (v === view) return; const front = view === 'eye' ? 12 : v === 'eye' ? -12 : 0; view = v; goal = v === 'eye' ? lens : ''; late = 0; stage.leave(seconds ?? (v === 'eye' ? 1.6 : 1.3), front); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
     set,
+    /** after a cut: what follows the nozzle is there at once */
+    land() { follow.set(lerp(857, clamp(tip.x, 770, 945), 0.3), clamp(tip.y, -515, -285) - 6, 12); cur.eye = view === 'eye' ? 1 : 0; },
     wipe(x) { screen.material.uniforms.uWipe.value = x; },
     photo(on) { uniforms.uPhotoOn.value = on; },
     frame(dt, { drift = 1 } = {}) {

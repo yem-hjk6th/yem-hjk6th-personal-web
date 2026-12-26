@@ -8,12 +8,14 @@ const D = Math.PI / 180, BLUE = '#A3C8FF', INK = '#F2F2F2', MUTED = '#C8C8C8', S
 const weightOf = (x) => (x <= 0 ? 0 : 10 ** (-3.6 + 4.1 * x)); // the slider covers four decades of the weight
 const DEMO = [[0, 0], [9.2, 0], [12, 0.35], [18, 0.35], [19.9, 1], [31.5, 1], [34, 0], [39, 0]]; // until the visitor moves the slider: [seconds of the lap, slider]; each line of the layer gets the value at which the tilt shows best
 const START = 20; // the lap begins in the state of the poster: slider at 100%, nozzle on the right flank
+// The tour, until the visitor takes over, is one piece of the lap in two shots, again and again: near the layer the weight goes to 0% and the upright nozzle cuts in; then the whole robot, the weight comes back and the wrist leans out with the slope.
+const TOUR = { robot: 24.4, end: 28.8, weight: [[START, 1], [21.2, 1], [22.1, 0], [25, 0], [26.1, 1], [30, 1]] };
 
 export function mountTiltPlan(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o }), W = JSON.parse(fig.dataset.words);
   const box = $('.stage'), canvas = $('.stage canvas'), play = $('[data-act="play"]'), slider = $('.weight input'), share = $('[data-out="weight"]'), views = [...fig.querySelectorAll('[data-view]')], chart = $('.trace canvas'), scrub = $('.trace input'), g = chart.getContext('2d'), out = Object.fromEntries([...fig.querySelectorAll('[data-out]')].map((e) => [e.dataset.out, e]));
   const task = makeTask(), T = tabulate(task), limit = Uint8Array.from({ length: N }, (_, i) => { let k = 0; while (k < K && T.node[i * K + k] < Infinity) k++; return k; }), clear = Float64Array.from(task.u, (u, i) => clearTilt(Math.hypot(u, task.v[i]))), tilts = new Uint8Array(N), END = task.length / SPEED, total = END + REST;
-  const first = stand(), dip = dipper(canvas), cut = $('.cut'), cutLine = $('.cut line'), cutDot = $('.cut circle'), cutText = $('.cut span'); let cuts = false, foot = [0, 0, 0];
+  const first = stand(420), dip = dipper(canvas), cut = $('.cut'), cutLine = $('.cut line'), cutDot = $('.cut circle'), cutText = $('.cut span'); let cuts = false, foot = [0, 0, 0];
   let S = null, playing = !rm.matches, demo = !rm.matches, x = 1, t = START, raf = 0, last = 0, vis = false, dead = false, slow = 0, w = 0, h = 0, dpr = 1, shown = 0, stats = null, tour = !rm.matches;
   const learnBtn = $('[data-act="learn"]'), learnOut = $('[data-out="learn"]'), ENOUGH = 8000, pupil = { L: null, on: false, due: 0, pick: new Uint8Array(N), shown: new Float64Array(N) };
 
@@ -31,13 +33,13 @@ export function mountTiltPlan(fig) {
       S = createTiltScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, pack, task); solve(x, true); size(); step(); await S.warm(); if (dead) return S.dispose(); S.frame(0); // settled at once: axis and surface normal are there in the first picture
       fig.classList.add('is-live'); size();
       label(); write(true); draw(); kick();
-      fig.tiltPlan = { scene: S, task, T, tilts, get t() { return t; }, set t(v) { tour = false; dip.off(); t = v; step(); kick(); }, set weight(v) { demo = false; solve(v, true); kick(); }, get weight() { return x; }, view(v) { tour = false; view(v); }, pause() { playing = demo = tour = false; dip.off(); label(); }, get stats() { return stats; }, learn() { demo = false; teach(); kick(); }, pupil, solve }; // for the tests
+      fig.tiltPlan = { scene: S, task, T, tilts, get t() { return t; }, set t(v) { leave(); dip.off(); t = v; step(); kick(); }, set weight(v) { leave(); demo = false; solve(v, true); kick(); }, get weight() { return x; }, view(v) { leave(); view(v); }, pause() { playing = demo = tour = false; dip.off(); label(); }, get stats() { return stats; }, learn() { leave(); demo = false; teach(); kick(); }, pupil, solve }; // for the tests
     } catch (e) { if (!dead) { console.warn('tilt plan:', e); fig.classList.add('is-off'); } }
   }
   const label = () => { play.textContent = playing ? W.pause : W.play; learnBtn.textContent = pupil.on ? W.learn_stop : pupil.L ? W.learn_again : W.learn; views.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S?.view))); };
-  const view = (v) => { S.setView(v); label(); kick(); };
+  const view = (v) => { S.setView(v, 1.4); label(); kick(); }, leave = () => { if (tour) dip.stop(); tour = false; };
   const s = () => Math.min(task.length, t * SPEED), step = () => S.place(s());
-  const again = () => { if (rm.matches) t = 0; else dip.go(() => { t = 0; }, 'again'); }; // the plan holds one layer: no way back is drawn, the same layer begins again behind the black
+  const again = () => { if (rm.matches) t = 0; else dip.go(() => { t = tour ? START : 0; if (tour) { S.setView('dome', 0.001); label(); step(); S.frame(0); } }, 'again'); }; // the plan holds one layer: no way back is drawn, the same layer begins again behind the black
 
   function write(now) {
     if (!now && ++shown < 7) return; shown = 0; if (!stats) return; const i = Math.min(N - 1, Math.round(s() / task.ds)), deg = (v) => `${Math.round(v)}°`;
@@ -66,7 +68,7 @@ export function mountTiltPlan(fig) {
 
   function frame(now) {
     raf = 0; if (!vis || dead || !S) { last = 0; return; } const dt = first(last ? Math.min(0.05, (now - last) / 1000) : 0.016); if (last && now - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = now;
-    dip.tick(dt); if (playing) { if (!dip.step) { t += dt; if (t >= total) { t = total; again(); } } if (demo) { let i = 0; while (i < DEMO.length - 2 && DEMO[i + 1][0] <= t) i++; const v = lerp(DEMO[i][1], DEMO[i + 1][1], smooth((t - DEMO[i][0]) / (DEMO[i + 1][0] - DEMO[i][0]))); if (percent(v) !== x) solve(v); } if (tour) { const v = t > 36.5 || t < 4.5 ? 'robot' : 'dome'; if (v !== S.view) view(v); } }
+    dip.tick(dt); if (playing) { if (!dip.step) { t += dt; const end = tour ? TOUR.end : total; if (t >= end) { t = end; again(); } } if (demo) { const way = tour ? TOUR.weight : DEMO; let i = 0; while (i < way.length - 2 && way[i + 1][0] <= t) i++; const v = lerp(way[i][1], way[i + 1][1], smooth((t - way[i][0]) / (way[i + 1][0] - way[i][0]))), to = clamp(v, x - 2 * dt, x + 2 * dt); if (percent(to) !== x) solve(to); } if (tour) { const v = t >= TOUR.robot ? 'robot' : 'dome'; if (v !== S.view) view(v); } }
     const busy = pupil.L ? lesson(dt) : false, u = S.stage.user; u.zoom = u.zoom > 1.0005 ? lerp(u.zoom, 1, 1 - Math.exp(-dt * 1.2)) : 1; step(); S.frame(dt, { turning: playing && t < END, drift: rm.matches ? 0 : 1 }); touch(); draw(); if (shown === 0) report(); write(); if (slow > 40) { slow = 0; S.stage.calmer(); }
     if (playing || busy || dip.busy || S.stage.user.held || S.stage.blending || !S.settled || Math.abs(S.stage.user.vaz) > 0.002 || !rm.matches) kick();
   }
@@ -75,12 +77,12 @@ export function mountTiltPlan(fig) {
     foot = [cutText.offsetLeft + 8, cutText.offsetLeft + cutText.offsetWidth - 8, cutText.offsetTop - 3];
     const d = Math.min(devicePixelRatio || 1, 2); if (d !== dpr) hatch = null; dpr = d; w = c.width; h = c.height; chart.width = Math.round(w * dpr); chart.height = Math.round(h * dpr); }
 
-  scrub.max = Math.floor(task.length); for (const ev of ['pointerdown', 'focus']) on(slider, ev, () => { demo = false; }); on(slider, 'input', () => { demo = false; solve(Number(slider.value) / 100); kick(); }); on(scrub, 'input', () => { tour = false; dip.stop(); t = Number(scrub.value) / SPEED; kick(); });
+  scrub.max = Math.floor(task.length); for (const ev of ['pointerdown', 'focus']) on(slider, ev, () => { leave(); demo = false; }); on(slider, 'input', () => { leave(); demo = false; solve(Number(slider.value) / 100); kick(); }); on(scrub, 'input', () => { tour = false; dip.stop(); t = Number(scrub.value) / SPEED; kick(); });
   on(scrub, 'keydown', (e) => { const d = { ArrowRight: 12, ArrowUp: 12, ArrowLeft: -12, ArrowDown: -12, PageUp: 120, PageDown: -120 }[e.key]; if (!d) return; e.preventDefault(); tour = false; dip.stop(); t = clamp(s() + d, 0, task.length) / SPEED; kick(); });
-  on(learnBtn, 'click', () => { if (pupil.on) pupil.on = false; else { demo = false; teach(); } label(); kick(); });
-  on(play, 'click', () => { playing = !playing; dip.stop(); label(); kick(); }); views.forEach((b) => on(b, 'click', () => { tour = false; if (S) view(b.dataset.view); }));
+  on(learnBtn, 'click', () => { if (pupil.on) pupil.on = false; else { leave(); demo = false; teach(); } label(); kick(); });
+  on(play, 'click', () => { playing = !playing; dip.stop(); label(); kick(); }); views.forEach((b) => on(b, 'click', () => { leave(); if (S) view(b.dataset.view); }));
   let held = null; on(canvas, 'pointerdown', (e) => { if (!S || e.button) return; canvas.setPointerCapture(e.pointerId); held = [e.clientX, e.clientY]; S.stage.user.held = true; });
-  on(canvas, 'pointermove', (e) => { if (!held) return; const dx = e.clientX - held[0], dy = e.clientY - held[1], u = S.stage.user; held = [e.clientX, e.clientY]; if (Math.abs(dx) + Math.abs(dy) > 1) tour = false; u.az -= dx * 0.006; u.el += dy * 0.004; u.vaz = -dx * 0.12; u.vel = dy * 0.07; kick(); });
+  on(canvas, 'pointermove', (e) => { if (!held) return; const dx = e.clientX - held[0], dy = e.clientY - held[1], u = S.stage.user; held = [e.clientX, e.clientY]; if (Math.abs(dx) + Math.abs(dy) > 1) leave(); u.az -= dx * 0.006; u.el += dy * 0.004; u.vaz = -dx * 0.12; u.vel = dy * 0.07; kick(); });
   const up = () => { held = null; if (S) S.stage.user.held = false; }; on(canvas, 'pointerup', up); on(canvas, 'pointercancel', up);
   const near = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '600px 0px' }); near.observe(fig);
   const seen = new IntersectionObserver((l) => { const e = l[l.length - 1]; vis = e.isIntersecting; last = 0; kick(); }, { rootMargin: '40px 0px' }); seen.observe(box);

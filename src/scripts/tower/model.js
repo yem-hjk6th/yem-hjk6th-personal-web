@@ -96,7 +96,7 @@ export const RAMP = { x: [-240, -185], foot: [-355, -217], top: [-370, -217], z:
 export const HALL = { base: [[-215, -270], [-20, -270], [-20, 13.5], [-215, 13.5]], top: [[-215, -290.5], [0, -290.5], [0, 5], [-215, 5]], z: [111, 111, 105, 105] }; // glazed podium under the canopy, its walls lean out
 
 // ---- the clock
-export const STEPS = { tower: [0, 3.2], corner: [3.2, 9.2], surface: [9.2, 18], arch: [18, 22.2], fins: [22.2, 26.6], dusk: [26.6, 30.4] }, NAMES = Object.keys(STEPS), TOTAL = 30.4, LONG = 1064;
+export const STEPS = { tower: [0, 3.2], corner: [3.2, 7.9], surface: [7.9, 12.6], arch: [12.6, 16.8], fins: [16.8, 21.2], dusk: [21.2, 25] }, NAMES = Object.keys(STEPS), TOTAL = 25, LONG = 1064;
 export const byStep = (T) => NAMES.findLast((k) => T >= STEPS[k][0]) ?? NAMES[0];
 const part = (T, k, a = 0, b = 1) => { const [p, q] = STEPS[k]; return clamp((T - p - a * (q - p)) / ((b - a) * (q - p))); }, glide = (u, e = 0.12) => { // even speed with a soft start and a soft stop
   const v = 1 / (1 - e); return u < e ? (v * u * u) / (2 * e) : u > 1 - e ? 1 - (v * (1 - u) * (1 - u)) / (2 * e) : v * (u - e / 2); };

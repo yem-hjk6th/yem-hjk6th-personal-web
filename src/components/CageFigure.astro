@@ -7,14 +7,14 @@ import FigureText from './FigureText.astro';
 import Still from './Still.astro';
 import type { ImageMetadata } from 'astro';
 import { LOOP, OUTLINE, PAIRS, seen, share } from '../scripts/cagefig/path.js';
-interface Props { data: { model: string; cages: string; label: string; caption: string; legend?: string; steps: { name: string; text: string }[]; words: Record<string, string> }; poster: ImageMetadata; narrow?: ImageMetadata }
+interface Props { data: { model: string; cages: string; label: string; caption: string; legend?: string; steps: { name: string; short: string; text: string }[]; words: Record<string, string> }; poster: ImageMetadata; narrow?: ImageMetadata }
 const { data, poster, narrow } = Astro.props;
 const { words } = data;
 const maps = PAIRS.map((pairs) => ({ pairs, runs: seen(pairs) as number[][], part: `${Math.round(share(pairs) * 100)}%` }));
 const tags = [ // labels of the close-up: from and to (s), point in the head's frame (mm), side of the text
-  { k: 'broke', when: [1.75, 3.35], at: [52.6, -21, 140], side: 'left' },
-  { k: 'flat', when: [4.3, 99999], at: [48.6, -21.1, 153], side: 'left' },
-  { k: 'ribs', when: [4.3, 99999], at: [55.2, -21, 139.5], side: 'left' },
+  { k: 'broke', when: [1.25, 2.8], at: [52.6, -21, 140], side: 'left' },
+  { k: 'flat', when: [3.2, 99999], at: [48.6, -21.1, 153], side: 'left' },
+  { k: 'ribs', when: [3.2, 99999], at: [55.2, -21, 139.5], side: 'left' },
 ];
 ---
 <figure class="cage-fig" data-cage-fig data-now="0" data-model={data.model} data-cages={data.cages} data-words={JSON.stringify(words)}>
@@ -39,7 +39,7 @@ const tags = [ // labels of the close-up: from and to (s), point in the head's f
   </div>
   <div class="ctl">
     <button type="button" data-keys data-act="play">{words.pause}</button>
-    <div class="texts">{data.steps.map((s, i) => <p data-text={i} class:list={[i === 0 && 'is-on']}><strong>{s.name}.</strong> {s.text}</p>)}</div>
+    <div class="texts">{data.steps.map((s, i) => <p data-text={i} class:list={[i === 0 && 'is-on']}><span class="short"><strong>{s.name}.</strong> {s.short}</span><span class="long"><strong>{s.name}.</strong> {s.text}</span></p>)}</div>
   </div>
   <figcaption><FigureText caption={data.caption} legend={data.legend} hint={words.hint} /></figcaption>
 </figure>
@@ -91,6 +91,8 @@ const tags = [ // labels of the close-up: from and to (s), point in the head's f
   .ctl button { visibility: hidden; font-size: .9375rem; font-weight: 600; min-width: 5rem; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; font-variation-settings: 'wdth' 90; }
   .is-live .ctl button { visibility: visible; }
   .texts { display: grid; } .texts p { margin: 0; max-width: 62ch; grid-area: 1 / 1; visibility: hidden; opacity: 0; transition: opacity .35s; } .texts p:global(.is-on) { visibility: visible; opacity: 1; }
+  .texts p { display: grid; } .texts span { grid-area: 1 / 1; transition: opacity .35s; } .long, .is-own .short { visibility: hidden; opacity: 0; } .is-own .long, .is-off .long { visibility: inherit; opacity: 1; } .is-off .short { display: none; } /* the automatic round says one short sentence; who chooses a version, turns the view or pauses gets the full text. The room is that of the longest one */
+  @media (scripting: none), (prefers-reduced-motion: reduce) { .short { display: none; } .long { visibility: inherit; opacity: 1; } }
   .is-off .ctl { display: block; } .is-off .ctl button { display: none; } .is-off .texts { gap: .6rem; } .is-off .texts p { grid-area: auto; visibility: visible; opacity: 1; }
   @media (scripting: none) { .ctl { display: block; } .ctl button { display: none; } .texts { gap: .6rem; } .texts p { grid-area: auto; visibility: visible; opacity: 1; } }
   figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }

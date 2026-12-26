@@ -54,10 +54,10 @@ const mark = (r: number, c: number) => pairs.some((p) => p.row === r && p.col ==
   .stage { --boards: 2; position: relative; aspect-ratio: 2.1 / 1; border-radius: 10px; overflow: hidden; background: #000; }
   .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage :global(.poster) { object-fit: cover; }
-  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas { opacity: 0; transition: opacity .3s; cursor: grab; touch-action: pan-y pinch-zoom; }
   .stage > canvas:active { cursor: grabbing; }
   .is-ready .stage > canvas { opacity: 1; }
-  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .3s; } /* it leaves only when the live picture stands on it */
   .cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .5rem; text-align: center; }
   .cell { display: grid; justify-items: center; margin: 0; font-size: .9375rem; line-height: 1.4; color: var(--muted); }
   .who strong { color: var(--ink); margin-right: .35em; }

@@ -37,7 +37,7 @@ const names = Object.entries(words.steps);
       </div>
       <button type="button" data-act="zoom" class="zoom">{words.whole}</button>
     </div>
-    <figcaption><FigureText caption={data.caption} /></figcaption>
+    <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
   </div>
   <div class="clip"><slot /></div>
   <noscript><style is:inline>.myco-fig .live3d { display: none; } .myco-fig .clip { display: block !important; }</style></noscript>

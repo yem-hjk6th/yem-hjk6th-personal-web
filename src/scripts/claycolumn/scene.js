@@ -32,7 +32,7 @@ export function createColumn(canvas, quality, pack) {
   const S = { v: 0, layer: 0, node: 0, tip: new Vector3(), park: 0, view: 'whole', show: 0, grow: 0, sharp: !quality.light }, tip = new Vector3(); // sharp: all sides of the bead also from a distance
   const views = { whole: { target: new Vector3(0, 0, 316), az0: -1.12, el: 0.2, dist: 1790, fov: 26, fit: 1.05, reach: 470 }, nozzle: { target: new Vector3(), az0: -1.12, el: 0.46, dist: 318, fov: 28, fit: 1.2, reach: 170 }, piece: { target: new Vector3(0, 0, 462), az0: -1.12, el: 0.1, dist: 2380, fov: 26, fit: 1.02, reach: 700 } };
   for (const v of Object.values(views)) v.az = v.az0;
-  let late = null, low = 0, last = 0, time = 0, spin = 0, close = 0, extra = 0; const wrap = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+  let late = null, low = 0, last = 0, time = 0, spin = 0, close = 0, extra = 0, near = 0; const wrap = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
   const ensure = () => { if (late) return late; const g = createGrowth(C, geo, relief, uniforms), box = createCase(uniforms); box.rotation.z = views.piece.az0 + Math.PI / 2; scene.add(g.group, box); return (late = { ...g, box }); };
   function set(v) { // length of path laid, mm
     v = clamp(v, 0, C.length - 1e-3); const [x, y, z, i] = onPath(C, v); low = S.view === 'nozzle' && close > 0.98 ? C.start[Math.max(0, C.layerOf(i) - 44)] : 0; last = front.shape(v); // close view: the lower layers are out of the picture
@@ -44,8 +44,8 @@ export function createColumn(canvas, quality, pack) {
     get turn() { return Math.atan2(stage.camera.position.y, stage.camera.position.x); },
     setView(name, seconds = 1.6) { if (name === S.view) return; const n = views.nozzle, w = views.whole; if (S.view === 'nozzle' && name === 'whole') extra = wrap(n.az - w.az0); if (name === 'nozzle') { n.az = wrap(views[S.view].az); n.target.copy(S.tip); } // the camera moves straight back and in; it turns while it follows
       S.view = name; stage.leave(seconds); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
-    /** park: 0 nozzle on the path .. 1 lifted out of the picture; show: 0 .. 1 core and case in place; grow 0 .. 1 */
-    frame(dt, { park = 0, show = 0, grow = 0, drift = 1, follow = 1 } = {}) {
+    /** park: 0 nozzle on the path .. 1 lifted out of the picture; show: 0 .. 1 core and case in place; grow 0 .. 1; lead: the camera starts near and moves out once, else it goes near in the middle of the growth */
+    frame(dt, { park = 0, show = 0, grow = 0, lead = 0, drift = 1, follow = 1 } = {}) {
       time += dt; const e = smooth(park); tool.visible = park < 0.995; tool.position.set(S.tip.x * (1 - 0.3 * e), S.tip.y * (1 - 0.3 * e), S.tip.z + 420 * e * e); front.visible = S.node < C.N - 2;
       if (show > 0) ensure(); uniforms.uDry.value = smooth(show * 1.6); uniforms.uGrow.value = 1 - (1 - grow) ** 1.7; uniforms.uCore.value = lerp(596, TOP + 6, smooth(show / 0.62));
       lamp.intensity = 1.5 * smooth(show); if (late) { late.group.visible = show > 0; late.core.visible = show > 0.001; late.skin.visible = late.hair.visible = grow > 0.002; late.box.visible = show > 0.35; late.box.position.z = 900 * (1 - smooth((show - 0.35) / 0.65)) ** 2; }
@@ -54,7 +54,7 @@ export function createColumn(canvas, quality, pack) {
       if (follow > 50) extra = 0; else if (!stage.blending) extra *= Math.exp(-dt * 0.55); views.whole.az = views.whole.az0 + extra + 0.16 * Math.sin(time * 0.12) * drift; views.piece.az = views.piece.az0 + 0.2 * Math.sin(time * 0.1) * drift;
       plate.rotation.z = (views.piece.az0 + Math.PI / 2) * smooth(show * 3); plate.scale.x = plate.scale.y = 1 + 0.11 * smooth(show * 3); spin = wrap(spin + wrap((S.view === 'nozzle' ? n.az - views.whole.az0 : S.view === 'whole' ? extra : 0) - spin) * (follow > 50 ? 1 : 1 - Math.exp(-dt * 5))); // close view: the lights go round with the camera
       close += ((S.view === 'nozzle' ? 1 : 0) - close) * (follow > 50 ? 1 : 1 - Math.exp(-dt * 2.5));
-      const g = grow, near = smooth((g - 0.04) / 0.38) * (1 - smooth((g - 0.76) / 0.24)), pv = views.piece; pv.dist = lerp(2380, 1180, near); pv.target.z = lerp(446, 535, near); pv.reach = lerp(700, 420, near); const v = views[S.view]; stage.light(v.target, v.reach); key.position.copy(v.target).addScaledVector(toKey.copy(KEY).applyAxisAngle(up, spin - 0.62 * close), v.reach * 3); rim.intensity = lerp(3, 0.75, close); rim.position.set(-900, 1500, 900).applyAxisAngle(up, spin); scene.environmentRotation.z = spin; stage.look(v, dt); detail(!S.sharp && S.view !== 'nozzle' && close < 0.02 && near < 0.1 && !stage.blending); stage.render();
+      const g = grow, pv = views.piece; near += ((lead ? 1 - smooth((g - 0.3) / 0.6) : smooth((g - 0.04) / 0.38) * (1 - smooth((g - 0.76) / 0.24))) - near) * (follow > 50 ? 1 : 1 - Math.exp(-dt * 5)); pv.dist = lerp(2380, 1180, near); pv.target.z = lerp(446, 535, near); pv.reach = lerp(700, 420, near); const v = views[S.view]; stage.light(v.target, v.reach); key.position.copy(v.target).addScaledVector(toKey.copy(KEY).applyAxisAngle(up, spin - 0.62 * close), v.reach * 3); rim.intensity = lerp(3, 0.75, close); rim.position.set(-900, 1500, 900).applyAxisAngle(up, spin); scene.environmentRotation.z = spin; stage.look(v, dt); detail(!S.sharp && S.view !== 'nozzle' && close < 0.02 && near < 0.1 && !stage.blending); stage.render();
     },
     /** core, growth and case, made and compiled while the print is shown */
     async prepare() { const l = ensure(); l.group.visible = l.box.visible = false; await stage.renderer.compileAsync(l.group, stage.camera, scene); await stage.renderer.compileAsync(l.box, stage.camera, scene); },

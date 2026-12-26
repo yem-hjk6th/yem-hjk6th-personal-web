@@ -7,7 +7,7 @@ import { createStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 
 export const N = 1024, R = 300, KINDS = ['random', 'patch', 'plane', 'views'];
-const GOLD = new Color(0xf2b93b), BLUE = new Color(0x86b4f5), BALL = 7.2, DOT = 2.1, FOV = 30, SWAY = 0.5, PERIOD = 15, SWEEP = 1.25, MORPH = 1.5, CAM = R * 1.36;
+const GOLD = new Color(0xf2b93b), BLUE = new Color(0x86b4f5), BALL = 7.2, DOT = 2.1, FOV = 30, SWAY = 0.5, PERIOD = 15, SWEEP = 0.95, MORPH = 0.7, REST = 0.2, CAM = R * 1.36; // seconds: SWEEP the cut across a whole shape, MORPH from one shape to the next, REST before the view closes in
 const VIEW = { guitar: [-1.1, 0.98], chair: [-0.72, 0.3], bottle: [-0.8, 0.2], car: [-0.86, 0.36], toilet: [-0.62, 0.32], airplane: [-0.94, 0.5], lamp: [-0.8, 0.2], piano: [-0.62, 0.38] };
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
@@ -99,7 +99,7 @@ export function createCloud(canvas, quality, shapes) {
   function apply(next, instant) {
     const was = kind; q = next; if (q) kind = Math.floor((q - 1) / 5); aim(); const L = A.left[q], { top } = A.sheet;
     if (kind !== was) cut = top; cutTo = q && kind === 2 ? A.plane.d[q - 11] : top; cut = clamp(cut, A.sheet.bottom, top);
-    for (let i = 0; i < N; i++) { const g = L[i] ? 0 : 1; if (g === to[i]) continue; to[i] = g; wait[i] = kind === 2 ? 0 : (kind === 1 ? ((Math.sin(Math.floor(A.p[i * 3] / 70) * 12.9 + Math.floor(A.p[i * 3 + 1] / 70) * 78.2 + Math.floor(A.p[i * 3 + 2] / 70) * 37.7) * 43758.5) % 1 + 1) % 1 : rnd[i]) * (g ? 0.75 : 0.35); }
+    for (let i = 0; i < N; i++) { const g = L[i] ? 0 : 1; if (g === to[i]) continue; to[i] = g; wait[i] = kind === 2 ? 0 : (kind === 1 ? ((Math.sin(Math.floor(A.p[i * 3] / 70) * 12.9 + Math.floor(A.p[i * 3 + 1] / 70) * 78.2 + Math.floor(A.p[i * 3 + 2] / 70) * 37.7) * 43758.5) % 1 + 1) % 1 : rnd[i]) * (g ? 0.5 : 0.25); }
     cams.forEach((m, i) => { m.to = q > 15 && i < 21 - q ? 1 : 0; }); if (q > 15) cams.forEach((m, i) => { m.g.position.set(...A.cams[i]).multiplyScalar(CAM); m.g.up.set(0, 0, 1); m.g.lookAt(0, 0, 0); });
     still = 0; busy = !instant; dirty = true; if (instant) { for (let i = 0; i < N; i++) { k[i] = to[i]; wait[i] = 0; } cut = cutTo; still = quiet = 9; zoom = q ? 1 : 0; jump = true; cams.forEach((m) => { m.on = m.to; }); }
   }
@@ -116,13 +116,13 @@ export function createCloud(canvas, quality, shapes) {
 
   const n3 = new Vector3(), O = new Vector3();
   function frame(dt, { drift = 0 } = {}) {
-    still += dt; if (morph < 1) { morph = Math.min(1, morph + dt / MORPH); dirty = true; still = 0; } else if (later !== null && still > 0.55) { const next = later; later = null; apply(next, false); }
+    still += dt; if (morph < 1) { morph = Math.min(1, morph + dt / MORPH); dirty = true; still = 0; } else if (later !== null && still > 0.05) { const next = later; later = null; apply(next, false); }
     if (from) { for (let i = 0; i < N; i++) { const u = smooth(clamp((morph - late[i]) / 0.58)); for (let j = 0; j < 3; j++) now[i * 3 + j] = lerp(from[i * 3 + j], A.p[i * 3 + j], u); } if (morph >= 1) { from = null; now.set(A.p); } }
     if (cut !== cutTo) { const v = ((A.sheet.top - A.sheet.bottom) / SWEEP) * dt; cut = Math.abs(cutTo - cut) <= v ? cutTo : cut + Math.sign(cutTo - cut) * v; dirty = true; }
     // points that change
-    busy = false; for (let i = 0; i < N; i++) { if (k[i] === to[i]) continue; busy = true; if (kind === 2 && q ? (to[i] ? pr[i] < cut : pr[i] > cut) : (wait[i] -= dt) > 0) continue; k[i] = to[i] ? Math.min(1, k[i] + dt / 0.55) : Math.max(0, k[i] - dt / 0.4); }
+    busy = false; for (let i = 0; i < N; i++) { if (k[i] === to[i]) continue; busy = true; if (kind === 2 && q ? (to[i] ? pr[i] < cut : pr[i] > cut) : (wait[i] -= dt) > 0) continue; k[i] = to[i] ? Math.min(1, k[i] + dt / 0.35) : Math.max(0, k[i] - dt / 0.3); }
     // the view: whole shape while something changes, then what the network gets
-    quiet = busy || morph < 1 ? 0 : quiet + dt; const close = q && later === null && quiet > (kind === 3 ? 1.7 : 0.75) ? 1 : 0, was = zoom; zoom = clamp(zoom + (close > zoom ? dt / 1.5 : close < zoom ? -dt / 0.7 : 0)); const z = smooth(zoom); if (busy || was !== zoom) dirty = true;
+    quiet = busy || morph < 1 ? 0 : quiet + dt; const close = q && later === null && quiet > (kind === 3 ? 0.8 : REST) ? 1 : 0, was = zoom; zoom = clamp(zoom + (close > zoom ? dt / 1.1 : close < zoom ? -dt / 0.5 : 0)); const z = smooth(zoom); if (busy || was !== zoom) dirty = true;
     if (dirty) {
       const col = balls.instanceColor.array; count = 0; for (let i = 0; i < N; i++) {
         const e = k[i], u = e * e * (3 - 2 * e), x = now[i * 3], y = now[i * 3 + 1], w = now[i * 3 + 2], g = 125 * u; if (e < 0.5) count++; put(balls, i, BALL * (1 - u) * (1 + 0.25 * Math.sin(Math.PI * Math.min(1, e * 2))), x + out[i * 3] * g, y + out[i * 3 + 1] * g, w + out[i * 3 + 2] * g); put(dots, i, DOT * smooth(e * 2 - 1) * (1 - z), x, y, w);
@@ -136,12 +136,12 @@ export function createCloud(canvas, quality, shapes) {
     // the camera follows its plan; a visitor who turns the shape gets more distance where the shape needs it, and the sway rests
     const u = stage.user, turned = Math.abs(u.az) + Math.abs(u.el) > 0.004 || u.held; swing = clamp(swing + (turned ? -dt * 1.5 : dt * 0.6)); sway += drift * dt; const sw = SWAY * smooth(swing) * Math.sin((sway / PERIOD) * 2 * Math.PI), P = plan(close);
     spring(eye.az, A.view[0], dt, 3); spring(eye.el, A.view[1], dt, 3); V.az = eye.az[0] + sw; V.el = eye.el[0]; const far = turned ? Math.max(P.d, need(P.L, P.t, V.az + u.az, clamp(V.el + u.el, 0.06, 1.45)) * 1.03) : P.d;
-    const w = close ? 3 : 4.6; spring(eye.x, P.t[0], dt, w); spring(eye.y, P.t[1], dt, w); spring(eye.z, P.t[2], dt, w); spring(eye.d, Math.log(far), dt, w); jump = false; V.target.set(eye.x[0], eye.y[0], eye.z[0]); V.dist = Math.exp(eye.d[0]); stage.look(V, dt); stage.light(O, R * 1.15); stage.render();
+    const w = close ? 4 : 6; spring(eye.x, P.t[0], dt, w); spring(eye.y, P.t[1], dt, w); spring(eye.z, P.t[2], dt, w); spring(eye.d, Math.log(far), dt, w); jump = false; V.target.set(eye.x[0], eye.y[0], eye.z[0]); V.dist = Math.exp(eye.d[0]); stage.look(V, dt); stage.light(O, R * 1.15); stage.render();
   }
   stage.leave(0.001); shape(0, 0, true);
   return {
     stage, data, set, shape, frame, get q() { return q; }, get zoom() { return zoom; }, /** points left at this moment */ get count() { return count; }, /** points are still leaving or coming back */ get busy() { return busy || morph < 1 || later !== null; },
-    /** first picture: the points are gone, the view has not closed in yet */ begin() { zoom = 0; still = -0.4; quiet = -0.8; sway = 0; swing = 1; jump = dirty = true; }, get settled() { return morph >= 1 && later === null && (zoom >= 1 || !q) && still > 1.2; },
+    /** first picture: the points are gone, the view has not closed in yet */ begin() { zoom = still = sway = 0; quiet = REST - 2e-3; swing = 1; jump = dirty = true; }, get settled() { return morph >= 1 && later === null && (zoom >= 1 || !q) && still > 1.2; },
     /** size of the picture and its free part (x0, y0, x1, y1), in CSS pixels */
     room(W, H, x0, y0, x1, y1) { room = { w: x1 - x0, h: y1 - y0, f: H / 2 / Math.tan((FOV * Math.PI) / 360) }; plans = new Map(); jump = true; const { camera } = stage; camera.setViewOffset(W, H, W / 2 - (x0 + x1) / 2, H / 2 - (y0 + y1) / 2, W, H); camera.updateProjectionMatrix(); },
     get el() { return eye.el[0]; }, get dist() { return V.dist; },

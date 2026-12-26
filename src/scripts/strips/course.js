@@ -1,4 +1,4 @@
-// The eight measured states of the six strips and the 57 measured changes (strips.json, from the measurements), the clock that runs through the states,
+// The eight measured states of the six strips and the 57 measured changes (strips.json, from the measurements), the clock of the tour through the states,
 // and the floor plan of the changes. What lies between two states was not recorded; it is filled in here. No three.js in this file. Units: mm, 1/mm, s.
 import data from './strips.json';
 import { clamp, lerp } from '../printcell/pack.js';
@@ -9,21 +9,23 @@ export const soft = (u) => { u = clamp(u); return u * u * u * (u * (6 * u - 15) 
 export const inBox = (i) => STATES[i].rh === null; // measured just out of the wet chamber
 export const tip = (k, s = LONG) => (Math.abs(k) < 1e-7 ? 0 : (1 - Math.cos(s * k)) / k); // how far the free end is off the straight line, + = to the left, the wood on the inside
 
-// ---- the clock: at every state a rest, then the way to the next one; longer where the wet chamber comes or goes
-const REST = [2.2, 1.9, 2, 2, 2, 2.7, 3, 4], way = (i) => (inBox(i) === inBox(i + 1) ? 1.6 : 2.4), BEGIN = [];
-export const TOTAL = REST.reduce((t, r, i) => { BEGIN[i] = t; return t + r + (i < LAST ? way(i) : 0); }, 0);
-/** seconds -> place on the bar: whole numbers are measured states, what is between them is the way */
-export function barAt(T) { let i = LAST; while (i && BEGIN[i] > T) i -= 1; return i === LAST ? LAST : i + clamp((T - BEGIN[i] - REST[i]) / way(i)); }
-/** the end of the rest at state i, when the strips start to move */
-export const leaves = (i) => BEGIN[i] + REST[i];
-export function timeAt(s, rested = 0) { const i = Math.min(LAST, Math.floor(s)), u = s - i; return u > 0 ? BEGIN[i] + REST[i] + u * way(i) : BEGIN[i] + rested; }
+// ---- the clock. A place on the bar: whole numbers are measured states, what is between them is the way. The tour, 16 s a round, rests at four states:
+// bent, almost straight, soaked, dried. The other four come with their buttons
+const REST = { 0: 3.3, 2: 2.2, 4: 2, 5: 2.7 }, STOPS = Object.keys(REST).map(Number);
+/** s of rest at a state */
+export const rests = (i) => REST[i] ?? 3;
+/** s for the way between two states; longer where the wet chamber comes or goes */
+export const way = (a, b) => (inBox(a) === inBox(b) ? 1.1 : 1.6) + 0.3 * (b - a);
+/** the stop after state i; null: the tour begins again */
+export const after = (i) => STOPS.find((n) => n > i) ?? (i === LAST - 1 ? LAST : null);
 
 // ---- the six strips at a place on the bar
 const damp = STATES.map((q) => THICK.map((_, j) => (q.mc ? clamp((q.mc[j] - 8) / 21) ** 0.7 : 0))); // how dark the wood is: from the moisture measured in each strip
-export function pose(s) {
-  const i = Math.min(LAST, Math.floor(s)), n = Math.min(LAST, i + 1), u = s - i, a = STATES[i], b = STATES[n], A = inBox(i), B = inBox(n), v = A === B ? u : clamp((u - 0.3) / 0.7); // first the chamber, then the wood
-  const go = THICK.map((_, j) => soft(v * 1.1 - j * 0.02)), k = THICK.map((_, j) => lerp(a.k[j], b.k[j], go[j])), most = (f) => k.map((now, j) => f(now, ...STATES.slice(0, i + 1).map((q) => q.k[j])));
-  return { k, wet: THICK.map((_, j) => lerp(damp[i][j], damp[n][j], go[j])), left: most(Math.max), right: most(Math.min), box: A && B ? 1 : B ? soft(u / 0.5) : A ? 1 - soft((u - 0.08) / 0.5) : 0, mist: A && B ? 1 : B ? soft((u - 0.35) / 0.6) : A ? 1 - soft(u / 0.24) : 0 };
+/** leg: { a, b, u } on the way from state a to state b, which may pass a measured state without a stop */
+export function pose(s, leg) {
+  const { a, b, u } = leg ?? ((i) => ({ a: i, b: Math.min(LAST, i + 1), u: s - i }))(Math.min(LAST, Math.floor(s))), A = inBox(a), B = inBox(b), v = A === B ? u : clamp((u - 0.3) / 0.7); // first the chamber, then the wood
+  const far = THICK.map((_, j) => a + (b - a) * soft(v * 1.1 - j * 0.02)), at = (f) => far.map((p, j) => { const i = Math.floor(p); return lerp(f(i)[j], f(Math.min(b, i + 1))[j], p - i); }), k = at((i) => STATES[i].k), most = (f) => k.map((now, j) => f(now, ...STATES.slice(0, Math.floor(far[j]) + 1).map((q) => q.k[j])));
+  return { k, wet: at((i) => damp[i]), left: most(Math.max), right: most(Math.min), box: A && B ? 1 : B ? soft(u / 0.5) : A ? 1 - soft((u - 0.08) / 0.5) : 0, mist: A && B ? 1 : B ? soft((u - 0.35) / 0.6) : A ? 1 - soft(u / 0.24) : 0 };
 }
 
 // ---- floor plan: thickness from left to right, change of moisture (without its sign) from front to back; strips that would touch stand a little apart
@@ -32,8 +34,9 @@ const APART = { 0: [0.9, -2.7], 2: [14.1, -2.2], 3: [7.2, -4.5], 4: [-12.7, 1.7]
 export const SPOTS = CHANGES.map((c, n) => [PLAN.x(c.t) + (APART[n]?.[0] ?? 0), PLAN.y(Math.abs(c.dmc)) + (APART[n]?.[1] ?? 0)]);
 export const BY_BEND = CHANGES.map((_, n) => n).sort((a, b) => CHANGES[a].dk - CHANGES[b].dk); // from the smallest bend to the largest
 export const ORDER = [...CHANGES.keys()].sort((a, b) => (CHANGES[b].run === 'b3-2') - (CHANGES[a].run === 'b3-2') || a - b); // the strips as they are drawn: the first six are the ones in the clamps
-// The strips leave the clamps one after the other, those for the back of the plan first; each lands and then bends.
-const LIFT = 0.7, SPAN = 1.9, FLY = 1.2, BEND = 1.3, turn = [...CHANGES.keys()].sort((a, b) => SPOTS[b][1] - SPOTS[a][1]), rank = turn.reduce((o, n, r) => { o[n] = r / (turn.length - 1); return o; }, []);
+// The strips leave the clamps one after the other, those for the back of the plan first; each lands and then bends. LIFT, GONE: s, until the first and the last one leave.
+export const LIFT = 0.5, GONE = 1.7;
+const SPAN = GONE - LIFT, FLY = 0.9, BEND = 0.9, turn = [...CHANGES.keys()].sort((a, b) => SPOTS[b][1] - SPOTS[a][1]), rank = turn.reduce((o, n, r) => { o[n] = r / (turn.length - 1); return o; }, []);
 export const SPREAD = LIFT + SPAN + FLY + BEND; // s, until the last one has its bend
 export function flight(n, t) { const from = LIFT + rank[n] * SPAN; return { u: clamp((t - from) / FLY), bend: soft((t - from - FLY * 0.8) / BEND), out: t > from }; }
 

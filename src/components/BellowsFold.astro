@@ -50,7 +50,7 @@ const one = (x: number) => (Math.round(x * 10 + 1e-3) / 10).toFixed(1);
         <button type="button" data-state={i} aria-pressed={i === end ? 'true' : 'false'}><b>{one(s.fold)}°</b><span>{s.base} mm</span><strong>{s.load.toFixed(1)} kg</strong></button>
       ))}
     </div>
-    <figcaption><FigureText caption={data.caption} /></figcaption>
+    <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
   </div>
   <div class="clip"><slot /></div>
   <noscript><style is:inline>.bellows-fig .live3d { display: none; } .bellows-fig .clip { display: block !important; }</style></noscript>
@@ -73,8 +73,8 @@ const one = (x: number) => (Math.round(x * 10 + 1e-3) / 10).toFixed(1);
   .top { position: relative; }
   .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
   .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .stage :global(.poster) { object-fit: cover; transition: opacity 0s .6s; } /* stays until the live picture covers it */
-  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage :global(.poster) { object-fit: cover; transition: opacity 0s .4s; } /* stays until the live picture covers it */
+  .stage > canvas { opacity: 0; transition: opacity .4s; cursor: grab; touch-action: pan-y pinch-zoom; }
   .stage > canvas:active { cursor: grabbing; }
   .is-ready .stage > canvas { opacity: 1; }
   .is-ready .stage :global(.poster) { opacity: 0; }

@@ -21,7 +21,7 @@ if (!shot) throw new Error(`clay_column: photo ${photo.src} is not in the repo`)
         <Still poster={poster} narrow={narrow} alt={data.label} sizes="(min-width: 64rem) 75rem, 100vw" loading="eager" media="(max-width: 40rem)" />
         <canvas aria-hidden="true"></canvas>
       </div>
-      <p class="note" data-out="note">{words.note_start}</p>
+      <p class="note" data-out="note">{words.tour_whole}</p>
       <div class="plan">
         <canvas aria-hidden="true"></canvas>
         <p class="key"><span class="c">{words.plan_now}</span><span class="g">{words.plan_next}</span></p>
@@ -74,11 +74,11 @@ if (!shot) throw new Error(`clay_column: photo ${photo.src} is not in the repo`)
   .stage { position: relative; aspect-ratio: 4 / 3; max-height: 46rem; width: 100%; overflow: hidden; background: #000; -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(#000 92%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent) intersect, linear-gradient(#000 92%, transparent); } /* the picture runs out into the page */
   .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage :global(.poster) { object-fit: cover; }
-  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas { opacity: 0; transition: opacity .4s; cursor: grab; touch-action: pan-y pinch-zoom; }
   .stage > canvas:active { cursor: grabbing; }
   .is-ready .stage > canvas { opacity: 1; }
   .is-ready.is-cut .stage > canvas { opacity: 0; transition: opacity .28s; }
-  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .4s; } /* it leaves only when the live picture stands on it */
   .note, .plan, .photo, .read, .bar { visibility: hidden; }
   .is-live :is(.note, .plan, .photo, .read, .bar) { visibility: visible; }
   button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; white-space: nowrap; }

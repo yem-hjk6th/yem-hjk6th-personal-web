@@ -1,7 +1,7 @@
 // Two views, labels that stay with their parts, pause. The 3D part is loaded when the figure comes near; until then the still picture stands with the same labels.
 import { LABELS } from './places.js';
 
-const STAY = { box: 12, stack: 15 }, NEXT = { box: 'stack', stack: 'box' }; // seconds per view until the visitor chooses
+const STAY = { box: 4.6, stack: 4.8 }, NEXT = { box: 'stack', stack: 'box' }; // seconds per view until the visitor chooses
 export function mountHeatBox(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f) => el.addEventListener(ev, f, { signal }), W = JSON.parse(fig.dataset.words);
   const box = $('.stage'), canvas = $('.stage canvas'), play = $('[data-act="play"]'), note = $('[data-out="note"]'), pills = [...fig.querySelectorAll('[data-view][aria-pressed]')], tags = Object.fromEntries([...fig.querySelectorAll('.tags')].map((e) => [`${e.dataset.for} ${e.dataset.at}`, [e, [...e.querySelectorAll('line')], [...e.querySelectorAll('circle')]]])), p = [0, 0];
@@ -12,7 +12,7 @@ export function mountHeatBox(fig) {
     for (const k in tags) { const [e, lines, dots] = tags[k], mine = k === `${v} ${tall ? 'tall' : 'wide'}`; e.classList.toggle('is-on', mine && ready); if (mine) LABELS[v].forEach(([, at], i) => { S.project(at, p); const x = `${((100 * p[0]) / w).toFixed(2)}%`, y = `${((100 * p[1]) / h).toFixed(2)}%`; lines[i].setAttribute('x2', x); lines[i].setAttribute('y2', y); dots[i].setAttribute('cx', x); dots[i].setAttribute('cy', y); }); }
   }
   function mark() { const v = S?.view ?? 'box'; play.textContent = run ? W.pause : W.play; pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v))); if (note.textContent !== W[`note_${v}`]) { note.textContent = W[`note_${v}`]; } }
-  function go(v) { if (!S) return; wait = 0; S.setView(v, still ? 0.001 : 2); if (still) jump = true; mark(); wake(); }
+  function go(v) { if (!S) return; wait = 0; S.setView(v, still ? 0.001 : 1.2); if (still) jump = true; mark(); wake(); }
   function tick(dt) { if (run && tour && (wait += dt) > STAY[S.view]) go(NEXT[S.view]); S.frame(run || jump ? dt : 0, { drift: still ? 0 : 1, jump }); if (!run && S.stage.blending) S.stage.look({ ...S.views[S.view] }, dt); jump = false; place(); }
   function frame(now) {
     raf = 0; if (!vis || dead || !S) { last = 0; return; } const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; if (last && now - last > 30) slow++; else slow = Math.max(0, slow - 0.5); last = now;

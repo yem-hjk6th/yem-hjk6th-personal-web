@@ -4,8 +4,8 @@ import { createMap } from './map.js';
 import { LENGTH, speed } from './model.js';
 
 const PAD = 14, LEAD = 24, SNAP = 10; // px: room for marks on the edge of the map, and above it for the lead to the name of the white line (as in ClayBench.astro); how near a tested setting catches the ring
-// Demonstration: the ring visits these settings; each time the robot speed follows a little later.
-const STOPS = [[4.5, 400], [5, 400], [5, 300], [4, 300]], MOVE = 2.6, WAIT = 2, FOLLOW = 1.5, REST = 2.2, LEG = MOVE + WAIT + FOLLOW + REST;
+// Demonstration: the ring visits these settings; each time the robot speed follows a little later. Seconds: 4.5 per setting, 18 per round.
+const STOPS = [[4.5, 400], [5, 400], [5, 300], [4, 300]], MOVE = 1.2, WAIT = 1.1, FOLLOW = 0.9, REST = 1.3, LEG = MOVE + WAIT + FOLLOW + REST;
 
 export function mountClayBench(fig) {
   const $ = (s) => fig.querySelector(s), out = (n) => $(`[data-out="${n}"]`), rm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,7 +16,7 @@ export function mountClayBench(fig) {
   const corners = [bars[0], bars.at(-1)].flatMap((P) => [motors[0], motors.at(-1)].map((M) => v(P, M))), lo = Math.min(...corners), hi = Math.max(...corners);
   const map = createMap($('[data-field] canvas'), { k, runs, bars, motors, lo, hi, pad: PAD, lead: LEAD });
 
-  let P = STOPS[0][0], M = STOPS[0][1], R = v(P, M), aim = { P, M, R }, demo = true, T = STOPS.length * LEG - REST, running = !rm.matches, bench = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, swing = null, drag = null, tap = null, ratio = 1, said = 0, half = 0; // half: half the width of the name of the white line
+  let P = STOPS[0][0], M = STOPS[0][1], R = v(P, M), aim = { P, M, R }, demo = true, T = STOPS.length * LEG - 0.45, running = !rm.matches, bench = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, swing = null, drag = null, tap = null, ratio = 1, said = 0, half = 0; // T: the ring sets out after half a second; half: half the width of the name of the white line
   const near = (a, b, e) => Math.abs(a - b) < e, tested = () => (demo && T % LEG < MOVE ? undefined : runs.find((r) => near(r.bar, P, 0.012) && near(r.motor, M, 2.4) && (demo || (r.bar === aim.P && r.motor === aim.M))));
 
   // ---- the visitor takes over: the demonstration ends for good
@@ -51,7 +51,8 @@ export function mountClayBench(fig) {
     fig.classList.toggle('is-tested', !!r); if (r) { const q = r.seconds.map((t) => LENGTH / t), a = Math.min(...q); marks.forEach((el, i) => { el.style.left = pc(q[i]); }); spread.style.left = pc(a); spread.style.width = pc(Math.max(...q) - a); }
     if (!now && last - said < 90) return; said = last; // numbers change at most eleven times a second
     put(out('v'), words.unit.replace('%', s.toFixed(1))); put(out('r'), words.unit.replace('%', R.toFixed(1))); put(out('x'), `${ratio.toFixed(2)}×`); put(out('state'), ratio > 1.05 ? words.wide : ratio < 0.95 ? words.thin : words.even);
-    put(out('at'), words.setting.replace('%', P.toFixed(2)).replace('%', Math.round(M))); put(out('runs'), r ? words.tested.replace('%', num(r.seconds[0])).replace('%', num(r.seconds[1])).replace('%', num(r.seconds[2])) : demo && T % LEG < MOVE ? '' : words.between); // nothing is claimed while the ring is on its way
+    const brief = demo && running && T >= STOPS.length * LEG; // a setting stands too short to read its three times as well: they are there when the visitor pauses or takes over
+    put(out('at'), words.setting.replace('%', P.toFixed(2)).replace('%', Math.round(M))); put(out('runs'), brief ? '' : r ? words.tested.replace('%', num(r.seconds[0])).replace('%', num(r.seconds[1])).replace('%', num(r.seconds[2])) : demo && T % LEG < MOVE ? '' : words.between); // nothing is claimed while the ring is on its way
     for (const [n, x] of [['bar', P.toFixed(2)], ['motor', String(Math.round(M))]]) { const el = axes[n]; if (el.value !== x) el.value = x; el.setAttribute('aria-valuetext', `${out('at').textContent} ${words.v}: ${out('v').textContent}`); }
     robot.setAttribute('aria-valuetext', `${out('r').textContent}. ${words.x}: ${out('x').textContent}, ${out('state').textContent}`);
   }

@@ -117,7 +117,7 @@ export function createScanScene(canvas, quality, D) {
 
   const pose = { target: new Vector3() }; // the view of a state. An upright picture shows more of the machine above the mount
   const viewOf = (s) => {
-    const v = VIEW[s.view]; Object.assign(pose, v, { target: pose.target.copy(v.target) }); pose.target.z += (v.lift ?? 0) * clamp((1.1 - W0 / H0) / 0.3); return pose;
+    const v = VIEW[s.view]; Object.assign(pose, v, { target: pose.target.copy(v.target), az: v.az + (s.view === 'robot' ? s.turn : 0) }); pose.target.z += (v.lift ?? 0) * clamp((1.1 - W0 / H0) / 0.3); return pose;
   };
   const face = new Vector2(1, 0); let key = '', W0 = 0, H0 = 0;
   const ballAt = { p: new Vector3(), foot: new Vector3(), gap: 0, d: 0 };

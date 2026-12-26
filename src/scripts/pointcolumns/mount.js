@@ -4,12 +4,12 @@ import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { stand } from '../firstpicture.js';
 
 const INK = '#F2F2F2', MUTED = '#C8C8C8', BLUE = '#A3C8FF', SHARE = [0, 10, 20, 30, 50, 70], NETS = [3, 4];
-const TOUR = [[5, 0, 3.4], [0, 0, 2.6], [1, 0, 1.3], [2, 0, 1.3], [3, 0, 1.3], [4, 0, 1.8], [5, 0, 3.2], [5, 1, 4.6], [0, 1, 1.8], [3, 1, 1.6], [5, 1, 3]]; // level, network, seconds
+const TOUR = [[5, 0, 2.4], [0, 0, 3], [5, 0, 4], [5, 1, 4.4]]; // level, network, seconds. The first entry is the first picture, the round is the other three: complete shapes, 70% of the points gone, the fine-tuned network. The slider holds the levels between
 
 export function mountColumns(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], W = JSON.parse(fig.dataset.words), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage > canvas'), plot = $('.chart canvas'), slide = $('.chart input'), play = $('[data-act="play"]'), nets = all('[data-net]'), cells = all('.cell'), read = $('.read');
-  const first = stand();
+  const first = stand(350);
   let S = null, D = null, shape = null, raf = 0, last = 0, vis = false, dead = false, frozen = false, slow = 0, tour = !rm.matches, at = 0, clock = 0, level = 5, net = 0, PW = 0, PH = 0, mix = 0; const shown = [0, 0, 0];
   const q = (k, l) => (l ? k * 5 + l : 0), acc = (n, k, l) => D.all[NETS[n]][q(k, l)], an = (s) => (/^[aeiou]/.test(s) ? 'an ' : 'a ') + s;
 
@@ -31,7 +31,7 @@ export function mountColumns(fig) {
   function apply(o, instant = false) { level = o.level ?? level; net = o.net ?? net; S.set(level, [0, 1, 2].map((k) => acc(net, k, level)), net ? [0, 1, 2].map((k) => acc(0, k, level)) : null, acc(net, 0, 0), instant); if (instant) { mix = net; shown.forEach((_, k) => { shown[k] = acc(net, k, level); }); } write(); chart(); kick(); }
   const pick = (o) => { if (!S) return; tour = false; apply(o, rm.matches); };
   function draw(dt) {
-    if (tour) { clock += dt; if (clock > TOUR[at][2]) { at = (at + 1) % TOUR.length; clock = 0; apply({ level: TOUR[at][0], net: TOUR[at][1] }); } }
+    if (tour) { clock += dt; if (clock > TOUR[at][2]) { at = at % (TOUR.length - 1) + 1; clock = 0; apply({ level: TOUR[at][0], net: TOUR[at][1] }); } }
     if (mix !== net) { mix = clamp(mix + Math.sign(net - mix) * dt * 1.4, 0, 1); chart(); }
     S.frame(dt, { drift: rm.matches && !tour ? 0 : 1 }); cells.forEach((c, k) => { const v = acc(net, k, level); shown[k] = Math.abs(v - shown[k]) < 0.05 ? v : shown[k] + (v - shown[k]) * (1 - Math.exp(-dt * 6)); const t = `${shown[k].toFixed(1)}%`, e = c.querySelector('output'); if (e.textContent !== t) e.textContent = t; });
   }

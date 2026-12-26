@@ -71,11 +71,11 @@ const fallback = await Astro.slots.render('default'); // the clip: in <noscript>
   .stage { position: relative; aspect-ratio: 4 / 3; max-height: 46rem; width: 100%; overflow: hidden; background: #000; -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 94%, transparent), linear-gradient(#000 90%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 7%, #000 94%, transparent) intersect, linear-gradient(#000 90%, transparent); } /* the picture runs out into the page */
   .stage > canvas, .poster, .poster :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .poster :global(img) { object-fit: cover; }
-  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas { opacity: 0; transition: opacity .3s; cursor: grab; touch-action: pan-y pinch-zoom; }
   .stage > canvas:active { cursor: grabbing; }
   .is-ready .stage > canvas { opacity: 1; }
   .is-ready.is-cut .stage > canvas { opacity: 0; transition: opacity .28s; }
-  .is-ready .poster { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .is-ready .poster { opacity: 0; transition: opacity 0s .3s; } /* it leaves only when the live picture stands on it */
   .top::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 50%; background: linear-gradient(90deg, transparent, rgb(0 0 0 / .07) 8%, rgb(0 0 0 / .26) 19%, rgb(0 0 0 / .5) 30%, rgb(0 0 0 / .68) 42%, rgb(0 0 0 / .78) 60%, rgb(0 0 0 / .8)); pointer-events: none; } /* dark ground behind the words */
   .note, .panel, .read, .bar { visibility: hidden; }
   .is-live :is(.note, .panel, .read, .bar) { visibility: visible; }
@@ -115,7 +115,7 @@ const fallback = await Astro.slots.render('default'); // the clip: in <noscript>
     .top::after { display: none; }
     .stage, .note, .bar, figcaption { grid-column: 1 / -1; }
     .bar { grid-row: 2; margin: 0; grid-template-columns: auto minmax(0, 1fr); }
-    .note { position: static; grid-row: 3; width: auto; max-width: 66ch; min-height: 4.35em; }
+    .note { position: static; grid-row: 3; width: auto; max-width: 66ch; min-height: 2.9em; }
     .panel, [data-at='piece'] .panel { position: static; width: auto; grid-area: 4 / 1; opacity: 1; }
     .read { position: static; width: auto; grid-area: 4 / 2; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
     figcaption { grid-row: 5; margin: 0; }
@@ -128,8 +128,7 @@ const fallback = await Astro.slots.render('default'); // the clip: in <noscript>
     .bar { gap: .5rem 1rem; }
     .live3d { column-gap: 1.1rem; }
     .axes li { grid-template-columns: 1.7rem minmax(0, 1fr) 3.8rem; gap: .35rem; font-size: .8125rem; }
-    .note { min-height: 5.8em; }
   }
-  @container (max-width: 21.5rem) { .note { min-height: 7.25em; } }
+  @container (max-width: 21.5rem) { .note { min-height: 4.35em; } }
   @container (max-width: 19.5rem) { .views { gap: .2rem; } .views button { padding: 0 .1rem; font-variation-settings: 'wdth' 80; } } /* all four views inside the picture's width */
 </style>

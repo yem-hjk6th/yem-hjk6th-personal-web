@@ -2,19 +2,19 @@
 import { clamp, lerp } from '../printcell/pack.js';
 import { CORNER, names, reserve, run } from '../stairbuild/figure.js';
 
-const STEPS = [[0, 'apart'], [0.5, 'ground'], [5.2, 'floor'], [9, 'stair'], [15.4, 'frame'], [18, 'facade'], [23, 'roof']], REST = { apart: 1.6, closed: 7 }, OPENING = 8, soft = (u) => u * u * u * (u * (6 * u - 15) + 10);
+const STEPS = [[0, 'apart'], [0.2, 'ground'], [3.05, 'lower'], [7.1, 'upper'], [11.35, 'facade'], [14.95, 'roof']], REST = { apart: 0.25, closed: 2.2 }, OPENING = 1.8, PACE = 1.9 /* seconds of the assembly per second of the clock */, soft = (u) => u * u * u * (u * (6 * u - 15) + 10);
 
 export function mountParallel(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), W = JSON.parse(fig.dataset.words), named = JSON.parse(fig.dataset.named), play = $('[data-act="play"]'), pills = [...fig.querySelectorAll('[data-group]')], note = $('[data-out="note"]'), range = $('input[type="range"]'), tip = $('.tip'), tags = names(fig, [0.22, 0.78]), list = [...fig.querySelectorAll('[data-part]')], two = (n) => String(n).padStart(2, '0'), label = (n) => `${two(n)} ${W.parts[n - 1]}`;
   let S = null, G = null, NAMED = null, BY = null, LAYERS = null, T = 0, near = 1, told = null, mode = 'whole', open = 1, playing = !rm.matches, way = 1, wait = REST.apart, goal = null, fly = null, text = '', calm = 0, w = 0, h = 0, small = false, first = null, hot = 0, pin = 0, mouse = null, beat = 0, back = null, seek = 0, nums = [], spans = [];
   const whole = () => mode === 'whole', set = (v) => { if (whole()) T = v * S.total; else open = 1 - v; }, get = () => (whole() ? T / S.total : 1 - open); // 0 = apart, 1 = together
   function say(force) {
-    const k = whole() ? (T >= S.total - 0.05 ? 'closed' : way < 0 ? 'opens' : STEPS.findLast(([t]) => T >= t)[1]) : mode, /* on the way back the parts leave: one line for all of them */ t = whole() ? W.steps[k] : W.groups[k].text; if (t !== text || force) { text = t; note.textContent = t; } range.setAttribute('aria-valuetext', `${Math.round(get() * 100)}%`);
+    const k = whole() ? (T >= S.total - 0.05 ? 'closed' : way < 0 ? 'apart' : STEPS.findLast(([t]) => (playing ? Math.max(T, 0.2) : T) >= t)[1]) : mode, /* on the way back the parts leave: one line for all of them */ t = whole() ? W.steps[k] : W.groups[k].text; if (t !== text || force) { text = t; note.textContent = t; } range.setAttribute('aria-valuetext', `${Math.round(get() * 100)}%`);
   }
   const mark = () => { play.textContent = playing ? W.pause : W.play; pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.group === mode))); };
   const shown = () => (!whole() ? G[mode].names : near > 0.99 && T > NAMED.from && T < NAMED.to + 0.4 ? NAMED.names : null); // the names of this moment
   function setTags() {
-    told = shown(); const ids = Object.keys(told ?? {}).sort((a, b) => BY[a].num - BY[b].num); const k = Math.min(1.11, h / w); /* beside the bay, in any shape of the picture */ tags.set(ids.map((id) => ({ id, text: label(BY[id].num) })), whole() ? [0.5 - 0.345 * k, 0.5 + 0.31 * k] : undefined);
+    told = shown(); const ids = Object.keys(told ?? {}).sort((a, b) => BY[a].num - BY[b].num); const k = Math.min(1.11, h / w); /* beside the bay, in any shape of the picture */ tags.set(ids.map((id) => ({ id, text: label(BY[id].num) })), whole() ? [0.5 - 0.325 * k, 0.5 + 0.315 * k] : G[mode].side);
     nums = ids.map((id) => two(BY[id].num)); spans = [...fig.querySelectorAll('.tags span')]; fig.querySelectorAll('.tags i').forEach((e, i) => { e.textContent = nums[i]; }); fig.querySelectorAll('.key li').forEach((e, i) => { e.dataset.n = nums[i]; e.textContent = W.parts[BY[ids[i]].num - 1]; });
   }
   function enter(m, now) { // another group, or the whole bay again
@@ -31,7 +31,7 @@ export function mountParallel(fig) {
   function tick(dt) {
     const u = S.stage.user; if (fly) { fly.t = Math.min(1, fly.t + dt / fly.s); const e = soft(fly.t); for (const k in S.weight) S.weight[k] = lerp(fly.w0[k], k === mode ? 1 : 0, e); if (fly.t >= 1) fly = null; }
     if (goal !== null) { const v = get(), n = v + (goal - v) * (1 - Math.exp(-dt * 11)); set(Math.abs(goal - n) < 4e-4 ? goal : n); if (Math.abs(goal - n) < 4e-4) goal = null; } else if (back) { back.t = Math.min(1, back.t + dt / back.s); open = lerp(back.from, back.to, soft(back.t)); if (back.t >= 1) back = null; } else if (playing && !fly && (wait -= dt) < 0) {
-      if (whole()) { if (way > 0) { T = Math.min(S.total, T + dt); if (T >= S.total) { way = -1; wait = REST.closed; } } else { const v = T / S.total; T = Math.max(0, T - (dt * S.total * (0.35 + 5.2 * v * (1 - v))) / OPENING); if (T <= 0) { way = 1; wait = REST.apart; } } } else { open = clamp(open - (way * dt) / 3.4); if (open <= 0 || open >= 1) { way = open <= 0 ? -1 : 1; wait = open <= 0 ? 1.6 : 4; } }
+      if (whole()) { if (way > 0) { T = Math.min(S.total, T + dt * PACE); if (T >= S.total) { way = -1; wait = REST.closed; } } else { const v = T / S.total; T = Math.max(0, T - (dt * S.total * (0.35 + 5.2 * v * (1 - v))) / OPENING); if (T <= 0) { way = 1; wait = REST.apart; } } } else { open = clamp(open - (way * dt) / 3.4); if (open <= 0 || open >= 1) { way = open <= 0 ? -1 : 1; wait = open <= 0 ? 1.6 : 4; } }
     }
     near = clamp(near + clamp((goal !== null ? 1 : playing ? Number(way > 0) : near) - near, -dt * 1.2, dt * 1.2)); // on the way back the whole bay opens at once
     calm -= dt; if (!u.held && calm < 0 && (playing || fly)) { const k = Math.exp(-dt / 0.8); u.az *= k; u.el *= k; }

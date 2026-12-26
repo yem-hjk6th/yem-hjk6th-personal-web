@@ -6,7 +6,7 @@ import Still from './Still.astro';
 import FigureText from './FigureText.astro';
 interface Step { name: string; text: string }
 interface Props {
-  data: { label: string; caption: string; legend?: string; words: { play: string; pause: string; next: string; inside: string; inside_head: string; apart: string; of: string; slider: string; views: Record<string, { name: string; steps: Step[]; inside?: string; done?: string }>; parts: Record<string, string> } };
+  data: { label: string; caption: string; legend?: string; words: { play: string; pause: string; next: string; inside: string; inside_head: string; apart: string; of: string; slider: string; views: Record<string, { name: string; tour?: string; steps: Step[]; inside?: string; done?: string }>; parts: Record<string, string> } };
   poster: ImageMetadata;
   narrow: ImageMetadata;
 }

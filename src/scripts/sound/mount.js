@@ -5,13 +5,13 @@ import { clamp, smooth } from '../printcell/pack.js';
 import { stand } from '../firstpicture.js';
 import { COMBS, FS, G, MIX, NOTES, comb, delay, finish, overtones, peaks, pitch, string } from './dsp.js';
 
-const INK = '#F2F2F2', MUTED = '#C8C8C8', GOLD = '#F2C14E', BLUE = '#A3C8FF', VOLUME = 0.32, BIN = FS / 2000, V0 = 0.55, GROW = 1.05; // a bar holds half a millisecond; slow motion: rounds per second at the start, and how fast it speeds up
+const INK = '#F2F2F2', MUTED = '#C8C8C8', GOLD = '#F2C14E', BLUE = '#A3C8FF', VOLUME = 0.32, BIN = FS / 2000, V0 = 0.55, GROW = [1.05, 2], KNEE = 1.25; // a bar holds half a millisecond; slow motion: rounds per second at the start, how fast it speeds up, and faster after KNEE seconds
 const LOSS = [0.02, 0.012, 0.008, 0.004, 0.002, 0.001]; let shared = null, quiet = null; const voices = new Set(); // one audio context for the page, one figure at a time
 
 export function mountSound(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], combs = fig.dataset.sound === 'combs', W = JSON.parse(fig.dataset.words), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el?.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage > canvas'), plot = $('.plots canvas'), acts = Object.fromEntries(all('[data-act]').map((b) => [b.dataset.act, b])), tune = $('[data-in="pitch"]'), loss = $('[data-in="loss"]'), out = Object.fromEntries(all('[data-out]').map((e) => [e.dataset.out, e]));
-  const first = stand();
+  const first = stand(350);
   let S = null, raf = 0, last = 0, vis = false, dead = false, frozen = false, slow = 0, run = null, N = 100, g = G, dry = null, PW = 0, PH = 0, touched = false, still = null, zoom = 1;
   const say = (k, t) => { if (out[k] && out[k].textContent !== t) out[k].textContent = t; };
 
@@ -32,9 +32,10 @@ export function mountSound(fig) {
 
   // ---- time ----
   /** slow motion: every round takes a little less time than the one before, until the loop runs as fast as in the sound */
-  const slowly = (t) => { if (combs) { const a = 1.98, k = 0.1, e = 2.6, c = 1.15, x = t - e, full = Math.log(1 / k) / c; return x < 0 ? { s: a + k * t, v: k } : x < full ? { s: a + k * e + (Math.exp(c * x) - 1) * (k / c), v: k * Math.exp(c * x) } : { s: a + k * e + (1 - k) / c + x - full, v: 1 }; } const f = pitch(N), e = Math.log(f / V0) / GROW; return t < e ? { s: (V0 * (Math.exp(GROW * t) - 1)) / GROW / f, v: (V0 * Math.exp(GROW * t)) / f } : { s: ((f - V0) / GROW) / f + (t - e), v: 1 }; };
+  const V1 = V0 * Math.exp(GROW[0] * KNEE), S1 = (V1 - V0) / GROW[0], whole = () => KNEE + Math.log(pitch(N) / V1) / GROW[1]; // rounds per second and rounds at the knee; seconds until the string runs as fast as in the sound
+  const slowly = (t) => { if (combs) { const a = 1.98, k = 0.1, e = 1.9, c = 1.6, x = t - e, full = Math.log(1 / k) / c; return x < 0 ? { s: a + k * t, v: k } : x < full ? { s: a + k * e + (Math.exp(c * x) - 1) * (k / c), v: k * Math.exp(c * x) } : { s: a + k * e + (1 - k) / c + x - full, v: 1 }; } const f = pitch(N), e = whole(), [a, b] = GROW, x = t - KNEE; return x < 0 ? { s: (V0 * (Math.exp(a * t) - 1)) / a / f, v: (V0 * Math.exp(a * t)) / f } : t < e ? { s: (S1 + (V1 * (Math.exp(b * x) - 1)) / b) / f, v: (V1 * Math.exp(b * x)) / f } : { s: (S1 + (f - V1) / b) / f + (t - e), v: 1 }; };
   const START = combs ? 1.5 : 1.25; // the first picture: the noise is in, the first averages are being written; a note has just entered the four loops
-  const length = () => (combs ? 5.9 : Math.log(pitch(N) / V0) / GROW + 1.1);
+  const length = () => (combs ? 4.8 : whole() + 1.1);
   function start(how, song, t = 0, live = false) { run = { how, song, t, live, from: performance.now() }; still = null; show(song); write(); kick(); }
   const demo = (t = 0) => start('slow', combs ? loops(true) : note(), t);
 

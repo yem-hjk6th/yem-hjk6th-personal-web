@@ -60,9 +60,9 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
   .stage { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; container-type: size; }
   .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage :global(.poster) { object-fit: cover; }
-  .stage > canvas { opacity: 0; transition: opacity .6s; }
+  .stage > canvas { opacity: 0; transition: opacity .4s; }
   .is-live .stage > canvas { opacity: 1; }
-  .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .4s; } /* it leaves only when the live picture stands on it */
   .stage p { position: absolute; margin: 0; pointer-events: none; color: var(--ink); font-size: clamp(1rem, 2.3cqw, 2.4rem); line-height: 1.12; text-shadow: 0 0 14px #000, 0 0 5px #000; white-space: nowrap; }
   .stage p b { display: block; font-weight: 650; font-variation-settings: 'wdth' 95; }
   .count, .note span, .note small { display: block; margin-top: .35em; font-size: max(.875rem, .66em); font-weight: 500; line-height: 1.25; color: #b9b9bd; font-variant-numeric: tabular-nums; }
@@ -128,7 +128,7 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
     .stage p.name, .stage p.note { bottom: auto; transform: none; text-align: left; }
     .stage p.name { left: 5.2%; white-space: normal; width: min-content; } .name[data-n='0'] { top: 24.4%; } .name[data-n='1'] { top: 74.4%; }
     .count { left: 0; transform: none; white-space: nowrap; }
-    .count [data-lapse] { left: 0; top: 100%; margin: .1em 0 0; }
+    .count [data-lapse] { left: 0; top: 100%; width: 7.6em; margin: .1em 0 0; white-space: normal; } /* two lines, beside the print and not over it */
     [data-site='robot'] .stage p.name { top: auto; bottom: 13%; width: auto; white-space: nowrap; }
     .stage p.note { left: min(67%, 100% - 6.95rem); } .note[data-n='0'] { top: 33%; } .note[data-n='1'] { top: 83%; }
     [data-from='step'] .stage p.note[data-n='0'] { top: 34.6%; } [data-from='step'] .stage p.note[data-n='1'] { top: 84.6%; } /* below the blue words */

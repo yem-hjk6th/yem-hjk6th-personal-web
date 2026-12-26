@@ -127,7 +127,7 @@ export function createFour({ canvas, model, cages, pairs, after, before, video, 
   const api = {
     stage, S, U, tip, H, D, views, line: { x: lx, y: ly, t: lt, w: lw }, along,
     get view() { return view; }, get busy() { return stage.user.held || Math.abs(stage.user.vaz) + Math.abs(stage.user.vel) > 0.002; },
-    setView(v, seconds = 1.6) { if (v === view) return; view = v; stage.leave(seconds); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
+    setView(v, seconds = 1.3) { if (v === view) return; view = v; stage.leave(seconds); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
     set,
     /** the film shows the print at time t; live = 0: no film yet */
     film(t, live) { if (live) nozzleAt(t, U.uNoz.value); this.liveTo = live; }, liveTo: 0,

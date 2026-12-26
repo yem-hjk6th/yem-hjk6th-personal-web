@@ -4,7 +4,7 @@ import { clamp, lerp, smooth as soft } from '../printcell/pack.js';
 import { CITY, SHELL, SIDE, SKY } from './data.js';
 export { clamp, lerp, soft };
 
-export const STEPS = { site: [0, 4.4], lines: [4.4, 11.6], screens: [11.6, 17], shell: [17, 24], blocks: [24, 28.4], facade: [28.4, 32.8], park: [32.8, 37.4] }, TOTAL = 37.4;
+export const STEPS = { site: [0, 4.4], lines: [4.4, 9.2], screens: [9.2, 13.8], shell: [13.8, 18.6], blocks: [18.6, 23], facade: [23, 27.4], park: [27.4, 32] }, TOTAL = 32;
 export const byStep = (T) => { let k = 'site'; for (const [n, [a]] of Object.entries(STEPS)) if (T >= a - 1e-6) k = n; return k; };
 export const AX = -56.05, D0 = 10.06, D1 = 18.31, X0 = -139.5, X1 = 102.5, PLAT = 13.2, DECK = 11.4, GLASS = 16.3; // middle of the tracks; distances of the roof edge, the seam and the glass at the platform
 
@@ -116,8 +116,8 @@ export const BLOCKS = SIDE.map(([name, h, cs]) => ({ name, h, cs, floors: h > 17
 export function state(T, out = {}) {
   const at = (a, b) => clamp((T - a) / (b - a)), s = STEPS;
   out.city = at(s.site[0] + 0.1, s.site[0] + 2.6); out.rail = at(s.site[0] + 1.4, s.site[0] + 4);
-  out.traceS = at(s.lines[0] + 0.5, s.lines[0] + 4.1); out.traceN = at(s.lines[0] + 1.4, s.lines[0] + 5); out.read = 1 - at(s.screens[0] + 0.6, s.screens[0] + 2.6);
-  out.beam = 1 - at(s.lines[0] + 5, s.lines[0] + 6.4); out.gold = at(s.lines[0] + 4.9, s.lines[0] + 5.9); out.drop = soft(at(s.lines[0] + 5.2, s.lines[0] + 6.9)); out.firm = at(s.shell[0] + 0.2, s.shell[0] + 2.2); out.go = at(s.screens[0] + 0.3, s.screens[1] - 0.6);
-  out.soften = 2 * at(s.shell[0] + 0.1, s.shell[0] + 2.9); out.fold = at(s.shell[0] + 2.3, s.shell[0] + 6); out.white = at(s.shell[0] + 5.2, s.shell[1] + 0.3); out.keep = Math.min(at(s.shell[0] + 0.3, s.shell[0] + 1.3), 1 - at(s.blocks[0] + 0.3, s.blocks[0] + 1.6)); out.line = 1 - at(s.shell[0] + 3, s.shell[0] + 4.6);
+  out.traceS = at(s.lines[0] + 0.2, s.lines[0] + 2.8); out.traceN = at(s.lines[0] + 0.7, s.lines[0] + 3.3); out.read = 1 - at(s.screens[0] + 0.4, s.screens[0] + 2);
+  out.beam = 1 - at(s.lines[0] + 3.3, s.lines[0] + 4.3); out.gold = at(s.lines[0] + 3.2, s.lines[0] + 3.9); out.drop = soft(at(s.lines[0] + 3.4, s.lines[0] + 4.7)); out.firm = at(s.shell[0] + 0.1, s.shell[0] + 1.5); out.go = at(s.screens[0] + 0.1, s.screens[1] - 0.4);
+  out.soften = 2 * at(s.shell[0], s.shell[0] + 2); out.fold = at(s.shell[0] + 1.5, s.shell[0] + 4.2); out.white = at(s.shell[0] + 3.6, s.shell[1] + 0.3); out.keep = Math.min(at(s.shell[0] + 0.2, s.shell[0] + 0.9), 1 - at(s.blocks[0] + 0.3, s.blocks[0] + 1.6)); out.line = 1 - at(s.shell[0] + 2, s.shell[0] + 3.2);
   out.blocks = at(s.blocks[0] + 0.1, s.blocks[1] - 0.1); out.skirt = at(s.facade[0] + 0.1, s.facade[1] - 0.9); out.lamps = at(s.facade[0] + 1.6, s.facade[1] + 0.4); out.park = at(s.park[0] + 0.1, s.park[1] - 1.1); out.end = at(s.shell[0], s.park[1]); return out;
 }

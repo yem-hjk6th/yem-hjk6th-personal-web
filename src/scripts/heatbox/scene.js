@@ -94,7 +94,7 @@ export function createBox(canvas, quality) {
       fragmentShader: `uniform float uA, uD; varying vec2 vQ; varying float vL, vA, vB; void main() { float x = abs(vQ.x) / uD, t = vQ.y / uD, H = 8.5, head = max(t - H, (x - 4.2 * t / H) * .9), shaft = max(max(x - .95, H * .6 - t), t - vL / uD), d = min(head, shaft), e = .5 / uD + .12, a = 1. - smoothstep(-e, e, d), h = .5 * (1. - smoothstep(0., 2.6, d)), f = vA * uA * mix(1., 1. - t * uD / vL, smoothstep(H * .8, H * 1.4, t)); float A = a + h * (1. - a); if (A * f < .012) discard; gl_FragColor = vec4(mix(vec3(1., .99, .965), vec3(.55, .76, 1.), vB) * a / max(A, 1e-3), A * f); }` })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return Object.assign(m, { own }); };
   const open = []; for (const y of [18, 80, 142]) for (let i = 0; i < 7; i++) { const x = -168 + i * 56; if (!SENSORS.some(([p, q]) => Math.hypot(x - p, y - q) < 34)) open.push([x, y, Z.panel, 128, 0]); } SENSORS.forEach(([x, y]) => open.push([x, y, top + 1.2, 128, 1]));
   const near = []; for (let i = -6; i <= 6; i++) for (const h of [0, 0.5]) near.push([i * 9 + 4.5, CUT - 0.6, Z.mat / 2, 33, Math.abs(i * 9 + 4.5) < 12.7, ((i + 6) * 0.618034 + h) % 1]);
-  const heatBox = arrows(open, 44, 7.5, 0), heatCut = arrows(near, 5.4, 9, top);
+  const heatBox = arrows(open, 44, 3.8, 0), heatCut = arrows(near, 5.4, 4, top); // seconds of one climb: an arrow gets from the mat to the sensor while its view stands
   const sun = scene.children.find((o) => o.isDirectionalLight && o.castShadow), SUN = new Vector3(-0.24, -0.76, 1.28).normalize(); // light from the front left, so that the walls do not darken the panel
 
   const views = Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, { ...v, target: new Vector3(...v.target) }]));
@@ -104,7 +104,7 @@ export function createBox(canvas, quality) {
     stage, views, get view() { return view; },
     setView(v, seconds = 2) { if (v === view) return; view = v; stage.leave(seconds); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
     frame(dt, { drift = 1, jump = false } = {}) {
-      time += dt; uT.value = time; const v = views[view], [W, H] = stage.size, d = stage.renderer.getPixelRatio(), k = jump ? 1 : 1 - Math.exp(-dt * 2.6); close += ((view === 'stack' ? 1 : 0) - close) * k; for (const [m, a] of [[heatBox, 0.9 * (1 - smooth(close * 1.6))], [heatCut, 0.95 * smooth(close * 1.6 - 0.6)]]) { m.own.uPx.value.set((W * d) / 2, (H * d) / 2); m.own.uD.value = d; m.own.uA.value = a; m.visible = a > 0.01; }
+      time += dt; uT.value = time; const v = views[view], [W, H] = stage.size, d = stage.renderer.getPixelRatio(), k = jump ? 1 : 1 - Math.exp(-dt * 4); close += ((view === 'stack' ? 1 : 0) - close) * k; for (const [m, a] of [[heatBox, 0.9 * (1 - smooth(close * 1.6))], [heatCut, 0.95 * smooth(close * 1.6 - 0.6)]]) { m.own.uPx.value.set((W * d) / 2, (H * d) / 2); m.own.uD.value = d; m.own.uA.value = a; m.visible = a > 0.01; }
       eye.lerp(v.target, k); reach += (v.reach - reach) * k; shine(eye, reach); stage.look({ ...v, az: v.az + v.swing * Math.sin(time * 0.21) * drift }, jump ? 10 : dt); stage.render();
     },
     project([x, y, z], out) { const p = new Vector3(x, y, z).project(camera), [W, H] = stage.size; out[0] = (p.x + 1) * 0.5 * W; out[1] = (1 - p.y) * 0.5 * H; return out; },

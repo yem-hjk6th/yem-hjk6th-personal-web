@@ -38,6 +38,7 @@ shop:
       link: "/projects/mycelium-mineral-panels/"
     - machine: "KUKA KR 120 large-format cell"
       made: "I helped supervise printing and prepare materials for my advisor's course project, a furniture-scale chair."
+      link: "https://baharlou.com/projects/chair-no-7-human-parameters-in-circular-design-of-everyday-things/"
     - machine: "FDM printers"
       made: "I printed a PETG cage that holds cameras and borescopes near the nozzle of the robot's extruder."
       link: "/projects/vision-guided-pellet-extrusion/"

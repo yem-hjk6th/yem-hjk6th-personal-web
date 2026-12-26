@@ -90,29 +90,30 @@ export function createHeadScene(canvas, quality, pack) {
   const eyes = { A: fan(LENS.A, strip(1, 12.5, 24.5, 6.5, 0.15)), B: fan(LENS.B, strip(-1, 12.5, 24.5, 6.5, 0.15)) }, tips = [1, -1].map((s) => fan([s * 13.3, 4.3, 7.1], strip(s, 1.5, 8, 3.6, 0.12)));
 
   const lights = []; scene.traverse((o) => { if (o.isDirectionalLight) lights.push(o); }); const rim0 = lights.find((l) => !l.castShadow).position.clone(), key = lights.find((l) => l.castShadow), rim = lights.find((l) => !l.castShadow);
-  const cur = { target: new Vector3().copy(STEPS.whole.view.target), az: STEPS.whole.view.az, el: STEPS.whole.view.el, dist: STEPS.whole.view.dist, fov: 30, fit: 1.02 }, from = { target: new Vector3(), az: 0, el: 0, dist: 0 }; let fly = 1, pace = 1;
+  const cur = { target: new Vector3().copy(STEPS.whole.view.target), az: STEPS.whole.view.az, el: STEPS.whole.view.el, dist: STEPS.whole.view.dist, fov: 30, fit: 1.02 }, from = { target: new Vector3(), az: 0, el: 0, dist: 0 }; let fly = 1, pace = 1, snap = false;
   const S = { step: 'whole', side: 1, turns: 0, t: 6 }, near = (o, to, k) => { o.value += (to - o.value) * k; if (Math.abs(o.value - to) < 0.002) o.value = to; }; let clock = 0, sway = 0;
   const anchors = { // places that move with the bead
     strip: () => [S.side * 18.5, -6.5, 0], fresh: () => [S.side * 34, 0, 0], exit: () => [0, 0, 0], seen: () => [S.side * 5, 0, 0],
   };
   const api = {
     stage, S, anchors,
-    get flying() { return fly < 1; },
-    go(step, seconds = 1.6) { // around the head, never through it
-      const u = stage.user, v = STEPS[step].view; S.step = step; from.target.copy(cur.target); from.az = cur.az + u.az; from.el = cur.el + u.el; from.dist = cur.dist / u.zoom; from.az = v.az + Math.atan2(Math.sin(from.az - v.az), Math.cos(from.az - v.az)); u.az = u.el = u.vaz = u.vel = 0; u.zoom = 1; fly = 0; pace = 1 / Math.max(0.01, seconds + Math.abs(from.az - v.az) * 0.35);
+    get flying() { return fly < 1; }, /** almost there: the labels may come */ get near() { return fly > 0.75; },
+    /** how far round the head the view of a step is from here */ turn(step) { const a = STEPS[step].view.az - cur.az - stage.user.az; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); },
+    go(step, seconds = 1.2, cut = false) { // around the head, never through it; cut: the picture changes at once and the camera comes the last bit closer
+      const u = stage.user, v = STEPS[step].view; S.step = step; from.target.copy(cur.target); from.az = cur.az + u.az; from.el = cur.el + u.el; from.dist = cur.dist / u.zoom; from.az = v.az + Math.atan2(Math.sin(from.az - v.az), Math.cos(from.az - v.az)); u.az = u.el = u.vaz = u.vel = 0; u.zoom = 1; fly = 0; if (cut) { from.target.copy(v.target); from.az = v.az - 0.35; from.el = v.el; from.dist = v.dist * 1.18; snap = true; } pace = 1 / Math.max(0.01, seconds + (cut ? 0 : Math.abs(from.az - v.az) * 0.2));
     },
     settle() { api.frame(0, { instant: true }); },
     frame(dt, { moving = true, drift = 1, instant = false } = {}) {
-      const P = STEPS[S.step], k = instant ? 1 : 1 - Math.exp(-dt * 4.5), cut = P.cut ?? 0; clock += dt; dpr.value = stage.renderer.getPixelRatio();
+      const P = STEPS[S.step], now = instant || snap, k = now ? 1 : 1 - Math.exp(-dt * 4.5), cut = P.cut ?? 0; clock += dt; snap = false; dpr.value = stage.renderer.getPixelRatio();
       if (moving) { S.turns += dt * 0.62; S.t += dt; if (S.t > END + 1.5) S.t = 0; }
       flow(S.turns);
-      for (const [n, g] of Object.entries(G)) { const to = P.hide?.includes(n) ? 0 : 1; g.show.value = instant ? to : clamp(g.show.value + clamp(to - g.show.value, -dt * 2.4, dt * 2.4)); near(g.dim, P.dim[n] ?? 1, k); g.items.forEach((o) => { o.visible = g.show.value > 0; o.castShadow = g.show.value > 0.6 && !o.isInstancedMesh && o.material.transparent !== true; }); }
+      for (const [n, g] of Object.entries(G)) { const to = P.hide?.includes(n) ? 0 : 1; g.show.value = now ? to : clamp(g.show.value + clamp(to - g.show.value, -dt * 2.4, dt * 2.4)); near(g.dim, P.dim[n] ?? 1, k); g.items.forEach((o) => { o.visible = g.show.value > 0; o.castShadow = g.show.value > 0.6 && !o.isInstancedMesh && o.material.transparent !== true; }); }
       const gone = G.cage.show.value; near(open, cut, k); const c = lerp(70, 0.02, (cut ? clamp(1.25 * (1 - gone)) : 1) * open.value * open.value * (3 - 2 * open.value)); plane.constant = c;
       const T = path, at = clamp(S.t, 0, END - 1e-3), i = Math.min(T.t.length - 2, below(T.t, at)), u = (at - T.t[i]) / (T.t[i + 1] - T.t[i]), px = lerp(T.x[i], T.x[i + 1], u), py = lerp(T.y[i], T.y[i + 1], u), dx = T.x[i + 1] - T.x[i];
       bed.position.set(-px, -py, 0); uT.value = S.t; uLit.value = clamp(S.t < 0.6 ? S.t / 0.6 : (END + 1.5 - S.t) / 0.8); if (Math.abs(dx) > 1.5) S.side = dx < 0 ? 1 : -1; const straight = Math.abs(dx) > 1.5 && Math.abs(px - -S.side * -X) > 26;
       near(uR, P.pool, k);
-      for (const [n, f] of Object.entries(eyes)) { const on = (n === 'A' ? 1 : -1) === S.side && straight ? P.eyes : 0; f.a += (on - f.a) * (instant ? 1 : 1 - Math.exp(-dt * 10)); f.o.visible = f.a > 0.01; f.m.material.uniforms.uA.value = f.a; f.l.material.opacity = 0.75 * f.a; }
-      tips.forEach((f, j) => { const on = (j ? -1 : 1) === S.side ? P.scopes : 0; f.a += (on - f.a) * (instant ? 1 : 1 - Math.exp(-dt * 10)); f.o.visible = f.a > 0.01; f.m.material.uniforms.uA.value = f.a; f.l.material.opacity = 0.75 * f.a; });
+      for (const [n, f] of Object.entries(eyes)) { const on = (n === 'A' ? 1 : -1) === S.side && straight ? P.eyes : 0; f.a += (on - f.a) * (now ? 1 : 1 - Math.exp(-dt * 10)); f.o.visible = f.a > 0.01; f.m.material.uniforms.uA.value = f.a; f.l.material.opacity = 0.75 * f.a; }
+      tips.forEach((f, j) => { const on = (j ? -1 : 1) === S.side ? P.scopes : 0; f.a += (on - f.a) * (now ? 1 : 1 - Math.exp(-dt * 10)); f.o.visible = f.a > 0.01; f.m.material.uniforms.uA.value = f.a; f.l.material.opacity = 0.75 * f.a; });
       fly = instant ? 1 : Math.min(1, fly + dt * pace); const e = fly * fly * fly * (fly * (6 * fly - 15) + 10), V1 = P.view; for (const q of ['az', 'el', 'dist']) cur[q] = lerp(from[q] || V1[q], V1[q], e); if (fly >= 1) cur.target.copy(V1.target); else cur.target.lerpVectors(from.target, V1.target, e);
       sway += ((fly < 1 ? 0 : drift) - sway) * (1 - Math.exp(-dt * 1.5)); const v = { ...cur, az: cur.az + Math.sin(clock * 0.3) * 0.15 * sway }, turn = v.az + stage.user.az - HOME;
       stage.light(cur.target, P.reach); key.position.sub(cur.target).applyAxisAngle(Z, turn).add(cur.target); rim.position.copy(rim0).applyAxisAngle(Z, turn); scene.environmentRotation.set(0, 0, turn); stage.look(v, dt); stage.render();

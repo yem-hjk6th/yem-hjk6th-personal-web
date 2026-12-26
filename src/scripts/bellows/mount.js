@@ -3,13 +3,13 @@ import { clamp } from '../printcell/pack.js';
 
 const GOLD = '#F2C14E', INK = '#F2F2F2', MUTED = '#C8C8C8', BLUE = '#A3C8FF', MAX = 60, LOCK = 43; // the paper puts the start of self-locking near 43 degrees
 const one = (x) => (Math.round(x * 10 + 1e-3) / 10).toFixed(1); // one decimal, 55.15 becomes 55.2
-// The demonstration opens with the result, the picture of the poster, and goes through the steps to it. It loads three of the six measured states; all six can be chosen.
-const TOUR = [['pattern', 0], ['fold', 0], ['join', 0], ['compress', 0], ['load', 0], ['load', 3], ['load', 5]], HOLD = { pattern: 0.8, fold: 0.5, join: 1.2, compress: 0.8, load: 1, last: 4 }, NS = 'http://www.w3.org/2000/svg';
+// The demonstration opens with the result, the picture of the poster, and goes through the steps to it, 20 s a round. It loads the weakest and the strongest of the six measured states; all six can be chosen.
+const TOUR = [['pattern', 0], ['fold', 0], ['join', 0], ['compress', 0], ['load', 0], ['load', 5]], HOLD = { first: 0.45, pattern: 1.75, fold: 0.7, join: 0.5, compress: 0.8, load: 0.85, last: 1.1 }, NS = 'http://www.w3.org/2000/svg';
 
 export function mountBellows(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const W = JSON.parse(fig.dataset.words), T = JSON.parse(fig.dataset.states), box = $('.stage'), canvas = $('.stage canvas'), svg = $('.tags svg'), tagBox = $('.tags'), play = $('[data-act="play"]'), note = $('[data-out="note"]'), plot = $('.chart canvas'), slide = $('.chart input'), steps = all('[data-step]'), cells = all('[data-state]'), out = Object.fromEntries(['fold', 'base', 'load'].map((k) => [k, $(`[data-out="${k}"]`)]));
-  let S = null, tour = !rm.matches, run = !rm.matches, still = rm.matches, raf = 0, last = 0, vis = false, dead = false, slow = 0, wait = 0, pressed = false, shown = '', seen = '', want = '', lit = '', dip = null, frozen = false, ready = false;
+  let S = null, tour = !rm.matches, run = !rm.matches, still = rm.matches, raf = 0, last = 0, vis = false, dead = false, slow = 0, wait = 0, since = 0, begun = false, pressed = false, shown = '', seen = '', want = '', lit = '', dip = null, frozen = false, ready = false;
 
   // labels: a leader line and a name, or a drawn measure, each fixed to a place on the model
   const el = (n, a = {}, cls) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (cls) e.setAttribute('class', cls); svg.append(e); return e; }, tag = (text, cls) => { const e = document.createElement('span'); e.textContent = text; e.className = cls; tagBox.append(e); return e; };
@@ -46,13 +46,14 @@ export function mountBellows(fig) {
   }
 
   const label = () => { play.textContent = run && (tour || !S?.done) ? W.pause : W.play; };
-  function mark() { // the buttons answer at once; the text waits for the picture it belongs to
-    const i = S.test?.i ?? -1, k = `${S.step}|${i}`; if (want !== lit) { lit = want; const [st, j] = want.split('|'); steps.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === st))); cells.forEach((b, n) => b.setAttribute('aria-pressed', String(n === +j))); }
-    const ok = !dip?.go && S.fits; note.style.opacity = ok ? 1 : 0; if (!ok || k === seen) return;
-    seen = k; note.textContent = i < 0 ? W.steps[S.step === 'load' ? 'compress' : S.step].text : (T[i].fold < LOCK ? W.flat : i < T.length - 1 ? W.carries.replace('%', T[i].fold.toFixed(1)) : W.holds).replace('% ', `${T[i].load.toFixed(1)}\u00a0`); fig.classList.toggle('is-load', i >= 0);
+  function mark() { // the buttons answer at once; the text waits for the picture it belongs to. While the figure plays by itself a short note comes with the step, so that there is time to read it
+    const i = S.test?.i ?? -1, short = tour && run && begun && (i < 0 || TOUR.some(([k, j]) => k === 'load' && j === i)), k = `${S.step}|${i}|${short}`; if (want !== lit) { lit = want; const [st, j] = want.split('|'); steps.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === st))); cells.forEach((b, n) => b.setAttribute('aria-pressed', String(n === +j))); }
+    if (!short && !dip && !S.fits && seen === `${S.step}|${i}|true`) return; // stopped on the way: the short note stays
+    const ok = !dip?.go && (short ? since > OUT : S.fits); note.style.opacity = ok ? 1 : 0; if (!ok || k === seen) return;
+    const q = S.step === 'load' ? 'compress' : S.step, low = T[i]?.fold < LOCK; seen = k; note.textContent = i < 0 ? (short ? W.tour[q] : W.steps[q].text) : (short ? W.tour[low ? 'flat' : 'holds'] : low ? W.flat : i < T.length - 1 ? W.carries.replace('%', T[i].fold.toFixed(1)) : W.holds).replace('% ', `${T[i].load.toFixed(1)}\u00a0`); fig.classList.toggle('is-load', i >= 0);
   }
   function show(k, i = 0) {
-    wait = 0; want = `${k}|${k === 'load' ? i : -1}`; if (still) S.place(k, i, true); else run = true;
+    wait = since = 0; want = `${k}|${k === 'load' ? i : -1}`; if (still) S.place(k, i, true); else run = true;
     if (!still) { // move on from the present picture, or fade to the start of the step
       if (!dip?.go && S.leadsTo(k) && !(k === S.step && k !== 'load' && S.done)) S.go(k, i);
       else { canvas.style.transition = 'none'; dip = { go: [k, i], t: dip ? (dip.go ? dip.t : (1 - dip.a) * OUT) : 0, a: 1 }; }
@@ -61,7 +62,7 @@ export function mountBellows(fig) {
   }
   const OUT = 0.16, IN = 0.34;
   function fader(dt) { dip.t += dt; const { go } = dip, a = (dip.a = go ? Math.max(0, 1 - dip.t / OUT) : Math.min(1, dip.t / IN)); canvas.style.opacity = tagBox.style.opacity = a; if (go && !a) { dip.go = null; dip.t = 0; S.place(...go); } else if (!go && a === 1) dip = null; }
-  const next = () => { const i = S.test?.i ?? -1, n = TOUR.findIndex(([k, j]) => k === S.step && (k !== 'load' || j >= i)), after = TOUR[(n + (TOUR[n]?.[1] > i && i >= 0 ? 0 : 1)) % TOUR.length]; show(...after); };
+  const next = () => { const i = S.test?.i ?? -1, n = TOUR.findIndex(([k, j]) => k === S.step && (k !== 'load' || j >= i)), after = TOUR[(n + (TOUR[n]?.[1] > i && i >= 0 ? 0 : 1)) % TOUR.length]; begun = true; show(...after); };
   function read() {
     const s = state(), a = s ? s.fold : S.fold, k = [one(a), (s ? s.base : S.measures().base).toFixed(0), S.test ? S.test.kg.toFixed(1) : '–'], key = k.join(); if (key === shown) return; shown = key; out.fold.textContent = `${k[0]}°`; out.base.textContent = `${k[1]} mm`; out.load.textContent = S.test ? `${k[2]} kg` : '–';
     const v = S.hand ?? a; if (!pressed) slide.value = v; slide.setAttribute('aria-valuetext', `${v.toFixed(1)} ${W.degrees}`); // the chosen value, not the paper on its way there: quick key presses add up
@@ -71,7 +72,7 @@ export function mountBellows(fig) {
     tick(dt); if (slow > 40) { slow = 0; S.stage.calmer(); } kick();
   }
   function tick(dt) {
-    const was = S.done; if (dip) fader(dt); else if (tour && run && was && (wait += dt) > (S.test?.i === END ? HOLD.last : HOLD[S.step])) next();
+    const was = S.done; since += dt; if (dip) fader(dt); else if (tour && run && was && (wait += dt) > (S.test?.i === END ? HOLD.last : HOLD[S.step])) next();
     S.frame(dt, { moving: run, drift: run ? 1 : 0 }); mark(); labels(dt); read(); chart(); if (was !== S.done) label();
   }
   const kick = () => { if (!raf && vis && !dead && !frozen) raf = requestAnimationFrame(frame); };
@@ -82,7 +83,7 @@ export function mountBellows(fig) {
   async function load() {
     try {
       const { createBellows } = await import('./scene.js'); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches;
-      S = createBellows(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, T); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); S.place('load', END, true); ready = true; want = `load|${END}`; fig.classList.add('is-ready'); mark(); label(); kick();
+      S = createBellows(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, T); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); S.place('load', END, true); ready = true; wait = HOLD.last - HOLD.first; want = `load|${END}`; fig.classList.add('is-ready'); mark(); label(); kick();
       fig.bellows = { scene: S, show, pause() { tour = run = false; label(); }, quiet() { tour = false; label(); }, get done() { return S.done; }, get step() { return S.step; },
         advance(seconds) { frozen = true; cancelAnimationFrame(raf); raf = 0; for (let t = 0; t < seconds; t += 1 / 30) tick(1 / 30); } }; // pictures at an exact time
     } catch (e) { if (!dead) { console.warn('bellows:', e); fig.classList.remove('is-live'); fig.classList.add('is-still'); } }

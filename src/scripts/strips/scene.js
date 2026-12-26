@@ -8,7 +8,7 @@ import { createContact } from '../printcell/contact.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { TOP } from '../woodbend/data.js';
 import { clearBox, clipShapes, lineKit, lit, MAPLE, sideLight, squared, surface } from '../woodbend/parts.js';
-import { BOX, CHANGES, flight, LONG, ORDER, PLACE, PLAN, pose, soft, SPOTS, THICK, tip, WIDE } from './course.js';
+import { BOX, CHANGES, flight, GONE, LIFT, LONG, ORDER, PLACE, PLAN, pose, soft, SPOTS, THICK, tip, WIDE } from './course.js';
 
 const HOME = -1.2, BLUE = 0xa3c8ff, PALE = 0x8b93a1, HALF = WIDE / 2, SPAN = 560;
 // One strip is bent in the vertex shader: along it a circular arc of the exact radius, so that its length stays the same. position: mm along it, mm across it,
@@ -88,9 +88,9 @@ export function createStripScene(canvas, quality) {
 
   const api = {
     stage,
-    /** s: place on the bar of states; all: the floor plan instead, `spread` seconds after the strips started to move there; pick: the chosen strip; chosen: chosen changes; arc, ring: how much of their circles is drawn; dt: s for the mist */
-    frame(dt, { s = 0, all = false, spread = 0, pick = 0, chosen = [], arc = 1, ring = 1, air: blow = 0 } = {}) {
-      const p = pose(s), away = all ? soft(spread / 0.7) : 0, fly = all ? soft((spread - 0.1) / 2.3) : 0; strain.all = all; strain.spread = spread; strain.chosen = chosen;
+    /** s: place on the bar of states; leg: the way the strips are on; all: the floor plan instead, `spread` seconds after the strips started to move there; pick: the chosen strip; chosen: chosen changes; arc, ring: how much of their circles is drawn; dt: s for the mist */
+    frame(dt, { s = 0, leg, all = false, spread = 0, pick = 0, chosen = [], arc = 1, ring = 1, air: blow = 0 } = {}) {
+      const p = pose(s, leg), away = all ? soft(spread / LIFT) : 0, fly = all ? soft(spread / 1.8) : 0; strain.all = all; strain.spread = spread; strain.chosen = chosen;
       // strips
       if (!all) { p.k.forEach((k, i) => { strain.k[i] = k; strips.put(i, PLACE[i], 0, TOP, 1, k, THICK[i], i + 1.3, p.wet[i]); }); strips.done(6); } else {
         ORDER.forEach((n, j) => {
@@ -98,7 +98,7 @@ export function createStripScene(canvas, quality) {
           strips.put(j, lerp(x0, x1, e), lerp(0, y1, e), lerp(TOP, 0, e) + 58 * Math.sin(Math.PI * e), held ? 1 : clamp(j < 6 ? 1 : q.u / 0.12), held ? p.k[j] * (1 - away) : c.dk * q.bend, j < 6 ? lerp(THICK[j], c.t, e) : c.t, SEED[j], held ? p.wet[j] * (1 - away) : chosen.includes(n) ? 0 : -0.36 * ring); // the others step back a little while some are marked
         }); strips.done(COUNT);
       }
-      const sink = all ? soft((spread - 2.7) / 0.8) : 0; clamps.position.z = -44 * sink; clamps.visible = sink < 1;
+      const sink = all ? soft((spread - GONE - 0.1) / 0.6) : 0; clamps.position.z = -44 * sink; clamps.visible = sink < 1;
       // the farthest positions stay as soon as the strip has left them
       G.row.g.visible = away < 1; if (away < 1) { for (let i = 0; i < 6; i++) [p.left[i], p.right[i]].forEach((k, q) => trace.put(i * 2 + q, PLACE[i], 0, TOP, 1, k, THICK[i], 0, (1 - away) * smooth((Math.abs(tip(k) - tip(p.k[i])) - 3) / 9))); trace.done(); straight.forEach((l) => l.show(1 - away)); }
       // box, mist, sheet

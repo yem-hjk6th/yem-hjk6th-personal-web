@@ -1,55 +1,56 @@
 // Steps, slider and labels of the panel figure: printing, space to grow, growth over four weeks.
 import { clamp, loadPack, smooth } from '../printcell/pack.js';
 
-const TOUR = { last: 900, turn: 280, lift: 2.6, fill: 4.6, rest: { print: 0.4, space: 3.4, growth: 4 }, weeks: 19 }; // mm of strand, seconds
+const TOUR = { first: [150, 280], last: 270, lift: 1.3, gold: 0.4, fill: 1.5, weeks: 3.8, out: [1.5, 3.9], rest: { print: 0.25, space: 3, growth: 0.9 } }; // mm of strand, seconds; out: the weeks in which the camera moves back. Each step takes 5 s, the round 15
 export function mountPanel(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const W = JSON.parse(fig.dataset.words), box = $('.stage'), canvas = $('.stage canvas'), play = $('[data-act="play"]'), zoom = $('[data-act="zoom"]'), note = $('[data-out="note"]'), slide = $('.dial input'), ghost = $('.ghost'), steps = all('[data-step]'), tags = all('[data-tag]'), dt_ = $('[data-out="name"]'), dd = $('[data-out="value"]'), scales = all('[data-scale]');
-  let P = null, tour = !rm.matches, run = !rm.matches, raf = 0, last = 0, vis = false, dead = false, awake = false, slow = 0, clock = 0, frozen = false, manual = null, shown = '', seen = '', farNow = 0;
+  let P = null, tour = !rm.matches, run = !rm.matches, raf = 0, last = 0, vis = false, dead = false, awake = false, slow = 0, clock = 0, frozen = false, manual = null, shown = '', seen = '', farNow = 0, way = [0, 1, 0];
   const still = () => !run;
 
-  // ---- the print lasts too long to be shown in full: first strand on the mesh, end of layer 2 and start of layer 3, end of layer 4; a short dissolve joins the pieces
-  let plan = []; const pieces = (s) => { const n = P.S.len, half = n / 2, end = [n - TOUR.last, n]; return s === undefined ? [[150, 480], [half - TOUR.turn, half + TOUR.turn], end] : s < n - TOUR.last - 460 ? [[s, s + 460], end] : [[s, n]]; };
+  // ---- the print lasts too long to be shown in full: first strand on the mesh, end of layer 4; a short dissolve joins the pieces
+  let plan = []; const pieces = (s) => { const n = P.S.len, end = [n - TOUR.last, n]; return s === undefined ? [TOUR.first, end] : s < n - TOUR.last - 180 ? [[s, s + 180], end] : [[s, n]]; };
   function melt(duration) { P.stage.render(); ghost.width = canvas.width; ghost.height = canvas.height; ghost.getContext('2d').drawImage(canvas, 0, 0); ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing: 'ease-in-out' }); } // the last picture fades out over the new one
-  function skip() { melt(500); plan.shift(); P.S.s = plan[0][0]; P.cut(); }
+  function skip() { melt(400); plan.shift(); P.S.s = plan[0][0]; P.cut(); farNow = manual ?? auto(); }
 
-  // ---- one step of the story at a given time after its start; the camera distance follows the story unless the visitor chose it
-  const auto = () => { const S = P.S; if (S.step === 'print') return smooth((S.s - (S.len - TOUR.last * 0.95)) / (TOUR.last * 0.95)); if (S.step === 'growth') return smooth((S.week - 2.7) / 1.15); return 0; };
+  // ---- one step of the story at a given time after its start; the camera distance follows the story unless the visitor chose it. way: the camera moves back once, from this millimeter or week to that one; at its start it stands so far out already
+  const auto = () => { const S = P.S, x = S.step === 'print' ? S.s : S.week, [a, b, f] = way; return S.step === 'space' || x < a ? 0 : f + (1 - f) * smooth((x - a) / (b - a)); };
   const done = () => { const S = P.S; return S.step === 'print' ? S.s >= S.len && S.park >= 1 : S.step === 'space' ? S.gold >= 1 : S.week >= 4; };
   function move(dt) {
     const S = P.S; clock += dt;
-    if (S.step === 'print') { if (S.s < S.len) { S.s = Math.min(plan[0][1], S.s + S.SPEED * dt); if (plan.length > 1 && S.s >= plan[0][1]) skip(); } else S.park = Math.min(1, S.park + dt / TOUR.lift); }
-    else if (S.step === 'space') { if (clock > 1.1) S.gold = Math.min(1, S.gold + dt / TOUR.fill); S.park = 1; }
-    else { S.park = 1; if (clock > 1 && P.ready) S.week = Math.min(4, S.week + (4 / TOUR.weeks) * dt); }
+    if (S.s >= S.len) S.park = Math.min(1, S.park + dt / TOUR.lift); // the strand is laid: the arm leaves, also while the camera is on its way to the next step
+    if (S.step === 'print') { if (S.s < S.len) { S.s = Math.min(plan[0][1], S.s + S.SPEED * dt); if (plan.length > 1 && S.s >= plan[0][1]) skip(); } }
+    else if (S.step === 'space') { if (clock > TOUR.gold) S.gold = Math.min(1, S.gold + dt / TOUR.fill); }
+    else if (P.ready) S.week = Math.min(4, S.week + (4 / TOUR.weeks) * dt);
   }
   function go(step, settle = false) {
-    const S = P.S, was = S.step; if (!settle && was !== step && (step === 'print' || was === 'growth')) melt(400); S.step = step; clock = 0; manual = null; if (was !== step) { P.stage.leave(step === 'growth' ? 2.6 : 2); P.stage.user.az = P.stage.user.el = 0; }
-    if (step === 'print') { plan = pieces(); S.s = plan[0][0]; P.cut(); S.park = 0; S.week = 0; S.gold = 0; } else { S.s = S.len; S.park = settle || was !== 'print' ? 1 : S.park; S.week = 0; if (step === 'space') S.gold = 0; }
-    if (settle) { if (step === 'space') S.gold = 1; if (step === 'growth') S.week = 3; if (step === 'print') { S.s = S.len - TOUR.last * 0.7; plan = pieces(S.s); } }
+    const S = P.S, was = S.step, fly = !settle && was === 'print' && step === 'space'; if (!settle && was !== step && !fly) melt(450); S.step = step; clock = 0; manual = null; if (was !== step) { if (fly) P.stage.leave(1.5); else P.cut(); P.stage.user.az = P.stage.user.el = 0; } // from the print to the samples in front of it the camera flies, all other steps dissolve
+    if (step === 'print') { plan = pieces(); S.s = plan[0][0]; way = [S.len - TOUR.last, S.len, 0.35]; P.cut(); S.park = 0; S.week = 0; S.gold = 0; } else { S.s = S.len; S.park = settle || was !== 'print' ? 1 : S.park; S.week = 0; way = [...TOUR.out, 0]; S.sink = settle ? null : 0; if (step === 'space') S.gold = 0; }
+    if (settle) { if (step === 'space') S.gold = 1; if (step === 'growth') { S.week = 3; way = [3, 3.9, 0.16865]; } if (step === 'print') { S.s = S.len - 630; plan = pieces(S.s); way = [S.s, S.len, 0.1713]; } }
     farNow = auto();
   }
 
   // ---- words, numbers, slider
   const place = (el, p, a) => { el.style.opacity = a; if (a) el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,0)`; };
   function words() {
-    const S = P.S, st = S.step, wk = Math.min(4, Math.floor(S.week + 0.02)), k = `${st}|${wk}|${tour}`; if (k !== seen) { seen = k; steps.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === st))); note.textContent = st === 'growth' ? W.weeks[wk] : W.steps[st].text; fig.dataset.at = st; scales.forEach((e) => { e.hidden = e.dataset.scale !== (st === 'growth' ? st : 'print'); }); slide.disabled = st === 'space'; slide.setAttribute('aria-label', st === 'growth' ? W.week : W.layer); }
+    const S = P.S, st = S.step, wk = Math.min(4, Math.floor(S.week + 0.02)), live = run && (tour || !done()), k = `${st}|${wk}|${live}`; if (k !== seen) { seen = k; steps.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === st))); note.textContent = st === 'growth' && !live ? W.weeks[wk] : W.steps[st].text; /* the weeks pass faster than their notes can be read: these stand once the figure stops */ fig.dataset.at = st; scales.forEach((e) => { e.hidden = e.dataset.scale !== (st === 'growth' ? st : 'print'); }); slide.disabled = st === 'space'; slide.setAttribute('aria-label', st === 'growth' ? W.week : W.layer); }
     const v = st === 'growth' ? S.week / 4 : st === 'print' ? S.s / S.len : 0; if (document.activeElement !== slide || tour || !pressed) slide.value = Math.round(v * 1000); fig.style.setProperty('--at', v.toFixed(4));
     const text = st === 'growth' ? `${W.week}|${S.week.toFixed(1).replace('.0', '')}` : st === 'print' ? `${W.layer}|${S.layer + 1} ${W.of} 4` : '|'; if (text !== shown) { shown = text; const [a, b] = text.split('|'); dt_.textContent = a; dd.textContent = b; slide.setAttribute('aria-valuetext', `${a} ${b}`); }
     if (zoom) zoom.textContent = farNow > 0.5 ? W.close : W.whole;
   }
   const v3 = { x: 0, y: 0, z: 0 };
   function labels() {
-    const S = P.S, on_ = S.step === 'space' && !P.stage.blending ? 1 : 0;
+    const S = P.S, on_ = S.step === 'space' && (clock > 1.3 || !P.stage.blending) ? 1 : 0; // as soon as all three stand in the picture
     P.samples.forEach((t, i) => { const el = tags[i], q = t.group.position; v3.x = q.x + 57; v3.y = q.y; v3.z = q.z - 5; place(el, P.project(v3), on_); el.classList.toggle('is-full', S.gold >= 1); });
   }
   const label = () => { play.textContent = run && (tour || !done()) ? W.pause : W.play; };
 
   function tick(dt) {
-    const S = P.S, wait = run && hold > 0; if (wait) hold -= dt; if (run && !wait) { move(dt); if (tour && done()) { rest += dt; if (rest > TOUR.rest[S.step]) { rest = 0; const o = P.STEPS; go(o[(o.indexOf(S.step) + 1) % o.length]); } } else rest = 0; }
+    const S = P.S, wait = run && hold > 0; if (wait) hold -= dt; if (run && !wait) { move(dt); if (tour && (S.step === 'print' ? S.s >= S.len : done())) { rest += dt; if (rest > TOUR.rest[S.step]) { rest = 0; const o = P.STEPS; go(o[(o.indexOf(S.step) + 1) % o.length]); } } else rest = 0; }
     const u = P.stage.user, goal = manual ?? auto(); u.zoom += (1 - u.zoom) * (still() ? 1 : wait ? 0 : 1 - Math.exp(-dt * 1.4)); // on narrow screens the figure starts as large as the still picture
     farNow += (goal - farNow) * (still() ? 1 : 1 - Math.exp(-dt * (manual === null ? 9 : 2.4))); P.far = farNow; P.frame(dt, { drift: run ? 1 : 0 }); words(); labels(); label();
   }
-  let rest = 0, pressed = false, hold = 0.45; // nothing moves while the still picture fades out
+  let rest = 0, pressed = false, hold = 0.35; // nothing moves while the still picture fades out
   function frame(now) {
     raf = 0; if (!vis || dead || !awake) { last = 0; return; } const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; if (last && now - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = now;
     tick(dt); if (slow > 40) { slow = 0; P.stage.calmer(); } if (run || P.busy || !P.ready || Math.abs((manual ?? auto()) - farNow) > 1e-3 || Math.abs(P.stage.user.vaz) + Math.abs(P.stage.user.vel) > 0.002) kick();
@@ -68,7 +69,7 @@ export function mountPanel(fig) {
   if (zoom) on(zoom, 'click', () => { if (!P) return; tour = false; manual = farNow > 0.5 ? 0 : 1; if (still()) farNow = manual; label(); kick(); });
   steps.forEach((b) => on(b, 'click', () => { if (!P) return; tour = false; go(b.dataset.step, rm.matches && !run); if (!rm.matches) run = true; label(); kick(); }));
   on(slide, 'pointerdown', () => { pressed = true; }); for (const e of ['pointerup', 'pointercancel', 'blur']) on(slide, e, () => { pressed = false; });
-  on(slide, 'input', () => { if (!P) return; const v = +slide.value / 1000, S = P.S; tour = run = false; if (S.step === 'growth') { if (manual === null) manual = farNow > 0.5 ? 1 : 0; S.week = v * 4; } else if (S.step === 'print') { S.s = Math.max(1, v * S.len); plan = pieces(S.s); S.park = 0; if (manual === null) manual = 0.55; } label(); kick(); });
+  on(slide, 'input', () => { if (!P) return; const v = +slide.value / 1000, S = P.S; tour = run = false; if (S.step === 'growth') { if (manual === null) manual = farNow > 0.5 ? 1 : 0; S.week = v * 4; S.sink = null; } else if (S.step === 'print') { S.s = Math.max(1, v * S.len); plan = pieces(S.s); S.park = 0; if (manual === null) manual = 0.55; } label(); kick(); });
   let held = null; on(canvas, 'pointerdown', (e) => { if (!P || e.button) return; canvas.setPointerCapture(e.pointerId); held = [e.clientX, e.clientY]; P.stage.user.held = true; });
   on(canvas, 'pointermove', (e) => { if (!held) return; const dx = e.clientX - held[0], dy = e.clientY - held[1], u = P.stage.user, el = P.view.el; held = [e.clientX, e.clientY]; if (Math.abs(dx) + Math.abs(dy) > 1 && tour) { tour = false; label(); } u.az = clamp(u.az - dx * 0.006, -1.5, 1.5); u.el = clamp(u.el + dy * 0.004, 0.14 - el, 1.45 - el); u.vaz = -dx * 0.1; u.vel = dy * 0.06; kick(); });
   const up = () => { held = null; if (P) P.stage.user.held = false; }; on(canvas, 'pointerup', up); on(canvas, 'pointercancel', up);

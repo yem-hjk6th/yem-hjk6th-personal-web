@@ -2,21 +2,24 @@
 import { clamp, loadPack } from '../printcell/pack.js';
 
 // The story: both finished parts, then both prints at the same time, with a near look when they come to the shoulder, then the finished shoulder of both from near, and back. It never runs backward: the picture goes dark for a moment and begins again.
-const STAND = 3.4, DARK = 0.3, LIGHT = 0.45, LEAVE = 1.3, PUSH = 2, NEAR = 3.6, BACK = 1.8;
+// Each picture of it lasts three to five seconds.
+const STAND = 0.5, DARK = 0.25, LIGHT = 0.35, LEAVE = 1, PUSH = 1.1, NEAR = 3.1, BACK = 1.1;
 const ramp = (x, a, b) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); }, mix = (a, b, u) => a + (b - a) * u;
 // At REAL laps per second the nozzle moves as fast as in a real print, 70 to 130 mm/s. Where the picture shows the whole print and runs faster, it says so: time-lapse.
 const REAL = 0.34;
-const STEP = [29.25, 30.95]; // laps: the high side of the flat print has nothing under it; the camera is near from the one to the other, for one and a half rounds of the nozzle
-/** laps of the flat print per second: real pace where the nozzle first tilts and where the high side hangs, a time-lapse where both only grow; `from`: the lap the picture begins with */
+const STEP = [29.25, 30.45]; // laps: the high side of the flat print has nothing under it; the camera is near from the one to the other, for a little more than one round of the nozzle
+/** rounds of the nozzles per second: real pace where the high side hangs and where the arm is seen, a time-lapse where both only grow; `from`: the round the picture begins with.
+ *  `leaps`: to come to the rim in time, the time-lapse leaves out whole layers, never a part of a round: at each of these rounds the flat and the curved print go on one layer higher. The nozzles are upright there, on the straight side of the wall, so a layer more is only a step of 3 mm up. */
 const PRINTS = {
-  both: { from: 15.4, speed: (f) => mix(mix(mix(REAL, 1.4, ramp(f, 16.85, 17.7)), REAL, ramp(f, 27.4, 28.9)), 1.4, ramp(f, 30.95, 32.4)) },
-  close: { from: 24, speed: () => 0.6 },
-  robot: { from: 21, speed: (f) => mix(REAL, 0.9, ramp(f, 23, 24)) },
+  both: { from: 24.6, speed: (x) => mix(mix(1.4, REAL, ramp(x, 28.2, 29.2)), 1.5, ramp(x, STEP[1], 31.45)), leaps: [[30.75, 31.75, 32.75, 33.75, 34.6], [30.7, 30.8, 31.65, 31.75, 31.85, 32.7, 32.8, 33.3, 33.75, 34.2, 34.6]] },
+  close: { from: 28.85, speed: (x) => mix(0.6, 1, ramp(x, 31, 32.5)) },
+  robot: { from: 27.7, speed: (x) => mix(REAL, 0.9, ramp(x, 28.5, 29.3)), leaps: [[28.75, 29.7, 29.8, 30.7, 30.8, 31.75, 32.6], [28.7, 28.8, 29.65, 29.75, 29.85, 30.65, 30.75, 30.85, 31.2, 31.6, 32, 32.4, 32.75]] },
 };
-function clockOf({ from, speed }, end) { // seconds since the lap `from` <-> lap, with a soft stop at the rim; before `from` the time is negative (the slider goes down to lap 1)
+function clockOf({ from, speed, leaps }, F1, C1, lapC) { // seconds since the round `from` <-> round, with a soft stop at the rim; before `from` the time is negative (the slider goes down to lap 1)
+  const end = F1 - (leaps?.[0].length ?? 0), late = leaps && C1 - end - leaps[1].length, over = (k, x) => leaps[k].filter((a) => a <= x).length; // the last lap of the curved print ends at another angle: there its nozzle comes a little behind the other one
   const N = 1600, d = (end - 1) / N, T = new Float32Array(N + 1); for (let i = 0; i < N; i++) { const f = 1 + (i + 0.5) * d; T[i + 1] = T[i] + d / (speed(f) * Math.max(0.12, Math.sqrt(clamp((end - f) / 0.7)))); }
   const time = (f) => { const x = clamp((f - 1) / d, 0, N), i = Math.min(N - 1, Math.floor(x)); return T[i] + (T[i + 1] - T[i]) * (x - i); }, t0 = time(from);
-  return { from, speed, length: T[N] - t0, when: (f) => time(f) - t0, at(t) { t = clamp(t + t0, 0, T[N]); let a = 0, b = N; while (a < b) { const m = (a + b + 1) >> 1; if (T[m] <= t) a = m; else b = m - 1; } return a >= N ? end : 1 + (a + (t - T[a]) / (T[a + 1] - T[a])) * d; } };
+  return { from, speed, laps: (x) => (leaps ? [x + over(0, x), x + over(1, x) + late * ramp(x, leaps[1][0], end)] : [x, lapC(x)]), length: T[N] - t0, when: (f) => time(f) - t0, at(t) { t = clamp(t + t0, 0, T[N]); let a = 0, b = N; while (a < b) { const m = (a + b + 1) >> 1; if (T[m] <= t) a = m; else b = m - 1; } return a >= N ? end : 1 + (a + (t - T[a]) / (T[a + 1] - T[a])) * d; } };
 }
 
 export function mountLayerPrint(fig) {
@@ -24,15 +27,16 @@ export function mountLayerPrint(fig) {
   const ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage canvas'), play = $('[data-act="play"]'), slider = $('input[type="range"]'), full = $('[data-act="full"]'), views = all('[data-view]'), names = all('[data-name]'), notes = all('[data-note]'), counts = all('.count'), numbers = all('[data-count]'), lapses = all('[data-lapse]'), feed = $('.feed'), mark = $('.mark'), plumb = $('.plumb'), tilt = $('.tilt'), angle = $('[data-tilt]'), veil = $('.veil');
   // kind: tour (until the visitor chooses), both, close or robot; part: pair (both finished), print, near (camera on the shoulder and back), done (finished, seen where they were printed);
+  // round: of the nozzles; f and c: laps of the flat and of the curved print; whole: every lap is printed (the visitor has chosen the moment), none is left out
   // site: how the two parts stand (pair: near each other; print: with room for the heads; robot). It changes only in the dark, or while the camera is so near that nobody can see it.
-  let C = null, clocks = null, kind = rm.matches ? 'both' : 'tour', part = 'pair', site = 'pair', t = 0, since = 9, playing = !rm.matches, close = 0, goal = 0, shot = 'close', out = 1, f = 0, want = null, dip = null, raf = 0, last = 0, vis = false, dead = false, slow = 0;
+  let C = null, clocks = null, kind = rm.matches ? 'both' : 'tour', part = 'pair', site = 'pair', t = 0, since = 9, playing = !rm.matches, close = 0, goal = 0, shot = 'close', out = 1, round = 0, f = 0, c = 0, want = null, whole = false, dip = null, raf = 0, last = 0, vis = false, dead = false, slow = 0;
 
   async function load() {
     try {
       const [{ createScene }, model, data] = await Promise.all([import('./scene.js'), loadPack(fig.dataset.model, signal), loadPack(fig.dataset.path, signal)]);
       if (dead) return;
       const phone = matchMedia('(max-width: 40rem)').matches; C = createScene({ canvas, model, data, quality: phone ? { dpr: 1.75, shadow: 1024, every: 2 } : { dpr: 2, shadow: 2048, every: 1 } });
-      clocks = Object.fromEntries(Object.entries(PRINTS).map(([k, p]) => [k, clockOf(p, C.F1)])); f = C.F1; slider.max = C.F1.toFixed(2); size(); await C.warm(); if (dead) { C.dispose(); return; }
+      clocks = Object.fromEntries(Object.entries(PRINTS).map(([k, p]) => [k, [p, { ...p, leaps: null }].map((q) => clockOf(q, C.F1, C.C1, C.lapC))])); f = C.F1; c = C.C1; slider.max = C.F1.toFixed(2); size(); await C.warm(); if (dead) { C.dispose(); return; }
       draw(); label(); fig.classList.add('is-live');
       fig.layerPrint = { C, hold: false, advance, draw, play: start, pause() { playing = false; label(); }, view: choose, seek, at, get length() { return lengths('tour').reduce((a, [, n]) => a + n, 0); }, get state() { return { kind, part, site, t, f, close, out, playing, veil: dark() }; } }; // used by the picture and page tests
       kick();
@@ -41,14 +45,14 @@ export function mountLayerPrint(fig) {
 
   // ---- the parts of each story and their length in seconds
   const LOOK = LEAVE * 0.3; // the camera sets off while the heads are still leaving
-  const clock = () => clocks[kind === 'tour' ? 'both' : kind], lengths = (k) => ({ tour: [['pair', STAND + DARK], ['print', clocks.both.length], ['near', LOOK + PUSH + NEAR + BACK]], both: [['pair', STAND + DARK], ['print', clocks.both.length], ['done', LEAVE + 1.2 + DARK]], close: [['print', clocks.close.length], ['done', LEAVE + 5 + DARK]], robot: [['print', clocks.robot.length], ['done', 3 + DARK]] })[k];
+  const clock = (k = kind) => clocks[k === 'tour' ? 'both' : k][+whole], lengths = (k) => [...(k === 'tour' || k === 'both' ? [['pair', STAND + DARK]] : []), ['print', clock(k).length], { tour: ['near', LOOK + PUSH + NEAR + BACK], both: ['done', LEAVE + 0.8 + DARK], close: ['done', LEAVE + 3 + DARK], robot: ['done', 1.2 + DARK] }[k]];
   const total = () => lengths(kind).find(([n]) => n === part)?.[1] ?? 1e9;
-  function next(rest) { const L = lengths(kind), was = part; part = L[(L.findIndex(([n]) => n === part) + 1) % L.length][0]; t = rest; since = was === 'near' || part === 'near' || part === 'done' ? 9 : rest; if (kind !== 'robot' && part !== 'near' && part !== 'done') site = part; }
+  function next(rest) { const L = lengths(kind), was = part; whole = false; part = L[(L.findIndex(([n]) => n === part) + 1) % L.length][0]; t = rest; since = was === 'near' || part === 'near' || part === 'done' ? 9 : rest; if (kind !== 'robot' && part !== 'near' && part !== 'done') site = part; }
   function pose() { // what the clock says
-    if (part === 'print') { f = want ?? clock().at(t); out = 0; } else { f = C.F1; out = part === 'pair' ? 1 : kind === 'robot' ? 0 : clamp(t / LEAVE); }
+    if (part === 'print') { round = want ?? clock().at(t); [f, c] = clock().laps(round); out = 0; } else { f = C.F1; c = C.C1; out = part === 'pair' ? 1 : kind === 'robot' ? 0 : clamp(t / LEAVE); }
     if (close <= 0) shot = part === 'print' && kind !== 'close' ? 'step' : 'close';
-    if (kind !== 'tour') return; const [a, c] = part === 'near' ? [LOOK, LOOK + PUSH + NEAR] : part === 'print' ? [clock().when(STEP[0]) - PUSH, clock().when(STEP[1])] : [1e9, 1e9]; // the camera sets off, and goes back
-    close = t < c ? clamp((t - a) / PUSH) : 1 - clamp((t - c) / BACK); goal = Number(t > a && t < c); if (part === 'near') site = t > a + PUSH + 0.5 ? 'pair' : 'print';
+    if (kind !== 'tour') return; const [a, b] = part === 'near' ? [LOOK, LOOK + PUSH + NEAR] : part === 'print' ? [clock().when(STEP[0]) - PUSH, clock().when(STEP[1])] : [1e9, 1e9]; // the camera sets off, and goes back
+    close = t < b ? clamp((t - a) / PUSH) : 1 - clamp((t - b) / BACK); goal = Number(t > a && t < b); if (part === 'near') site = t > a + PUSH + 0.5 ? 'pair' : 'print';
   }
   function dark() { // 0 .. 1: the picture goes dark before it begins again
     const a = part === 'pair' || part === 'done' ? clamp((t - (total() - DARK)) / DARK) : 0, b = 1 - clamp(since / LIGHT);
@@ -65,7 +69,7 @@ export function mountLayerPrint(fig) {
   const put = (el, k, v) => { if (el.style[k] !== v) el.style[k] = v; }, fade = (el, v) => { const s = v < 0.004 ? '0' : v.toFixed(2); put(el, 'opacity', s); put(el, 'visibility', s === '0' ? 'hidden' : 'visible'); };
   const count = (k, u) => `${words.layer} ${Math.max(1, Math.ceil(u - 0.001))} ${words.of} ${C.layers[k]}`;
   function draw() {
-    const u = [f, C.lapC(f)], tall = C.upright, printing = part === 'print', robot = site === 'robot', fast = printing && playing ? clamp((clock().speed(f) / REAL - 1.2) / 0.6) : 0; const from = close > 0.5 ? shot : 'far'; if (fig.dataset.site !== site) fig.dataset.site = site; if (fig.dataset.from !== from) fig.dataset.from = from; C.show({ f, place: site, close, shot, out }); C.render();
+    const u = [f, c], tall = C.upright, printing = part === 'print', robot = site === 'robot', fast = printing && playing ? clamp((clock().speed(round) / REAL - 1.2) / 0.6) : 0; const from = close > 0.5 ? shot : 'far'; if (fig.dataset.site !== site) fig.dataset.site = site; if (fig.dataset.from !== from) fig.dataset.from = from; C.show({ f, c, place: site, close, shot, out }); C.render();
     const far = robot ? 0 : 1 - ramp(close, 0, 0.16), near = robot ? 0 : ramp(close, 0.7, 1), run = printing ? 1 : part === 'pair' ? 0 : 1 - ramp(t, 0, 0.5), [w, h] = C.S.size;
     names.forEach((el, k) => { fade(el, robot ? k : far); if (!tall && !robot) put(el, 'left', `${((C.spot(C.zero, k)[0] / w) * 100).toFixed(2)}%`); else if (el.style.left) el.style.left = ''; fade(counts[k], robot ? k : run); fade(lapses[k], robot ? k * fast : fast); const n = count(k, u[k]); if (numbers[k].textContent !== n) numbers[k].textContent = n; }); // the arm prints the curved part
     notes.forEach((el, k) => { fade(el, near); const n = shot === 'step' ? count(k, u[k]) : words[`${el.dataset.note}_note`], s = el.querySelector('span'); if (near > 0 && s.textContent !== n) s.textContent = n; }); fade(feed, run);
@@ -81,16 +85,16 @@ export function mountLayerPrint(fig) {
   function choose(v) { // both parts, the shoulder of both, or the whole arm
     if (!C) return; const now = kind === 'robot' ? 'robot' : goal > 0.5 ? 'close' : 'both';
     if (v === 'both' && now === 'robot') jump(() => { kind = 'both'; part = site = 'pair'; t = 0; want = null; close = goal = 0; });
-    else if (v === 'both') { const print = part === 'print'; kind = 'both'; goal = 0; if (print) t = clocks.both.when(f); else { if (close >= 1) site = 'pair'; t = site === 'pair' ? 0 : out * LEAVE; part = site === 'pair' ? 'pair' : 'done'; } }
+    else if (v === 'both') { const print = part === 'print'; if (print && kind === 'close') { whole = true; t = clock('both').when(f); } kind = 'both'; goal = 0; if (!print) { if (close >= 1) site = 'pair'; t = site === 'pair' ? -BACK * close : out * LEAVE; part = site === 'pair' ? 'pair' : 'done'; } }
     else if (v === 'close') { const see = () => { kind = 'close'; part = 'done'; t = LEAVE; want = null; goal = 1; playing = false; label(); }; if (part !== 'print' && out >= 1 && now !== 'robot') see(); else if (now !== 'close' || kind === 'tour') jump(() => { see(); site = 'pair'; close = 1; shot = 'close'; }); } // the finished shoulder, at once; Play then prints it, seen from near
-    else if (now !== 'robot') jump(() => { kind = site = 'robot'; part = 'print'; t = 0; want = null; close = goal = 0; playing = true; label(); });
+    else if (now !== 'robot') jump(() => { kind = site = 'robot'; part = 'print'; t = 0; want = null; whole = false; close = goal = 0; playing = true; label(); });
     kick();
   }
-  function seek(x) { // the slider: any moment of the print, in the view that is on
-    if (!C) return; playing = false; label(); const go = () => { if (kind === 'tour') kind = 'both'; if (kind !== 'robot') site = 'print'; part = 'print'; want = x; t = clock().when(x); }; if (part === 'print' && kind !== 'tour') go(); else if (part === 'print') { go(); goal = 0; } else if (dip?.fn) dip.fn = go; else jump(go); kick();
+  function seek(to) { // the slider: any moment of the print, in the view that is on
+    if (!C) return; playing = false; label(); const go = () => { if (kind === 'tour') kind = 'both'; if (kind !== 'robot') site = 'print'; part = 'print'; whole = true; want = to; t = clock().when(to); }; if (part === 'print' && kind !== 'tour') go(); else if (part === 'print') { go(); goal = 0; } else if (dip?.fn) dip.fn = go; else jump(go); kick();
   }
-  function start() { want = null; playing = true; label(); if (part !== 'print' && kind !== 'tour') jump(() => { part = 'print'; t = 0; if (kind !== 'robot') site = 'print'; }); kick(); }
-  function at(x) { kind = 'tour'; want = dip = null; since = 9; const L = lengths('tour'); let i = 0; while (i < L.length - 1 && x >= L[i][1]) { x -= L[i][1]; i++; } part = L[i][0]; t = x; shot = part === 'print' ? 'step' : 'close'; if (part === 'print') since = x; if (part !== 'near') site = part; pose(); draw(); }
+  function start() { want = null; playing = true; label(); if (part !== 'print' && kind !== 'tour') jump(() => { part = 'print'; t = 0; whole = false; if (kind !== 'robot') site = 'print'; }); kick(); }
+  function at(s) { kind = 'tour'; want = dip = null; whole = false; since = 9; const L = lengths('tour'); let i = 0; while (i < L.length - 1 && s >= L[i][1]) { s -= L[i][1]; i++; } part = L[i][0]; t = s; shot = part === 'print' ? 'step' : 'close'; if (part === 'print') since = s; if (part !== 'near') site = part; pose(); draw(); }
 
   function frame(now) {
     raf = 0; if (!vis || dead || !fig.layerPrint || fig.layerPrint.hold) { last = 0; return; } // the handle is the last thing made

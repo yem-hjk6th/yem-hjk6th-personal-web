@@ -1,5 +1,5 @@
 // Views, slider, play button, words and labels of the stereo print. The points come with the first look at the figure.
-// The steps play in turn, in the order of their buttons. Camera and robot: all pictures in the axes of the camera, then each one moved by the robot's position at that moment.
+// The steps play in turn, in the order of their buttons, four to five seconds each, with one short sentence; a step that the visitor chose stays longer and has its full text. Camera and robot: all pictures in the axes of the camera, then each one moved by the robot's position at that moment.
 // The print: one step per layer, always the picture with the nozzle at the back. Picture to points: one picture, its pixels travel to their measured distance.
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { dipper, reserve, run } from '../stairbuild/figure.js';
@@ -11,13 +11,13 @@ const LOOK = { // wide and narrow stage
 }, DIST = 2400, NEAR = 105, FAR = 640; // mm; NEAR, FAR: the picture in front of the lens, and the farthest point
 LOOK.robot = LOOK.print;
 const ROOM = { print: [[104, 66, 44, 44], [84, 8, 40, 14]], shot: [[60, 66, 34, 44], [34, 8, 40, 30]] }, EDGE = 8; // px that stay free: left of the print (names), right (full-screen button), top (name of the camera), bottom; wide and narrow stage. EDGE: left of the camera
-const TIME = { print: { hold: 0.4, go: 14, rest: 4.5 }, shot: { hold: 1.4, go: 5.5, rest: 4 }, robot: { hold: 2, go: 4.5, rest: 4 } }, FIRST = 3.2; // s
+const TIME = { print: { hold: 0.2, go: 3.6, rest: 0.6 }, shot: { hold: 0.7, go: 3.1, rest: 0.7 }, robot: { hold: 0.7, go: 2.2, rest: 1.4 } }, FIRST = 3.2, READ = 10, STAY = 6; // s; FIRST: the finished print at the start, with one slow turn; READ: a step that the visitor chose; STAY: after the visitor has turned the view
 
 export function mountStereoPrint(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), W = JSON.parse(fig.dataset.words), canvas = $('.stage canvas'), layers = [canvas, $('.tags')], play = $('[data-act="play"]'), bar = $('[data-act="time"]'), note = $('[data-out="note"]'), now = $('[data-out="now"]'), ends = [...fig.querySelectorAll('.ends span')], views = [...fig.querySelectorAll('[data-view]')], names = views.map((b) => b.dataset.view), tags = Object.fromEntries([...fig.querySelectorAll('.tags span')].map((e) => [e.dataset.tag, { e, w: 0, h: 0, a: 0 }]));
-  let S = null, D = null, view = names[0], x = 1, opening = true, wait = 0, playing = !rm.matches, J = 0, G = 0, sight = 1, spot = null, sway = 0, phase = 0, group = null, w = 0, h = 0, small = false, marked = '', snap = true, last = '', still = 0, first = null, custom = null; // x: 0..1 along the slider; opening: the first step stands at its end before it plays; J: pictures shown, G: their points have grown to full size
+  let S = null, D = null, view = names[0], x = 1, opening = true, wait = 0, playing = !rm.matches, J = 0, G = 0, sight = 1, spot = null, sway = 0, phase = 0, group = null, w = 0, h = 0, small = false, marked = '', snap = true, last = '', still = 0, first = null, custom = null, mine = false; // x: 0..1 along the slider; opening: the first step stands at its end; mine: the visitor chose this step or turned its view; J: pictures shown, G: their points have grown to full size
   const dip = dipper({ style: { set transition(v) { for (const e of layers) e.style.transition = v; }, set opacity(v) { for (const e of layers) e.style.opacity = v; } } }); // picture and labels go dark together
-  const steps = () => D.h.steps.length - 1, shown = () => dip.step || view, label = () => { play.textContent = playing ? W.pause : W.play; };
+  const steps = () => D.h.steps.length - 1, shown = () => dip.step || view, rest = () => (mine ? READ - TIME[view].hold - TIME[view].go : TIME[view].rest), label = () => { play.textContent = playing ? W.pause : W.play; };
 
   // ---- where everything is at the moment x
   function moment() {
@@ -52,13 +52,13 @@ export function mountStereoPrint(fig) {
   // ---- the words
   function say() {
     const k = shown(), v = W.steps[k], print = k === 'print', q = k === view ? x : rm.matches ? 1 : 0, most = print ? steps() : 100, text = print ? W.layer.replace('%', Math.floor(q * steps() + 1e-6) + 1).replace('%', steps() + 1) : q < 0.02 ? v.from : q > 0.98 ? v.to : v.way, set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-    if (k !== marked) { marked = fig.dataset.now = k; views.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === k))); bar.max = most; bar.setAttribute('aria-label', v.slider); set(ends[0], v.from); set(ends[1], v.to); set(note, v.text); }
+    if (k !== marked) { marked = fig.dataset.now = k; views.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === k))); bar.max = most; bar.setAttribute('aria-label', v.slider); set(ends[0], v.from); set(ends[1], v.to); } set(note, playing && !mine ? v.short : v.text);
     set(now, print ? text : ''); if (bar.getAttribute('aria-valuetext') !== text) bar.setAttribute('aria-valuetext', text); const at = String(Math.round(q * most)); if (bar.value !== at) bar.value = at;
   }
 
   function tick(dt) {
     dip.tick(dt); const T = TIME[view], u = S.stage.user;
-    if (playing && !dip.step) { if (view !== 'shot') { phase += dt * 0.42; sway = (LOOK[view][small ? 1 : 0].turn * (1 - Math.cos(phase))) / 2; } if (wait > 0) wait -= dt; else if (x < 1) { x = Math.min(1, x + dt / T.go); if (x === 1) wait = T.rest; } else if (!dip.busy) start(opening ? view : names[(names.indexOf(view) + 1) % names.length], 0); }
+    if (playing && !dip.step) { if (view !== 'shot') { phase += dt * (opening ? 1 : 0.42); sway = (LOOK[view][small ? 1 : 0].turn * (1 - Math.cos(phase))) / 2; } if (wait > 0) wait -= dt; else if (x < 1) { x = Math.min(1, x + dt / T.go); if (x === 1) wait = rest(); } else if (!dip.busy && !u.held) { mine = false; start(names[(names.indexOf(view) + 1) % names.length], 0); } }
     settle(dt); say(); const key = [view, x, w, h, J.toFixed(2), G.toFixed(2), sight.toFixed(2), sway, u.az.toFixed(5), u.el.toFixed(5)].join(); still = key === last ? still + dt : 0; last = key; if (still < 0.3) draw(dt); // a picture that rests is not drawn again
   }
   function start(v, to) { // another view, or the same one from its beginning: through black
@@ -69,16 +69,16 @@ export function mountStereoPrint(fig) {
     make: async (phone, signal) => { const [{ createStereoScene }, { loadPrint }, { Vector3 }] = await Promise.all([import('./scene.js'), import('./data.js'), import('three')]); D = await loadPrint(fig.dataset.file, signal); const s = createStereoScene(canvas, D, { dpr: phone ? 1.75 : 2, near: NEAR, far: FAR }); s.aim = new Vector3(); return s; },
     ready(s) {
       S = s; const n = D.h.steps, foot = [0, 1, 2, 3].flatMap((i) => [[28 * Math.cos(i * 1.571), 28 * Math.sin(i * 1.571), 0]]), tips = (list) => [...foot, ...list.flatMap((i) => { const p = D.tip(n[i]); return [...S.corners(p).map((q) => [...q, 1]), [p[0], p[1], p[2] + 90]]; })]; group = { print: tips([0, 20, 40, 60, steps()]), shot: tips([steps()]) }; // what must be seen: foot of the print, hot end and camera
-      S.resize(...S.stage.size); x = 1; wait = FIRST; label(); settle(Infinity); say(); draw(0); // the finished print stands for a moment, then its story begins
+      S.resize(...S.stage.size); x = 1; wait = FIRST; label(); settle(Infinity); say(); draw(0); // the finished print first, then how it came about
       fig.stereo = { get scene() { return S; }, get x() { return x; }, get view() { return view; }, get playing() { return playing; }, play() { dip.stop(); playing = true; label(); live.kick(); }, pause() { dip.stop(); playing = false; label(); }, advance(dt) { still = 0; for (let t = dt; t > 1e-6; t -= 0.05) tick(Math.min(0.05, t)); },
         at({ view: v = 'print', x: q = 1, layer, look = null } = {}) { playing = false; dip.off(); wait = 0; view = v; x = layer === undefined ? q : (layer - 1) / steps(); custom = look; const a = S.stage.user; a.az = a.el = a.vaz = a.vel = sway = phase = 0; still = 0; label(); settle(Infinity); say(); draw(0); return x; } };
       if (first) { const f = first; first = null; f(); }
     },
-    tick, size(a, b, s) { w = a; h = b; small = s; for (const t of Object.values(tags)) t.w = t.h = 0; S?.resize(a, b); still = 0; reserve(note, names.map((n) => W.steps[n].text)); }, grab() { dip.stop(); still = 0; },
+    tick, size(a, b, s) { w = a; h = b; small = s; for (const t of Object.values(tags)) t.w = t.h = 0; S?.resize(a, b); still = 0; reserve(note, names.map((n) => W.steps[n].text)); }, grab(moved) { dip.stop(); still = 0; if (moved && playing) { mine = true; if (x === 1) wait = Math.max(wait, STAY); } },
   });
   const act = (f) => (...a) => { if (S) f(...a); else first = () => f(...a); };
-  live.on(play, 'click', act(() => { dip.stop(); playing = !playing; if (playing) { if (x === 1) start(view, 0); else wait = 0; } label(); say(); still = 0; live.kick(); }));
-  views.forEach((b) => live.on(b, 'click', act(() => { const v = b.dataset.view; dip.stop(); if (v !== view) { start(v, rm.matches ? 1 : 0); playing = !rm.matches; } label(); say(); still = 0; live.kick(); })));
+  live.on(play, 'click', act(() => { dip.stop(); playing = !playing; mine = false; if (playing) { if (x === 1) start(view, 0); else wait = 0; } label(); say(); still = 0; live.kick(); }));
+  views.forEach((b) => live.on(b, 'click', act(() => { const v = b.dataset.view; dip.stop(); mine = true; if (v !== view) { start(v, rm.matches ? 1 : 0); playing = !rm.matches; } else if (x === 1) wait = rest(); label(); say(); still = 0; live.kick(); })));
   live.on(bar, 'input', act(() => { const q = Number(bar.value) / Number(bar.max); dip.stop(); playing = opening = false; wait = 0; x = q; label(); say(); still = 0; live.kick(); }));
   live.on(document, 'visibilitychange', () => { still = 0; live.kick(); });
   document.fonts?.ready.then(() => { for (const t of Object.values(tags)) t.w = t.h = 0; still = 0; live.kick(); });

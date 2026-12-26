@@ -3,17 +3,14 @@ import { onContext } from '../context.js';
 import { clamp, loadPack } from '../printcell/pack.js';
 import { stand } from '../firstpicture.js';
 
-const TOUR = [ // way, level, class, seconds
-  [0, 5, 'guitar', 3.8], [0, 0, 'guitar', 1.7], [0, 1, 'guitar', 0.75], [0, 2, 'guitar', 0.75], [0, 3, 'guitar', 0.75], [0, 4, 'guitar', 0.95], [0, 5, 'guitar', 3.4],
-  [1, 0, 'car', 1.5], [1, 1, 'car', 0.7], [1, 2, 'car', 0.7], [1, 3, 'car', 0.7], [1, 4, 'car', 0.95], [1, 5, 'car', 3.8],
-  [2, 0, 'monitor', 1.5], [2, 1, 'monitor', 0.8], [2, 2, 'monitor', 0.8], [2, 3, 'monitor', 4.2], [0, 0, 'guitar', 1.4], [0, 3, 'guitar', 0.9],
-];
+// way, level, class, seconds. The first entry is the first picture, the round is the other four: complete shapes and one state for each way. The slider holds the levels between
+const TOUR = [[0, 5, 'guitar', 0.1], [0, 0, 'guitar', 3], [0, 5, 'guitar', 4.2], [1, 5, 'car', 4.2], [2, 3, 'monitor', 4.2]];
 
 export function mountShapeCity(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], W = JSON.parse(fig.dataset.words), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage > canvas'), play = $('[data-act="play"]'), ways = all('[data-way]'), slide = $('input'), level_ = $('[data-out="level"]'), list = $('select'), heads = all('.head'), tags = all('.tag'), read = $('.read');
-  const first = stand();
-  let S = null, D = null, raf = 0, last = 0, vis = false, dead = false, frozen = false, slow = 0, tour = !rm.matches, step = 0, clock = 0, way = 0, level = 5, cls = -1, over = -1, alone = false; const shown = [0, 0];
+  const first = stand(350);
+  let S = null, D = null, raf = 0, last = 0, vis = false, dead = false, frozen = false, slow = 0, tour = !rm.matches, step = 0, clock = 0, way = 0, level = 5, cls = -1, over = -1, alone = false, tagged = -1, under = [false, false]; const shown = [0, 0];
   const state = () => (level ? way * 5 + level : 0), id = (n) => D.classes.indexOf(n), pct = (v) => `${v.toFixed(1)}%`;
 
   function unpack({ head, buf, at }) {
@@ -33,10 +30,11 @@ export function mountShapeCity(fig) {
   const put = (e, x, y) => { e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
   function labels() {
     const c = over >= 0 ? over : cls, [w, H] = S.stage.size, tall = w < H; heads.forEach((e, a) => { const [x, y] = S.head(a); if (tall) put(e, 0, a ? y - 46 : 0); else put(e, x - w / 4, 0); });
-    if (c >= 0) tags.forEach((e, a) => { const hw = e.offsetWidth / 2, hh = e.offsetHeight, top = tall ? (a ? S.head(1)[1] - 8 : 40) : 66; let [x, y] = S.tag(a, c); y -= hh; if (y < top) { [x, y] = S.tag(a, c, true); y += 3; } put(e, clamp(x, hw + 2, w - hw - 2) - hw, Math.min(y, H - hh)); });
+    if (c !== tagged) { tagged = c; under = [false, false]; } // a name that had to go below its block stays there until another class is on show, so it does not jump while the view sways
+    if (c >= 0) tags.forEach((e, a) => { const hw = e.offsetWidth / 2, hh = e.offsetHeight, top = tall ? (a ? S.head(1)[1] - 8 : 40) : 66; let [x, y] = S.tag(a, c); y -= hh; if (under[a] ||= y < top) { [x, y] = S.tag(a, c, true); y += 3; } put(e, clamp(x, hw + 2, w - hw - 2) - hw, Math.min(y, H - hh)); });
   }
   function draw(dt) {
-    if (tour) { clock += dt; if (clock > TOUR[step][3]) { step = (step + 1) % TOUR.length; clock = 0; const [w, l, c] = TOUR[step]; alone = false; apply({ way: w, level: l, cls: id(c) }); } }
+    if (tour) { clock += dt; if (clock > TOUR[step][3]) { step = step % (TOUR.length - 1) + 1; clock = 0; const [w, l, c] = TOUR[step]; alone = false; apply({ way: w, level: l, cls: id(c) }); } }
     S.frame(dt, { drift: rm.matches && !tour ? 0 : 1 }); heads.forEach((e, a) => { const v = D.share(a, state(), -1); shown[a] = Math.abs(v - shown[a]) < 0.05 ? v : shown[a] + (v - shown[a]) * (1 - Math.exp(-dt * 6)); const t = pct(shown[a]), o = e.lastElementChild; if (o.textContent !== t) o.textContent = t; }); labels();
   }
   function frame(t) { raf = 0; if (!vis || dead || !S) { last = 0; return; } const dt = first(last ? Math.min(0.05, (t - last) / 1000) : 0.016); if (last && t - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = t; draw(dt); if (slow > 40) { slow = 0; S.stage.calmer(); } if (tour || !rm.matches || S.moving) kick(); }

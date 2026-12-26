@@ -3,13 +3,13 @@ import { onContext } from '../context.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { stand } from '../firstpicture.js';
 
-const HOLD = [1.5, 3.6, 3.4, 1.7]; // seconds: bent net, pulling, result, going back
+const HOLD = [0.7, 2, 1.7, 0.8], START = 0.6; // seconds: bent net, pulling, result, going back; START: where the first round begins, since the first picture has shown the bent net already
 
 export function mountNets(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], W = JSON.parse(fig.dataset.words), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage > canvas'), slide = $('.pull input'), play = $('[data-act="play"]'), picks = all('[data-pair]'), cells = all('.cell');
-  const first = stand();
-  let S = null, D = null, raf = 0, last = 0, vis = false, dead = false, frozen = false, slow = 0, tour = !rm.matches, clock = 0, t = 0, goal = null, pair = 0, single = false;
+  const first = stand(350);
+  let S = null, D = null, raf = 0, last = 0, vis = false, dead = false, frozen = false, slow = 0, tour = !rm.matches, clock = START, t = 0, goal = null, pair = 0, single = false;
   const cycle = HOLD.reduce((a, b) => a + b, 0), at = (c) => { const [a, b, d] = HOLD; return c < a ? 0 : c < a + b ? smooth((c - a) / b) : c < a + b + d ? 1 : 1 - smooth((c - a - b - d) / HOLD[3]); };
   const dice = (p, v = t) => { const L = p.dice, x = v * (L.length - 1), i = Math.min(L.length - 2, Math.floor(x)); return lerp(L[i], L[i + 1], x - i); };
 
@@ -27,7 +27,7 @@ export function mountNets(fig) {
     try {
       const [{ createBoards }, r] = await Promise.all([import('./scene.js'), fetch(fig.dataset.src, { signal })]); if (!r.ok) throw new Error(`${fig.dataset.src}: ${r.status}`); D = await r.json(); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches;
       S = createBoards(canvas, { dpr: 2, shadow: phone ? 1024 : 2048, fine: !phone }, D); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); numbers(); write(); S.now(); S.frame(0.001, t, pair, 0); fig.classList.add('is-ready'); kick();
-      fig.nets = { scene: S, get state() { return { t, tour, pair, single, clock }; }, /** the first picture, held */ first() { frozen = true; cancelAnimationFrame(raf); raf = 0; clock = 0; pair = 0; t = 0; S.rest(); S.now(); write(); numbers(); S.frame(0, 0, 0, 0); }, advance(s) { frozen = true; cancelAnimationFrame(raf); raf = 0; for (let x = 0; x < s; x += 1 / 30) draw(1 / 30); } };
+      fig.nets = { scene: S, get state() { return { t, tour, pair, single, clock }; }, /** the first picture, held */ first() { frozen = true; cancelAnimationFrame(raf); raf = 0; clock = START; pair = 0; t = 0; S.rest(); S.now(); write(); numbers(); S.frame(0, 0, 0, 0); }, advance(s) { frozen = true; cancelAnimationFrame(raf); raf = 0; for (let x = 0; x < s; x += 1 / 30) draw(1 / 30); } };
     } catch (e) { if (!dead) { console.warn('sketch nets:', e); fig.classList.remove('is-live'); fig.classList.add('is-still'); } }
   }
 

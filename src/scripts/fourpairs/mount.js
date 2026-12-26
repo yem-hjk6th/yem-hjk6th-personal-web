@@ -10,8 +10,9 @@ export function mountFourPairs(fig) {
   const ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage > canvas'), play = $('[data-act="play"]'), slider = $('input[type="range"]'), rateBtn = $('[data-act="rate"]'), full = $('[data-act="full"]'), video = $('video'), band = $('.band canvas'), g = band.getContext('2d'), views = [...fig.querySelectorAll('[data-view]')], tags = [...fig.querySelectorAll('.tag')];
   const out = { w: $('[data-out="w"]'), goal: $('[data-out="goal"]'), v: $('[data-out="v"]'), by: $('[data-out="by"]'), clock: $('[data-out="clock"]'), cam: $('[data-out="cam"]') };
-  const RATES = [1, 2, 4, 8, 16], TOUR = [[0, 'head'], [46, 'top'], [84, 'head'], [146, 'top'], [196, 'head'], [290, 'top']]; // until the visitor takes over, the view changes by itself: [log time, view]
-  let rate = 4, playing = !rm.matches, t = 200, end = 0, wait = 0.5, renew = false, ghost = null, zones = [], gap = [], S4 = null, roll = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, filmT = -1, due = false, H = null;
+  // Until the visitor takes over, the figure plays in shots of about four seconds: [view, seconds, moment of the log]. The camera has arrived before the next corner, and in each shot the reading passes on twice. After the last one the picture cross-fades back to the first.
+  const RATES = [1, 2, 4, 8, 16], TOUR = [['head', 4.35, 200], ['top', 3.9, 217.4], ['head', 4.6, 233], ['top', 3.8, 251.4]];
+  let shot = 0, left = TOUR[0][1], picked = false, cut = false, hold = 0, rate = 4, playing = !rm.matches, t = 200, end = 0, wait = 0.4, renew = false, ghost = null, zones = [], gap = [], S4 = null, roll = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, filmT = -1, due = false, H = null;
 
   async function load() {
     try {
@@ -51,8 +52,8 @@ export function mountFourPairs(fig) {
   }
 
   // ---- clock, readouts
-  function advance(dt) { if (wait > 0) { wait -= dt; return; } t += dt * rate; if (t >= H.tEnd) { t = H.tEnd; end += dt; if (end > 4) renew = true; } else end = 0; }
-  function seek(x) { tour = false; t = clamp(x, H.t0, H.tEnd); end = 0; sync(true); state(true); kick(); }
+  function advance(dt) { if (hold > 0) { hold = !video.duration || (!video.seeking && video.readyState > 1 && Math.abs(filmT - t) < 1) ? 0 : hold - dt; return; } if (wait > 0) { wait -= dt; return; } t += dt * rate; if (t >= H.tEnd) { t = H.tEnd; end += dt; if (end > 2) renew = true; } else end = 0; }
+  function seek(x) { tour = false; t = clamp(x, H.t0, H.tEnd); end = hold = 0; sync(true); state(true); kick(); }
   function state(now) { // numbers change at most eight times a second
     const { S } = S4; shown += 1; if (!now && shown < 8) return; shown = 0;
     const reading = S.mode === 1 && S.w > 0; out.w.textContent = w > 0 ? `${w.toFixed(2)} mm` : '–'; out.w.classList.toggle('is-old', !reading); // at the corners the last reading stays, in gray
@@ -63,13 +64,20 @@ export function mountFourPairs(fig) {
   const label = () => { play.textContent = playing ? words.pause : words.play; rateBtn.textContent = `${rate}×`; views.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === (S4?.view ?? 'head')))); fig.dataset.now = S4?.view ?? 'head'; };
   function show(k) { if (S4.view === k) return; S4.setView(k); label(); kick(); }
   function setView(k) { tour = false; show(k); }
-  function guide() { if (!tour || !playing) return; let k = 'head'; for (const [at, q] of TOUR) if (t >= at) k = q; show(k); }
+  function guide(dt) { // the next shot; once the visitor has picked a speed, only the view changes and the log runs on
+    if (!tour || !playing || wait > 0 || hold > 0 || (left -= dt) > 0) return;
+    shot = (shot + 1) % TOUR.length; const [k, s, at] = TOUR[shot]; left = s; if (!picked && Math.abs(t - at) > 1.5) cut = true; else show(k);
+  }
 
   function frame(now) {
     raf = 0; if (!vis || dead || !ghost) { last = 0; return; } // the ghost is the last thing made
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; if (last && now - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = now;
-    if (playing) advance(dt); guide(); S4.set(t); const { S } = S4, k = 1 - Math.exp(-dt * 6); if (S.w > 0) w = w ? w + (S.w - w) * k : S.w; v += (S.v - v) * k; if (!playing) { w = S.w > 0 ? S.w : lastWidth(); v = S.v; }
-    ghost.step(dt); S4.frame(dt, { drift: rm.matches ? 0 : 1, still: rm.matches && !playing }); tags.forEach((e, i) => number(e, i, dt)); roll.draw(t); if (renew) { renew = false; end = 0; ghost.take(); ghost.fade(1); t = H.t0; w = 0; sync(true); } sync(false); state(false); if (due && video.readyState > 1 && !video.seeking) { due = false; drawBand(); }
+    if (playing) advance(dt); guide(dt); S4.set(t); const { S } = S4, k = 1 - Math.exp(-dt * 6); if (S.w > 0) w = w ? w + (S.w - w) * k : S.w; v += (S.v - v) * k; if (!playing) { w = S.w > 0 ? S.w : lastWidth(); v = S.v; }
+    if (!(playing && hold > 0)) ghost.step(dt); S4.frame(dt, { drift: rm.matches ? 0 : 1, still: rm.matches && !playing }); tags.forEach((e, i) => number(e, i, dt)); roll.draw(t);
+    if (cut) { cut = false; ghost.take(); ghost.fade(0.6); hold = 0.8; t = TOUR[shot][2]; end = 0; // the last picture stands until the film has found the new moment, a third of a second
+      S4.set(t); S4.setView(TOUR[shot][0], 0.001); S4.frame(0.016, { still: true }); w = lastWidth(); v = S4.S.v; label(); state(true); sync(true); }
+    else if (renew) { renew = false; end = 0; ghost.take(); ghost.fade(1); t = H.t0; w = 0; sync(true); }
+    sync(false); state(false); if (due && video.readyState > 1 && !video.seeking) { due = false; drawBand(); }
     if (slow > 40) { slow = 0; S4.stage.calmer(); }
     if (playing || S4.busy || S4.stage.blending || !rm.matches) kick();
   }
@@ -86,7 +94,7 @@ export function mountFourPairs(fig) {
 
   // ---- controls
   on(play, 'click', () => { playing = !playing; if (playing && t >= H.tEnd - 0.1) t = H.t0; label(); kick(); });
-  on(rateBtn, 'click', () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; rateBtn.setAttribute('aria-label', words.rate.replace('%', rate)); label(); });
+  on(rateBtn, 'click', () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; picked = true; rateBtn.setAttribute('aria-label', words.rate.replace('%', rate)); label(); });
   on(slider, 'input', () => seek(Number(slider.value)));
   on(slider, 'pointerdown', (e) => { if (!roll) return; const b = slider.getBoundingClientRect(), u = clamp((e.clientX - b.left) / b.width); seek(H.t0 + u * (H.tEnd - H.t0)); });
   on(slider, 'keydown', (e) => { const d = { ArrowRight: 2, ArrowUp: 2, ArrowLeft: -2, ArrowDown: -2, PageUp: 15, PageDown: -15 }[e.key]; if (!d || !S4) return; e.preventDefault(); seek(t + d); });

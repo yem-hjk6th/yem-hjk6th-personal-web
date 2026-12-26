@@ -2,17 +2,17 @@
 import { stand } from '../firstpicture.js';
 import { createLane, P } from './sim.js';
 
-const GOLD = '#F2C14E', INK = '#F2F2F2', BLUE = '#A3C8FF', SPAN = 16, PACE = 1.25, LOW = 0.6; // seconds on the chart; seconds of the simulation in one second; share of the flow after the drop
+const GOLD = '#F2C14E', INK = '#F2F2F2', BLUE = '#A3C8FF', SPAN = 16, PACE = 1.5, LOW = 0.6; // seconds on the chart; seconds of the simulation in one second; share of the flow after the drop
 // the untouched demonstration, [second, flow, 1 = slow change up to here]: the flow drops at once and stays low, both beads get thin, the robot with feedback slows down and its bead comes back;
-// two seconds later the flow begins to return. At the end both beads are as they were at the start, so it repeats without a cut. Only the flow is scripted; widths and speeds come from the simulation.
-const DEMO = [[0, 1], [2.5, LOW], [8.5, LOW], [15.5, 1, 1]], LAP = 18.5;
+// once its bead is right again the flow begins to return. At the end both beads are as they were at the start, so it repeats without a cut. Only the flow is scripted; widths and speeds come from the simulation.
+const DEMO = [[0, 1], [0.9, LOW], [7.2, LOW], [14.2, 1, 1]], LAP = 15.75, STILL = 4.375; // STILL: so long after the drop the figure stands under reduced motion
 const demoAt = (s) => { let i = 0; while (i < DEMO.length - 1 && s >= DEMO[i + 1][0]) i++; const [a, q] = DEMO[i], n = DEMO[i + 1]; return n?.[2] ? q * (n[1] / q) ** ((s - a) / (n[0] - a)) : q; };
 
 export function mountFeedLoop(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, words = JSON.parse(fig.dataset.words);
   const canvas = $('.scene canvas'), slider = $('input'), share = $('[data-out="feed"]'), play = $('[data-act="play"]'), chart = $('.trace canvas'), g = chart.getContext('2d');
   const out = [['w0', 'v0'], ['w1', 'v1']].map((k) => k.map((n) => $(`[data-out="${n}"]`)));
-  const sims = [createLane(false), createLane(true)], log = [], first = stand();
+  const sims = [createLane(false), createLane(true)], log = [], first = stand(450);
   let scene = null, ready = false, playing = !rm.matches, demo = true, feed = 1, want = 1, t = 0, seed = 0, raf = 0, last = 0, vis = false, dead = false, W = 0, H = 0, D = 1, tick = 0, top = 6.4, low = 3.4, lap = 0;
   const step = (dt) => { // small slow variation of the feed on top of the slider, the same for both beads
     seed += dt; feed += (want - feed) * (1 - Math.exp(-dt * 3)); const q = feed * (1 + 0.018 * Math.sin(seed * 1.7) + 0.014 * Math.sin(seed * 2.9 + 1)); sims.forEach((L) => L.step(dt, q)); t += dt;
@@ -20,7 +20,7 @@ export function mountFeedLoop(fig) {
   };
   const run = (dt) => { for (let left = dt; left > 1e-6; left -= 1 / 120) step(Math.min(left, 1 / 120)); };
   const show = (dt) => { if (demo) want = demoAt((t - lap) % LAP); run(dt * PACE); };
-  run(24); lap = t; if (rm.matches) for (let s = 0; s < 5.5; s += 1 / 60) show(1 / 60); // both boards start full; without motion the still shows the moment after the correction
+  run(rm.matches ? 25.6 : 24); lap = t; if (rm.matches) for (let s = 0; s < (DEMO[1][0] + STILL) / PACE; s += 1 / 60) show(1 / 60); // both boards start full; without motion the still shows the moment after the correction
 
   async function load() {
     try {

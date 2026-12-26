@@ -1,7 +1,7 @@
 // The strand beside the Work list.
 // One thick gold strand (the printed bead) runs out of the rule above the project in view and, beside the list,
 // takes the shape of that project: print path, Hilbert path, column, clay coil, bending wood strip, robot arm,
-// curved layers, station roof, Ply Tenon beam, point-cloud chair, bellows lying down. Neighbouring projects share a shape, so each change is one quick morph.
+// curved layers, station roof, Ply Tenon beam, point-cloud chair, bellows lying down, printed panel under a scanner. Neighbouring projects share a shape, so each change is one quick morph.
 // Ink (white) = the object around it, blue = what is being measured, gold = the strand. Plain canvas 2D.
 
 const N = 720;            // points of the strand inside the drawing
@@ -337,6 +337,18 @@ const SHAPES = {
     // ext: the drawing's height in box units (it lies low): at the list's last stop the box keeps all of it in the viewport (round 3; pass 2: the
     // start over the plate's end reaches 0.08 higher)
     return { s: S, w: 1.1, ext: [-0.74, 0.72], ctx: [ink([[-1, 0.665], [1, 0.665]], { w: 0.7, a: 0.5 }), ...ctx.map(layItem)] };
+  },
+  // one print, measured three ways: the strand is the printed panel, a square spiral on its board. A scanner goes over it, and its blue line
+  // rises over every bead (blue: what is measured)
+  'one-print-three-scans'(t) {
+    const a = 0.6, d = 0.15, V = view(0.62, 0.72, 0.04, 0.24), hb = 0.075, z = (x, y) => { const r = Math.max(Math.abs(x), Math.abs(y)); return r > a + d / 2 ? 0 : hb * (0.5 + 0.5 * Math.cos((TAU * (a - r)) / d)); };
+    const p = [], turns = Math.floor(a / d); for (let k = 0; k < turns; k++) { const r = a - k * d; p.push([-r, r + (k ? d : 0)], [-r, -r], [r, -r], [r, r]); }
+    const near = ([x, y], [u, v]) => { const l = Math.hypot(u - x, v - y), k = Math.min(0.05, l / 2) / l; return [x + (u - x) * k, y + (v - y) * k]; }, soft = p.flatMap((q, i) => (i && i < p.length - 1 ? [near(q, p[i - 1]), near(q, p[i + 1])] : [q])); // corners as a nozzle turns them
+    const W3 = soft.map(([x, y]) => V(x, y, hb * 0.5)), S = resample([[-0.99, W3[0][1]], ...W3], N);
+    const f = t % 7.2, go = f < 3.3 ? ease(f / 3.3) : f < 3.9 ? 1 : f < 6.9 ? 1 - ease((f - 3.9) / 3) : 0, x = lerp(-a - 0.05, a + 0.05, go), b = a + 0.1, top = V(x, 0, 0.92);
+    const line = Array.from({ length: 91 }, (_, i) => { const y = lerp(-b, b, i / 90); return V(x, y, z(x, y) * 1.5 + 0.035); });
+    const board = [[-b, -b], [b, -b], [b, b], [-b, b]].map(([u, v]) => V(u, v, 0)), box = boxItems((u, v, w) => V(x + u, v, 0.92 + w), -0.07, -0.13, 0, 0.07, 0.13, 0.12, { w: 0.8, front: true, seed: 500 });
+    return { s: S, w: 0.8, ctx: [poly(board, { w: 0.7, a: 0.7 }), ink(line, { c: BLUE, w: 1.3, front: true, seed: 510 }), ink([top, V(x, -b, 0.03)], { c: BLUE, w: 0.6, a: 0.7, front: true, seed: 511 }), ink([top, V(x, b, 0.03)], { c: BLUE, w: 0.6, a: 0.7, front: true, seed: 512 }), ...box] };
   },
 };
 const ORDER = Object.keys(SHAPES);

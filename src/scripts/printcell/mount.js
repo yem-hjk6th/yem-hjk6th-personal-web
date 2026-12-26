@@ -10,9 +10,9 @@ export function mountPrintCell(fig) {
   const ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage canvas'), play = $('[data-act="play"]'), slider = $('input[type="range"]'), rateBtn = $('[data-act="rate"]'), full = $('[data-act="full"]'), video = $('video'), live = $('.live'), views = [...fig.querySelectorAll('[data-view]')];
   const out = { w: $('[data-out="w"]'), v: $('[data-out="v"]'), by: $('[data-out="by"]'), clock: $('[data-out="clock"]'), cam: $('[data-out="cam"]'), note: $('[data-out="note"]') };
-  const RATES = [1, 4, 8, 16]; let rate = 8, playing = !rm.matches, t = 36, end = 0, wait = 0.5, renew = false, leadWas = '', cell = null, chart = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, wipe = 1, wipeTo = 1, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, ghost = null;
-  // until the visitor takes over, the view changes by itself: [log time, view]
-  const TOUR = [[0, 'cell'], [68, 'nozzle'], [150, 'eye'], [213, 'cell']];
+  const RATES = [1, 4, 8, 16]; let rate = 8, playing = !rm.matches, t = 36, end = 0, wait = 0.4, renew = false, leadWas = '', cell = null, chart = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, wipe = 1, wipeTo = 1, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, ghost = null, shot = 0, picked = false, cut = false;
+  // Until the visitor takes over, the figure plays in shots of about four seconds: [view, seconds, moment of the log]. Where the log does not go on from the shot before, the picture cross-fades. The first shot opens the figure; after the last one it goes on with number AGAIN.
+  const TOUR = [['cell', 4.1, 36], ['nozzle', 4.6, 68.8], ['eye', 3.8, 105.6], ['cell', 4.5, 256], ['nozzle', 4.6, 26.6], ['eye', 3.7, 63.4], ['cell', 4.5, 256]], AGAIN = 4; let left = TOUR[0][1];
 
   const STILL = 160; // reduced motion: the figure stands at this moment of the log
 
@@ -36,9 +36,10 @@ export function mountPrintCell(fig) {
     const H = cell.H;
     if (wait > 0) { wait -= dt; return; } // the first picture stands until the still picture has gone
     if (t < 4) t += dt * 2.2; else if (t < 7.6) t = 7.6; else if (t < H.tPrint) t = Math.min(H.tPrint, t + dt * 5); else t += dt * rate;
-    if (t >= H.tEnd) { t = H.tEnd; end += dt; if (end > 4) renew = true; } else end = 0;
+    if (t >= H.tEnd) { t = H.tEnd; end += dt; if (end > 2) renew = true; } else end = 0;
   }
-  function seek(x) { tour = false; t = clamp(x, 0, cell.H.tEnd); end = 0; cell.set(t); w = lastWidth(); v = cell.S.v; sync(true); state(true); kick(); }
+  function place(x) { t = clamp(x, 0, cell.H.tEnd); end = 0; cell.set(t); w = lastWidth(); v = cell.S.v; sync(true); state(true); }
+  function seek(x) { tour = false; place(x); kick(); }
   function sync(hard) { // the recording follows the clock
     const e = cell.eyeInfo ?? (cell.eyeInfo = { t0: cell.eye.t0, k: 1 / (cell.eye.step * cell.eye.fps) }), at = (t - e.t0) * e.k; if (!video.duration) return;
     const inside = at >= 0 && at <= video.duration; live.classList.toggle('is-on', inside); if (!inside) { if (!video.paused) video.pause(); return; }
@@ -60,18 +61,22 @@ export function mountPrintCell(fig) {
     slider.value = t; slider.setAttribute('aria-valuetext', [out.clock.textContent, S.w > 0 && `${words.width} ${out.w.textContent}`, S.printing && `${words.speed} ${out.v.textContent}`].filter(Boolean).join(', '));
   }
   const label = () => { play.textContent = playing ? words.pause : words.play; rateBtn.textContent = `${rate}×`; views.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === (cell?.view ?? 'cell')))); fig.dataset.now = cell?.view ?? 'cell'; out.note.textContent = words[`note_${fig.dataset.now}`]; };
-  function show(k) { if (cell.view === k) return; cell.setView(k, undefined, cell.leadAt(playing ? t + rate * 2 : t)); if (k === 'eye') { wipe = 0; wipeTo = 1; } label(); kick(); }
+  function show(k) { if (cell.view === k) return; cell.setView(k, undefined, cell.leadAt(playing ? t + rate * 1.5 : t)); if (k === 'eye') { wipe = 0; wipeTo = tour ? 0.5 : 1; } label(); kick(); } // by itself the recording covers the left half, so that both are seen at once
   function setView(k) { tour = false; if (k === 'eye' && (t < 22 || t === STILL)) seek(t < 22 ? 60 : 167); show(k); } // to a moment when the camera sees the bead
-  function guide() { if (!tour || !playing) return; let k = 'cell'; for (const [at, v] of TOUR) if (t >= at) k = v; show(k); if (k === 'eye') wipeTo = t > 186 ? 0.5 : 1; }
+  function guide(dt) { // the next shot; once the visitor has picked a speed, only the view changes and the log runs on
+    if (!tour || !playing || wait > 0 || (left -= dt) > 0) return;
+    shot = shot + 1 < TOUR.length ? shot + 1 : AGAIN; const [k, s, at] = TOUR[shot]; left = s; if (!picked && Math.abs(t - at) > 1.5) cut = true; else show(k === 'eye' && t < 22 ? 'nozzle' : k);
+  }
 
   function frame(now) {
     raf = 0; if (!vis || dead || !ghost) { last = 0; return; } // the ghost is the last thing made
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; if (last && now - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = now;
-    if (playing) advance(dt); guide(); cell.set(t); const { S } = cell, k = 1 - Math.exp(-dt * 6); if (S.w > 0) w = w ? w + (S.w - w) * k : S.w; v += (S.v - v) * k; if (!playing) { w = S.w > 0 ? S.w : lastWidth(); v = S.v; }
-    wipe += (wipeTo - wipe) * (1 - Math.exp(-dt * (held ? 30 : 2.6))); if (cell.view === 'eye' && cell.stage.blending) wipe = rm.matches ? wipeTo : 0; cell.wipe(Math.abs(wipe - wipeTo) < 0.003 ? wipeTo : wipe);
+    if (playing) advance(dt); guide(dt); cell.set(t); const { S } = cell, k = 1 - Math.exp(-dt * 6); if (S.w > 0) w = w ? w + (S.w - w) * k : S.w; v += (S.v - v) * k; if (!playing) { w = S.w > 0 ? S.w : lastWidth(); v = S.v; }
+    wipe += (wipeTo - wipe) * (1 - Math.exp(-dt * (held ? 30 : tour ? 3 : 5))); if (cell.view === 'eye' && cell.stage.blending) wipe = rm.matches ? wipeTo : 0; cell.wipe(Math.abs(wipe - wipeTo) < 0.003 ? wipeTo : wipe);
     if (cell.view === 'eye' && leadWas && S.lead !== leadWas) ghost.fade(0.34); leadWas = S.lead; ghost.step(dt);
     cell.frame(dt, { drift: rm.matches ? 0 : 1 }); chart.draw(t);
-    if (renew) { renew = false; end = 0; ghost.take(); ghost.fade(1); t = H0(); wait = 0.2; sync(true); } // the finished print fades, a new one starts
+    if (cut) { cut = false; ghost.take(); ghost.fade(0.6); const [k, , at] = TOUR[shot]; place(at); cell.setView(k, 0.001); cell.land(); label(); }
+    else if (renew) { renew = false; end = 0; ghost.take(); ghost.fade(1); t = H0(); wait = 0.2; sync(true); } // the finished print fades, a new one starts
     else if (cell.view === 'eye' && playing && !cell.stage.blending && cell.leadAt(t + rate * 0.05) !== S.lead) ghost.take(); // the other camera comes next
     sync(false); state(false);
     if (slow > 40) { slow = 0; cell.stage.calmer(); }
@@ -83,7 +88,7 @@ export function mountPrintCell(fig) {
 
   // ---- controls
   on(play, 'click', () => { playing = !playing; if (playing && t >= cell.H.tEnd - 0.1) t = cell.H.tPrint; label(); kick(); });
-  on(rateBtn, 'click', () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; rateBtn.setAttribute('aria-label', words.rate.replace('%', rate)); label(); });
+  on(rateBtn, 'click', () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; picked = true; rateBtn.setAttribute('aria-label', words.rate.replace('%', rate)); label(); });
   on(slider, 'input', () => seek(Number(slider.value)));
   on(slider, 'keydown', (e) => { const d = { ArrowRight: 2, ArrowUp: 2, ArrowLeft: -2, ArrowDown: -2, PageUp: 15, PageDown: -15 }[e.key]; if (!d || !cell) return; e.preventDefault(); seek(Math.max(cell.H.tPrint, t + d)); });
   views.forEach((b) => on(b, 'click', () => setView(b.dataset.view)));
