@@ -91,6 +91,17 @@ const printCell = z.object({
     rate: text, recorded: text, preset: text, preset_short: text, loop: text, pair: text, model: text, held: text, note_cell: text, note_nozzle: text, note_eye: text,
   }).strict(),
 }).strict();
+// One part printed twice at the same time, with flat and with curved layers (components/LayerPrint.astro). `path` and `model` are files under public/media/.
+const layerPrint = z.object({
+  path: text, model: text, poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
+  words: z.object({
+    flat: text, curved: text, flat_note: text, curved_note: text, extruder: text, nothing: text, layer: text, of: text, views: text, both: text, close: text, robot: text, full: text, unfull: text, play: text, pause: text, slider: text,
+  }).strict(),
+}).strict();
+// A cut through the same part, drawn at build time from the same path file (components/LayerSection.astro). The largest step to the side is written in the drawing.
+const layerSection = z.object({
+  path: text, label: text, caption: text, words: z.object({ flat: text, curved: text, flat_note: text, curved_note: text }).strict(),
+}).strict();
 // Two simulated beads with the same pellet feed, one with camera feedback (components/FeedLoop.astro).
 const feedLoop = z.object({
   model: z.string().regex(/^\/media\//), poster: text, narrow_poster: text.optional(), label: text, caption: text, legend: text.optional(),
@@ -128,10 +139,10 @@ const plyTenon = z.object({
     parts: z.record(z.string(), text),
   }).strict(),
 }).strict();
-// The house of Section X, built unit by unit in 3D and opened along its long side (components/SectionX.astro); the section's drawing stays below it.
+// Section X: one unit comes apart in six directions (`arms`) and is cast, then the house is built unit by unit in 3D and opened along its long side (components/SectionX.astro); the section's drawing stays below it.
 const sectionX = z.object({
   path: z.string().regex(/^\/media\//), poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
-  words: z.object({ play: text, pause: text, slider: text, rooms_label: text, steps: z.record(z.enum(['unit', 'base', 'hoist', 'walls', 'tubes', 'room', 'house']), z.object({ name: text, text, later: text.optional() }).strict()), rooms: z.record(z.enum(['studio', 'court', 'room']), z.object({ name: text, text }).strict()), parts: z.record(z.string(), text) }).strict(),
+  words: z.object({ play: text, pause: text, slider: text, arms_label: text, rooms_label: text, steps: z.record(z.enum(['unit', 'cast', 'base', 'hoist', 'walls', 'tubes', 'room', 'house']), z.object({ name: text, text, later: text.optional() }).strict()), arms: z.record(z.enum(['roof', 'wall', 'doors', 'window', 'floor', 'cage']), z.object({ name: text, text, parts: z.record(z.string(), text) }).strict()), rooms: z.record(z.enum(['studio', 'court', 'room']), z.object({ name: text, text }).strict()), parts: z.record(z.string(), text) }).strict(),
 }).strict();
 // Timed extrusion runs as an instrument (components/ClayBench.astro). runs: seconds for 10 mm of clay, three runs per setting;
 // the model is fitted to them at build time. words: every label in the figure ('%' stands for a number).
@@ -313,6 +324,7 @@ const storySection = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   heading: text,
   group: text.optional(), // small label above the heading when it differs from the previous section's
+  after_result: z.literal(true).optional(), // the section takes up a question that the result leaves open: it stands behind the result
   body: text,
   ...listFields,
   list_when: z.literal('no_scripts').optional(), // the list repeats the steps of a live figure: only for pages without JavaScript
@@ -324,6 +336,8 @@ const storySection = z.object({
   point_columns: pointColumns.optional(),
   shape_city: shapeCity.optional(),
   print_cell: printCell.optional(),
+  layer_print: layerPrint.optional(),
+  layer_section: layerSection.optional(),
   feed_loop: feedLoop.optional(),
   four_pairs: fourPairs.optional(),
   head_tour: headTour.optional(),

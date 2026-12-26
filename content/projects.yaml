@@ -881,7 +881,7 @@
             whole: "Seven minutes of one print. White is the speed sent to the robot, where 100% is 30 mm/s. Gold is what my ROS 2 port computes from the bead widths in the same recording. They agree at all 1,719 updates."
             ten: "A new line starts too wide. The borescope at the nozzle sees it first, and the control law raises the speed from 37% to 47%."
             one: "The camera takes about 78 pictures a second. The width, marked on the pictures in blue, is ready about 12 ms after a picture. Four times a second, the control law checks the width and keeps or changes the speed. In this print it always used the borescope."
-            reply: "The robot asks for its speed every 4 ms and counts every late reply. It counted none in this print. The replies run in a process of their own, so a slow picture cannot hold them up, and the path correction is always zero."
+            reply: "The robot asks for its speed every 4 ms and counts every late reply. It counted none in this print. The replies run in a process of their own and do not wait for the pictures. The path correction is always zero."
             stop: "Calculated with the fallback rule in the code. When the controller is silent for one second, the bridge leads the speed back to the program's 40% within two seconds. Once the controller reports again, its own, lower value applies at once. The robot keeps printing."
       videos:
         - src: system-design/ros_arch.mp4
@@ -972,6 +972,71 @@
       poster: rl-nonplanar-nozzle-tilt/kr120_chair_lead_v5_poster.jpg
       caption: "In this simulation, a KR 120 on a KL4000 rail prints a chair in 211 flat layers with the nozzle at a fixed angle. The time-lapse speeds up from 30× to about 1,280×. Toolpath by E. Baharlou."
       legend: "White bands highlight walls that lean up to about 50° from vertical. In the inset, the edges of the flat 2.85 mm layers form blue steps. The tilted white nozzle illustrates how the tool could follow the slope."
+- slug: non-planar-slicing
+  title: "Curved layers for robotic printing"
+  card_summary: "One part, printed in simulation with flat and with curved layers. On its leaning shoulder, only the curved beads rest on the ones below."
+  share:
+    text: "One part, printed twice in simulation. On its leaning shoulder, beads in flat layers hang over the edge. In curved layers, each bead rests on the one below."
+  years: "2026"
+  meta:
+    role: "Slicing method and print simulation"
+  tags: [robotics, fabrication, software]
+  key_result: "Where a wall leans far out, a flat layer puts the next bead past the edge of the last one, and the bead hangs. Curved layers follow the wall, and the nozzle tilts with them, so each bead rests on the one below."
+  role: "In March 2026 I adapted the open-source S4 Slicer for a KUKA robot. The part, toolpaths and robot motion in this simulation were computed for this page."
+  credits: "Slicing in curved layers is an established idea. The open-source S4 Slicer (GPL-3.0) is one example. This part was sliced without its code: its curved layers follow the wall directly."
+  problem: "A six-axis robot arm can tilt the nozzle while it prints. A standard slicer still cuts a part into flat layers and keeps the nozzle vertical. On a wall that leans far out, the next bead then has nothing under it."
+  what_i_did: "One part with a slanted shoulder is sliced twice, into flat layers and into curved ones. The curved layers start level. At the shoulder they turn with the wall, and the nozzle tilts by up to 30 degrees. Each print is one unbroken bead, so the extruder runs from start to end. Both prints are simulated, and the beads that hang are drawn to show the effect, not computed. This part has not been printed."
+  story:
+    - id: at-the-shoulder
+      heading: "At the shoulder"
+      body: "The wall of the shoulder leans 64 degrees from vertical. In flat layers, each bead lands up to 6.2\u00a0mm to the side of the one below. A bead is 6\u00a0mm wide, so nothing is under it. In curved layers, the largest step is 2.7\u00a0mm, less than half a bead."
+      layer_print:
+        path: non-planar-slicing/print3d/print.bin
+        model: vision-guided-pellet-extrusion/cell/model.bin
+        poster: non-planar-slicing/layer_print_poster.jpg
+        narrow_poster: non-planar-slicing/layer_print_poster_narrow.jpg
+        label: "Interactive 3D view: one part with a slanted shoulder, printed twice. On the left, with flat layers, beads hang over the edge of the shoulder. On the right, with curved layers, every bead rests on the one below."
+        caption: "One shape, printed twice in simulation, each time as one unbroken bead. With flat layers, the beads on the shoulder hang over the edge; how they sag is drawn. With curved layers, each bead rests on the one below."
+        words:
+          flat: "Flat layers"
+          curved: "Curved layers"
+          flat_note: "Beads hang over\nthe edge"
+          curved_note: "Each bead rests\non the one below"
+          extruder: "Extruder on"
+          nothing: "Nothing under it"
+          layer: "Layer"
+          of: "of"
+          views: "View"
+          both: "Both"
+          close: "Close"
+          robot: "Whole robot"
+          full: "Full screen"
+          unfull: "Leave full screen"
+          play: "Play"
+          pause: "Pause"
+          slider: "Print progress"
+      layer_section:
+        path: non-planar-slicing/print3d/print.bin
+        label: "Two cuts through the shoulder, each with the nozzle on the last bead. On the left, flat layers step outward by more than the width of a bead, and the nozzle is vertical. On the right, curved layers overlap along the wall, and the nozzle is tilted."
+        caption: "A cut through the shoulder, drawn from the computed toolpaths, before any bead sags."
+        words:
+          flat: "Flat layers"
+          curved: "Curved layers"
+          flat_note: "The nozzle is vertical. Each bead lands beside the one below."
+          curved_note: "The nozzle tilts with the wall. Each bead rests on the one below."
+  result: null
+  links:
+    - label: "S4 Slicer, an open-source slicer for curved layers"
+      url: "https://github.com/jyjblrd/S4_Slicer"
+    - label: "Chair print simulation and nozzle-tilt planning"
+      url: "/projects/system-design/#nozzle-tilt"
+  media:
+    thumbnail:
+      src: non-planar-slicing/card_3d.jpg
+      loop: cards/non-planar-slicing.mp4
+      alt: "Two gold prints of one shape, side by side. On the left, beads hang over the edge of its shoulder. On the right, every bead rests on the one below."
+      fit: cover
+    lead_section: at-the-shoulder # the interactive print
 - slug: hsr-station-competitions
   title: "Selected rail stations and a tower retrofit"
   card_summary: "I designed Xiayan Road Station and developed a facade option for a Shanghai office tower."
@@ -1196,34 +1261,43 @@
   story:
     - id: section-x
       heading: "Section X (2017)"
-      body: "Spring 2017. Undergraduate studio. Housing for young graduates in an urban village, Haidian, Beijing, designed from prefabricated concrete units. The model at the top of the page shows how the units go together."
+      body: "Spring 2017. Undergraduate studio. Housing for young graduates in an urban village, Haidian, Beijing, designed from prefabricated concrete units. The model at the top of the page shows how one unit is made and how the units go together."
       section_x:
         path: /media/student-work/section-x/
-        poster: student-work/section_x_poster.webp
-        narrow_poster: student-work/section_x_poster_narrow.webp
-        label: "Interactive 3D model of a narrow concrete house between two neighbors: a crane sets its units one by one, then the long side opens and shows a studio, a courtyard with a stair and a tree, and three floors of rooms"
-        caption: "Section X (2017): a house of prefabricated concrete units in a narrow gap. The model is rebuilt from the drawings of my studio project; some sizes and the furniture are estimates. Gold marks the part being set. Drag to turn it."
+        poster: student-work/section_x_unit_poster.webp
+        narrow_poster: student-work/section_x_unit_poster_narrow.webp
+        label: "Interactive 3D model of a prefabricated concrete house: one unit comes apart in six directions and is cast in a mold, a crane sets the units between two neighbors, then the long side opens and shows a studio, a courtyard with a stair and a tree, and three floors of rooms"
+        caption: "Section X (2017): a house of prefabricated concrete units in a narrow gap. The model is rebuilt from my studio drawings; some sizes and the furniture are estimates. Gold marks the part being set or explained. Drag to turn it."
         words:
           play: "Play"
           pause: "Pause"
           slider: "Steps of the construction"
+          arms_label: "Take apart"
           rooms_label: "Look inside"
           steps:
-            unit: { name: "Unit", text: "In the factory, concrete is poured around a steel cage. The finished unit is two walls and a slab with rows of round holes." }
-            base: { name: "Foundation", text: "Posts and cross beams come in pairs. An insulation strip covers them before the first unit arrives." }
-            hoist: { name: "Hoisting", text: "A crane lifts each open unit off its truck, over the neighbors, and lowers it into the gap. Connectors on its walls line up with the next one.", later: "The next units follow faster. The near house is hidden to show the gap." }
+            unit: { name: "Unit", text: "One unit comes apart in six directions: roof, floor and foundation, a solid wall, a window wall, sliding doors, and the cage and mold that shape its concrete." }
+            cast: { name: "Casting", text: "The steel cage goes into a mold and concrete fills the space around it. The unit leaves the mold in one piece: two walls and two slabs." }
+            base: { name: "Foundation", text: "Posts and cross beams come in pairs, with an insulation strip on top." }
+            hoist: { name: "Hoisting", text: "A crane lifts the open unit over the neighbors and lowers it into the gap. The next one comes by truck. Connectors on the walls line them up.", later: "The next units follow faster. The near house is hidden to show the gap." }
             walls: { name: "Windows and stair", text: "The end walls, the windows, the stair and the tree are set in." }
-            tubes: { name: "Steel tubes", text: "Steel tubes go down through the round holes in the walls and are grouted, so that the units hold together. A cap closes the top." }
-            room: { name: "Furniture", text: "The long side is cut open to show the inside. Floors, shelves and furniture slide in, and the roof layers come down." }
+            tubes: { name: "Steel tubes", text: "Steel tubes, grouted into the walls, tie the units together." }
+            room: { name: "Furniture", text: "The long side is cut open to show the inside. Floors and furniture slide in. The roof layers come down." }
             house: { name: "House", text: "In the design, the studio stands on posts above a parking space. Behind it come a courtyard with the stair and a tree, and three floors of rooms." }
+          arms:
+            roof: { name: "Roof", text: "Sand and a thin concrete layer protect a waterproof sheet. Below them lie insulation and the concrete slab that carries the roof.", parts: { R1: "Sand", R3: "Waterproof sheet", R4: "Insulation", R7: "Concrete slab" } }
+            wall: { name: "Solid wall", text: "Steel tubes, the power line and the water pipes run inside the concrete. Insulation and mortar cover its outside.", parts: { E2: "Steel tubes", E5: "Concrete", E6: "Insulation board", E8: "Mortar facing" } }
+            doors: { name: "Sliding doors", text: "Two sliding doors run behind a fixed window. A wood frame and a curtain face the room.", parts: { D6: "Curtain", D5: "Wood frame", D3a: "Sliding door", D2: "Fixed window" } }
+            window: { name: "Window wall", text: "The window opening is cast in the concrete. An aluminum frame, insulation, the window and a mortar facing follow on the outside.", parts: { D8: "Concrete", D10: "Insulation board", D13: "Window frame", D17: "Mortar facing" } }
+            floor: { name: "Floor and foundation", text: "The wood floor lies on floor heating and insulation. The unit stands on beams and strip foundations.", parts: { F1: "Wood floor", F2: "Floor heating", F4: "Insulation", F7: "Foundation" } }
+            cage: { name: "Rebar cage and mold", text: "The cage is the steel inside the concrete. The mold lies on its side, so that the walls and slabs are cast at the same time.", parts: { S1: "Rebar cage", S2: "Tied rebar", S5: "Mold" } }
           rooms:
             studio: { name: "Studio", text: "The studio is two floors high. A gallery with books hangs over the sofa." }
             court: { name: "Courtyard", text: "The stair climbs between the two parts of the house, beside the tree, under a skylight." }
             room: { name: "Top room", text: "One room at the north end, with a bed, a desk and a bathroom behind a thin wall." }
           parts:
-            cage: "steel cage"
-            form: "form"
-            holes: "round holes"
+            cage: "Rebar cage"
+            mold: "Mold"
+            concrete: "Concrete"
             posts: "posts"
             beams: "cross beams in pairs"
             strip: "insulation strip"

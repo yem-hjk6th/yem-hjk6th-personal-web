@@ -6,6 +6,7 @@ import StoryFigure from '../../components/StoryFigure.astro';
 import ClipFigure from '../../components/ClipFigure.astro';
 import { inline } from '../../lib/media';
 import LiveFigure from '../../components/LiveFigure.astro';
+import LayerSection from '../../components/LayerSection.astro';
 import PrintCell from '../../components/PrintCell.astro';
 import HeadTour from '../../components/HeadTour.astro';
 import StairBuild from '../../components/StairBuild.astro';
@@ -42,7 +43,7 @@ const sections = [
   { id: 'approach', h: 'Approach', body: p.what_i_did },
   { id: 'result', h: 'Result', body: p.result },
 ].filter((s) => s.body || (import.meta.env.DEV && s.id !== 'result')); // no result written: no Result section, on the dev server too
-// Illustrated sections (`story:`) go between "Approach" and "Result".
+// Illustrated sections (`story:`) go between "Approach" and "Result"; those with `after_result: true` go behind the result.
 const story = (p.story ?? []).map((s) => ({
   ...s,
   videos: (s.videos ?? []).map((v) => {
@@ -54,12 +55,14 @@ const story = (p.story ?? []).map((s) => ({
 }));
 const before = sections.filter((s) => s.id !== 'result');
 const after = sections.filter((s) => s.id === 'result');
+const early = story.filter((s) => !s.after_result), late = story.filter((s) => s.after_result), inOrder = [...early, ...late];
 const papers = publicationsFor(p);
 const paperLink = (x: (typeof papers)[number]) => x.url ?? (x.doi ? `https://doi.org/${x.doi}` : null);
 // On this page: the story sections plus Result and Publication. Role, Credits and Links stay out; fewer than 4 entries: no TOC.
 const toc = [
-  ...story.map((s) => ({ id: s.id, h: s.heading })),
+  ...early.map((s) => ({ id: s.id, h: s.heading })),
   ...after,
+  ...late.map((s) => ({ id: s.id, h: s.heading })),
   ...(papers.length ? [{ id: 'publication', h: papers.length > 1 ? 'Publications' : 'Publication' }] : []),
 ];
 const showToc = toc.length >= 4;
@@ -89,7 +92,7 @@ const own: { poster: string; label: string; narrow_poster?: string } | null = ow
 const OwnFigure = OWN[ownKey ?? 'wood_bend'] as any;
 // `media.lead_section`: the live figure of that story section stands in the lead slot; the section keeps its text.
 const leadSection = p.media.lead_section ? story.find((s) => s.id === p.media.lead_section) : undefined;
-const leadFigure = leadSection && (leadSection.skyline_station ?? leadSection.clay_bench ?? leadSection.four_pairs ?? leadSection.cage_fig ?? leadSection.print_cell ?? leadSection.section_x ?? leadSection.tower_skin);
+const leadFigure = leadSection && (leadSection.skyline_station ?? leadSection.layer_print ?? leadSection.clay_bench ?? leadSection.four_pairs ?? leadSection.cage_fig ?? leadSection.print_cell ?? leadSection.section_x ?? leadSection.tower_skin);
 if (p.media.lead_section && !leadFigure) throw new Error(`${p.slug}: lead_section ${p.media.lead_section} has no live figure`);
 const leadVideo = !leadFigure && !cell && !lead && video?.url ? video : null;
 const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.credit].filter(Boolean).join(' ');
@@ -154,9 +157,9 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           {s.body ? <p>{s.body}</p> : <p><span class="todo">TODO: {s.h.toLowerCase()} not yet written in projects.yaml</span></p>}
         </section>
       ))}
-      {story.map((s, k) => (
+      {inOrder.map((s, k) => (<>{late.length > 0 && k === early.length && after.map((r) => <section id={r.id}><h2>{r.h}</h2><p>{r.body}</p></section>)}
         <section id={s.id} class="story">
-          {s.group && s.group !== story[k - 1]?.group && <p class="group-label">{s.group}</p>}
+          {s.group && s.group !== inOrder[k - 1]?.group && <p class="group-label">{s.group}</p>}
           <h2>{s.heading}</h2>
           {s.body.split('\n\n').map((t) => <p>{t}</p>)}
           {s.list && !s.list_when && (s.list_style === 'bullets'
@@ -177,6 +180,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           {s.ply_tenon && <PlyTenon data={s.ply_tenon} poster={posterOf(s.ply_tenon.poster)} narrow={posterOf(s.ply_tenon.narrow_poster)} />}
           {s.videos_when && <noscript><div class="clips">{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</div></noscript>}
           {s !== leadSection && !s.tower_skin && !s.lanling_cups && <LiveFigure s={s} slug={p.slug}>{s.four_pairs && s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</LiveFigure>}
+          {s === leadSection && s.layer_section && <LayerSection data={s.layer_section} />} {/* a drawing that stays with the text while the live figure stands in the lead slot */}
           {s.ros_replay && <RosReplay data={s.ros_replay} poster={cellPosterOf(s.ros_replay)} narrow={s.ros_replay.narrow_poster ? posterOf(s.ros_replay.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</RosReplay>}
           {s.tilt_plan && <TiltPlan data={s.tilt_plan} poster={cellPosterOf(s.tilt_plan)} narrow={s.tilt_plan.narrow_poster ? posterOf(s.tilt_plan.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</TiltPlan>}
           {s.heat_box && <HeatBox data={s.heat_box} poster={cellPosterOf(s.heat_box)} narrow={posterOf(s.heat_box.narrow_poster)} />}
@@ -201,9 +205,9 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
             );
             return s.sound_loop ? <SoundLoop data={s.sound_loop} poster={cellPosterOf(s.sound_loop)} narrow={posterOf(s.sound_loop.narrow_poster)}>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</SoundLoop> : <>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</>;
           })()}
-        </section>
+        </section></>
       ))}
-      {after.map((s) => (
+      {late.length === 0 && after.map((s) => (
         <section id={s.id}>
           <h2>{s.h}</h2>
           {s.body ? <p>{s.body}</p> : <p><span class="todo">TODO: {s.h.toLowerCase()} not yet written in projects.yaml</span></p>}

@@ -1,0 +1,64 @@
+---
+// A cut through the shoulder of the part in the layer figure (`layer_section:` in projects.yaml): the beads that cross the cut, flat layers on the left,
+// curved ones on the right, both up to the same reach, with the nozzle on the last one. Drawn at build time from the same path file as the figure (print.bin), as computed, before any bead sags.
+import FigureText from './FigureText.astro';
+import fs from 'node:fs';
+import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { below, readArrays } from '../scripts/printcell/pack.js';
+interface Props { data: { path: string; label: string; caption: string; words: { flat: string; curved: string; flat_note: string; curved_note: string } } }
+const { data } = Astro.props;
+const { words } = data;
+const raw = gunzipSync(fs.readFileSync(path.resolve('public/media', data.path))), buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, n = raw.readUInt32LE(0);
+const head = JSON.parse(raw.subarray(4, 4 + n).toString('utf8')), D = readArrays({ head, buf, at: 4 + n }) as Record<string, Float32Array[]>, [W, H] = head.bead as number[];
+const turn = ((((Math.atan2(head.loop[1], head.loop[0]) - head.start) / (2 * Math.PI)) % 1) + 1) % 1, REACH = 57; // the cut runs through the place where the first bead hangs in the figure; mm from the axis
+const parts = (['flat', 'curved'] as const).map((m) => {
+  const g = (k: string) => D[`${m}.${k}`], u = g('u')[0], [x, y, z] = g('x'), tilt = g('tilt')?.[0], [a, r] = [g('a')[0], g('r')[0]], beads: { r: number; z: number; tilt: number; w: number; h: number }[] = [];
+  for (let k = 0; k + turn < u[u.length - 1]; k++) {
+    const i = below(u, k + turn), j = Math.min(i + 1, u.length - 1), q = (k + turn - u[i]) / (u[j] - u[i] || 1), at = (v: Float32Array) => v[i] + (v[j] - v[i]) * q;
+    const t = tilt ? at(tilt) : 0, [w, h] = tilt ? [2 * (at(a) + at(r)), 2.06 * at(r)] : [W, H], top = Math.hypot(at(x), at(y)); if (top > REACH) break;
+    beads.push({ r: top - (Math.sin(t) * h) / 2, z: at(z) - (Math.cos(t) * h) / 2, tilt: t, w, h });
+  }
+  const tops = beads.map((b) => b.r + (Math.sin(b.tilt) * b.h) / 2), step = Math.max(...tops.slice(1).map((v, i) => v - tops[i])), last = beads[beads.length - 1], one = beads[beads.length - 2];
+  return { m, step, last, one, beads };
+});
+const low = Math.min(...parts.map((p) => p.last.z)), box = [24, -low - 25, 54, 47]; // mm: distance from the axis to the right, height upwards
+const deg = (t: number) => ((t * 180) / Math.PI).toFixed(1), mm = (v: number) => v.toFixed(2);
+---
+<figure class="layer-section" role="group" aria-label={data.label}>
+  <div class="two">
+    {parts.map((p) => (
+      <div>
+        <p class="name">{words[p.m]}</p>
+        <svg viewBox={box.map(mm).join(' ')} aria-hidden="true">
+          {p.beads.map((b) => <rect x={mm(-b.w / 2)} y={mm(-b.h / 2)} width={mm(b.w)} height={mm(b.h)} rx={mm(b.h / 2)} transform={`translate(${mm(b.r)} ${mm(-b.z)}) rotate(${deg(b.tilt)})`} />)}
+          <g class="nozzle" transform={`translate(${mm(p.last.r + (Math.sin(p.last.tilt) * p.last.h) / 2)} ${mm(-p.last.z - (Math.cos(p.last.tilt) * p.last.h) / 2)}) rotate(${deg(p.last.tilt)})`}>
+            <path d="M-3.2 -.3 H3.2 L9.8 -10 V-13.5 H-9.8 V-10 Z" /><path d="M0 -13.5 V-22" />
+          </g>
+          <g class="step">
+            <path d={[p.one, p.last].map((b) => `M${mm(b.r)} ${mm(-b.z)} V${mm(-low + 13)}`).join(' ')} /><path d={`M${mm(p.one.r)} ${mm(-low + 11.5)} H${mm(p.last.r)}`} />
+            <text x={mm((p.one.r + p.last.r) / 2)} y={mm(-low + 18.4)}>{`${p.step.toFixed(1)} mm`}</text>
+          </g>
+        </svg>
+        <p>{words[`${p.m}_note`]}</p>
+      </div>
+    ))}
+  </div>
+  <figcaption><FigureText caption={data.caption} /></figcaption>
+</figure>
+
+<style>
+  .layer-section { margin: 1.25rem 0 0; min-width: 0; container-type: inline-size; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .two p { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--ink); }
+  .two .name { font-size: 1.125rem; font-weight: 600; }
+  svg { display: block; width: 100%; height: auto; margin: .35rem 0 .6rem; }
+  rect { fill: var(--gold); stroke: #000; stroke-width: .35; }
+  .nozzle path { fill: #55585f; stroke: #9a9da3; stroke-width: .4; stroke-linejoin: round; }
+  .nozzle path + path { fill: none; stroke-dasharray: 1.6 1.2; }
+  .step path { fill: none; stroke: #a3c8ff; stroke-width: .35; }
+  .step text { fill: #a3c8ff; font-size: 2.5px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  @container (max-width: 40rem) { .two { gap: .9rem; } .step text { font-size: 4.6px; } }
+  @container (max-width: 20.4rem) { .step text { font-size: 5.6px; } }
+</style>

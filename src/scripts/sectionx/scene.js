@@ -1,11 +1,14 @@
 // Section X as a 3D scene. While the house is built, sun and sky are computed live (one shadow map); the finished, opened house shows light that was
 // computed once from the same boxes (light.webp for walls, floors and ceilings, light.bin for everything else). Gold = the part being set.
+// The opening, one unit in its layers and how it is cast, is a scene of its own (unit/); at its end the street comes out of the dark around the unit.
 import { ACESFilmicToneMapping, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, Plane, PMREMGenerator, Scene, SphereGeometry, Texture, Vector2, Vector3 } from 'three';
 import { createStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { BAY, byId, GARDEN, glass, NEIGHBOR, parts, PIT, STREET, WALL, WIDE } from './house.js';
 import { buildCar, builder, buildPeople, growTree, LIT_MAX } from './mesh.js';
-import { byStep, CAR, casting, CRANE, crane, cut, dusk, FOLK, lights, neighbour, place, QUICK, ROOMS, site, STEPS, SUN, tall, TOTAL, tourTall, tourWide, TREE, TRUCK_X, truck, TRUCKS, TUBE, tubePlace, wide } from './motion.js';
+import { byStep, CAR, corner, CRANE, crane, cut, dusk, END, FOLK, LENS, lights, neighbour, place, QUICK, ROOMS, site, STEPS, SUN, SWAP, tall, TOTAL, tourTall, tourWide, TREE, TRUCK_X, truck, TUBE, tubePlace, view as opening, wide } from './motion.js';
+import { HOLD, near as nearView } from './unit/near.js';
+import { createUnit } from './unit/scene.js';
 
 const N_TOP = NEIGHBOR.top.toFixed(2), RAD = Math.PI / 180, MID = new Vector3(9.5, 1.95, 2.6);
 const HEAD = /* glsl */ `
@@ -18,7 +21,7 @@ vec3 skin(int k, vec3 c, out float flat_) {
   vec2 p = vQ.xy, s = vQ.zw, w = fwidth(p); vec3 nn = abs(normalize(cross(dFdx(vP), dFdy(vP)))); float px = max(max(w.x, w.y), 1e-4), id = hh(floor(((nn.y > .5 ? vP.xz : nn.z > .5 ? vP.xy : vP.yz) - p) * 7.3 + .5) + s); flat_ = 0.;
   if (k == 1) { // concrete: clouds, joints between the units, holes of the form ties; round cores in the tops of the walls
     c *= .87 + .17 * vn(p * 1.35 + id * 31.) + .07 * vn(p * 7. + id * 17.) - .05 * smoothstep(.62, .9, vn(p * vec2(2.6, .7) + id * 7.));
-    if (s.y < .3 && s.x > 1.9) c *= (1. - .82 * dotAt(vec2((fract(p.x / .149) - .5) * .149, p.y - s.y * .5), .046, px)) * (1. - .95 * uLid * step(vP.z, 6.8) * step(.5, nn.z)); if (s.x < .3 && s.y > 1.9) c *= 1. - .95 * uEnd;
+    if (s.y < .3 && s.x > 1.9 && nn.z > .5) c *= (1. - .82 * dotAt(vec2((fract(p.x / .149) - .5) * .149, p.y - s.y * .5), .046, px)) * (1. - .95 * uLid * step(vP.z, 6.8)); if (s.x < .3 && s.y > 1.9) c *= 1. - .95 * uEnd;
     vec2 e = min(p, s - p); c *= 1. - .62 * lineAt(min(e.x, e.y), .006, px) * step(.5, min(s.x, s.y));
     if (min(s.x, s.y) > 1.2) { vec2 g = s / vec2(2., max(1., floor(s.y / .95 + .5))), q = (fract(p / g) - .5) * g; c *= 1. - .66 * dotAt(q, .024, px); c *= 1. - .16 * lineAt(abs(p.x - s.x * .5), .003, px); }
   } else if (k == 2) { // wood: boards 16 cm wide on floors, grain along the board
@@ -53,13 +56,13 @@ function sky(renderer) {
 }
 
 export async function createSectionScene(canvas, quality, base, signal) {
-  const stage = createStage(canvas, quality), { scene, renderer, camera } = stage; camera.near = 0.3; camera.far = 260; camera.updateProjectionMatrix(); renderer.localClippingEnabled = true; renderer.shadowMap.autoUpdate = false; let drawn = -1; /* time of the last shadows */ const fit = stage.resize; stage.resize = (w, h) => { fit(w, h); camera.clearViewOffset(); camera.updateProjectionMatrix(); }; /* no words in the picture: the middle stays the middle */ renderer.toneMapping = ACESFilmicToneMapping;
+  const stage = createStage(canvas, quality), { scene, renderer, camera } = stage; camera.near = 0.3; camera.far = 260; camera.updateProjectionMatrix(); renderer.localClippingEnabled = true; renderer.shadowMap.autoUpdate = false; let drawn = null; /* time of the last shadows */ const fit = stage.resize; stage.resize = (w, h) => { fit(w, h); camera.clearViewOffset(); camera.updateProjectionMatrix(); }; /* no words in the picture: the middle stays the middle */ renderer.toneMapping = ACESFilmicToneMapping;
   const lamps = []; scene.traverse((o) => { if (o.isLight) lamps.push(o); }); const [key, rim, amb] = [lamps.find((l) => l.castShadow), lamps.find((l) => l.isDirectionalLight && !l.castShadow), lamps.find((l) => l.isAmbientLight)]; scene.environment.dispose(); scene.environment = sky(renderer); key.shadow.normalBias = 0.035; key.shadow.bias = -0.0005; rim.color.set(0xf3efe8); key.shadow.radius = 3;
   // light of the finished house
   const [pic, bin] = await Promise.all([fetch(`${base}light.webp`, { signal }).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), fetch(`${base}light.bin`, { signal }).then((r) => r.arrayBuffer()).then((b) => (new Uint8Array(b, 0, 1)[0] === 31 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b))]);
   const map = new Texture(pic); map.flipY = false; map.generateMipmaps = false; map.minFilter = map.magFilter = LinearFilter; map.colorSpace = NoColorSpace; map.needsUpdate = true; const L = new Uint8Array(bin), NL = L.length / 3; let from = 0; // samples used so far
 
-  const shared = { uNext: { value: 0 }, uMap: { value: map }, uOn: { value: 0 }, uSweep: { value: -9 }, uDay: { value: new Color(1, 1, 1) }, uSite: { value: 1 }, uPx: { value: new Vector2(1, 1) }, uAu: { value: new Color(0xf2ab22) } }, wipe = new Plane(new Vector3(1, 0, 0), 0), fill = new Plane(new Vector3(0, 0, -1), 0);
+  const shared = { uNext: { value: 0 }, uMap: { value: map }, uOn: { value: 0 }, uSweep: { value: -9 }, uDay: { value: new Color(1, 1, 1) }, uSite: { value: 1 }, uPx: { value: new Vector2(1, 1) }, uAu: { value: new Color(0xf2ab22) } }, ONE = { value: 1 }, wipe = new Plane(new Vector3(1, 0, 0), 0);
   function skin({ clip = null, siteOf = shared.uSite } = {}) {
     const u = { ...shared, uSite: siteOf, uGold: { value: 0 }, uLid: { value: 0 }, uEnd: { value: 0 }, uOut: { value: 0 } }, m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0, transparent: false, clippingPlanes: clip, clipShadows: !!clip }); m.userData.u = u; m.customProgramCacheKey = () => 'section-x';
     m.onBeforeCompile = (s) => {
@@ -83,8 +86,8 @@ export async function createSectionScene(canvas, quality, base, signal) {
 
   // the parts of the house, in the order in which their light was computed
   const items = parts.map((p) => {
-    const g = builder(); for (const q of p.boxes) g.box(q, true); for (const q of p.bars) g.bar(q, true); for (const q of p.rounds) g.lathe(q.m, q.at, q.axis, q.rings, q.n, q.light); const box = new Group(), main = skin(); scene.add(box); const it = { p, box, mats: [main], pivot: p.lift ? new Vector3(p.lift.xc, WIDE / 2, p.z1) : null }; if (it.pivot) box.position.copy(it.pivot);
-    const put = (o) => { if (it.pivot) o.position.copy(it.pivot).negate(); return o; }; if (g.pos.length) put(mesh(lit(g), main, box)); if (p.near.length) { const n = skin({ clip: [wipe] }), h = builder(); for (const q of p.near) h.box(q); it.near = put(mesh(lit(h), n, box)); it.mats.push(n); }
+    const g = builder(); for (const q of p.boxes) g.box(q, true); for (const q of p.bars) g.bar(q, true); for (const q of p.rounds) g.lathe(q.m, q.at, q.axis, q.rings, q.n, q.light); const own = p.lift?.yard ? { siteOf: ONE } : {}, box = new Group(), main = skin(own); scene.add(box); /* the unit that was cast before stands in full light while the street is still dark */ const it = { p, box, mats: [main], pivot: p.lift ? new Vector3(p.lift.xc, WIDE / 2, p.z1) : null }; if (it.pivot) box.position.copy(it.pivot);
+    const put = (o) => { if (it.pivot) o.position.copy(it.pivot).negate(); return o; }; if (g.pos.length) put(mesh(lit(g), main, box)); if (p.near.length) { const n = skin({ clip: [wipe], ...own }), h = builder(); for (const q of p.near) h.box(q); it.near = put(mesh(lit(h), n, box)); it.mats.push(n); }
     if (/^(yard_|porch)/.test(p.id)) for (const m of it.mats) m.userData.u.uLid.value = 1; if (p.id === 'entry') for (const m of it.mats) m.userData.u.uOut.value = 1; it.sealed = p.lift || p.id === 'yard_far'; it.above = p.lift ? p.lift.above : null; return it;
   });
   const extra = (move, fn) => { const m = skin(), box = new Group(); scene.add(box); const g = builder(); fn(g); const o = mesh(lit(g), m, box); items.push({ p: move, box, mats: [m], o }); return o; };
@@ -114,56 +117,56 @@ export async function createSectionScene(canvas, quality, base, signal) {
     const y = WIDE / 2; for (const x of [-0.72, 0.72]) { g.box(['V', x - 0.09, x + 0.09, -y - 0.22, y + 0.22, 0.34, 0.54]); for (const s of [-1, 1]) { g.box(['D', x - 0.05, x + 0.05, s * (y + 0.125) - 0.05, s * (y + 0.125) + 0.05, 0.005, 0.34]); g.box(['M', x - 0.11, x + 0.11, s * (y + 0.125) - 0.09, s * (y + 0.125) + 0.09, 0.54, 0.6]); g.bar({ m: 'M', p: [x, s * 1.5, 0.54], q: [0, s * 0.07, 1.96], w: 0.028, h: 0.028 }); } }
     for (const s of [-1.45, 0, 1.45]) g.box(['V', -0.72, 0.72, s - 0.07, s + 0.07, 0.37, 0.51]); g.box(['D', -0.13, 0.13, -0.2, 0.2, 2.05, 2.62]); g.lathe('M', [0, 0, 2.42], 1, [[-0.23, 0], [-0.23, 0.17], [0.23, 0.17], [0.23, 0]], 16); g.lathe('M', [0, 0, 1.93], 1, [[-0.05, 0.05], [-0.05, 0.12], [0.05, 0.12], [0.05, 0.05]], 14);
   }, null, rig);
-  const trucks = Array.from({ length: TRUCKS }, () => { const box = new Group(), bed = new Group(); scene.add(box); box.add(bed); const x = TRUCK_X, z = STREET; make((g) => { g.box(['V', x - 1.25, x + 1.25, -3.2, 5.6, z + 1.02, z + 1.18]); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) g.box(['D', x + s * 1.255 - 0.02, x + s * 1.255 + 0.02, -2.9 + 1.95 * i, -2.75 + 1.95 * i, z + 0.98, z + 1.2]); g.box(['D', x - 0.5, x + 0.5, -3.1, 7.4, z + 0.72, z + 1.02]); }, null, bed); make((g) => { g.box(['A', x - 1.24, x + 1.24, 6.45, 8.6, z + 0.75, z + 1.78]); g.box(['A', x - 1.2, x + 1.2, 6.45, 8.42, z + 1.78, z + 2.95]); g.box(['K', x - 1.215, x + 1.215, 7.3, 8.22, z + 1.86, z + 2.66]); g.box(['K', x - 1.06, x + 1.06, 8.4, 8.435, z + 1.84, z + 2.72]); g.box(['D', x - 1.1, x + 1.1, 8.59, 8.62, z + 0.95, z + 1.45]); g.box(['D', x - 1.13, x + 1.13, 6.38, 6.46, z + 0.8, z + 2.6]); g.box(['D', x - 1.2, x + 1.2, 5.9, 8.6, z + 0.45, z + 0.78]); for (const y of [-2.05, -0.95, 4.7, 7.7]) for (const s of [-1, 1]) { g.lathe('K', [x + s * 1.02, y, z + 0.47], 0, [[-0.16, 0], [-0.16, 0.4], [-0.1, 0.47], [0.1, 0.47], [0.16, 0.4], [0.16, 0]], 24); g.lathe('A', [x + s * 1.19, y, z + 0.47], 0, [[-0.03, 0], [-0.03, 0.25], [0.012 * s, 0.22], [0.03, 0.09], [0.03, 0]].map((q) => [q[0] * (s < 0 ? 1 : 1), q[1]]), 18); } }, null, box); return { box, bed }; });
-  for (const q of [carrier, ...boom, ...collars, head, ram, ...ropes, rig, ...trucks.map((t) => t.box)]) q.traverse((m) => { if (m.isMesh) m.material.userData.u.uOut.value = 1; });
+  const lorry = (() => { const box = new Group(), bed = new Group(); scene.add(box); box.add(bed); const x = TRUCK_X, z = STREET; make((g) => { g.box(['V', x - 1.25, x + 1.25, -3.2, 5.6, z + 1.02, z + 1.18]); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) g.box(['D', x + s * 1.255 - 0.02, x + s * 1.255 + 0.02, -2.9 + 1.95 * i, -2.75 + 1.95 * i, z + 0.98, z + 1.2]); g.box(['D', x - 0.5, x + 0.5, -3.1, 7.4, z + 0.72, z + 1.02]); }, null, bed); make((g) => { g.box(['A', x - 1.24, x + 1.24, 6.45, 8.6, z + 0.75, z + 1.78]); g.box(['A', x - 1.2, x + 1.2, 6.45, 8.42, z + 1.78, z + 2.95]); g.box(['K', x - 1.215, x + 1.215, 7.3, 8.22, z + 1.86, z + 2.66]); g.box(['K', x - 1.06, x + 1.06, 8.4, 8.435, z + 1.84, z + 2.72]); g.box(['D', x - 1.1, x + 1.1, 8.59, 8.62, z + 0.95, z + 1.45]); g.box(['D', x - 1.13, x + 1.13, 6.38, 6.46, z + 0.8, z + 2.6]); g.box(['D', x - 1.2, x + 1.2, 5.9, 8.6, z + 0.45, z + 0.78]); for (const y of [-2.05, -0.95, 4.7, 7.7]) for (const s of [-1, 1]) { g.lathe('K', [x + s * 1.02, y, z + 0.47], 0, [[-0.16, 0], [-0.16, 0.4], [-0.1, 0.47], [0.1, 0.47], [0.16, 0.4], [0.16, 0]], 24); g.lathe('A', [x + s * 1.19, y, z + 0.47], 0, [[-0.03, 0], [-0.03, 0.25], [0.012 * s, 0.22], [0.03, 0.09], [0.03, 0]].map((q) => [q[0] * (s < 0 ? 1 : 1), q[1]]), 18); } }, null, box); return { box, bed }; })();
+  for (const q of [carrier, ...boom, ...collars, head, ram, ...ropes, rig, lorry.box]) q.traverse((m) => { if (m.isMesh) m.material.userData.u.uOut.value = 1; });
 
-  // the unit in the factory
-  const ONE = { value: 1 }, shop = new Group(), low = byId.low_0, SX = TRUCK_X - BAY / 2, SZ = STREET + 0.16 - low.z0; scene.add(shop); shop.position.set(SX, 0, SZ);
-  const cage = make((g) => { const x0 = 0.06, x1 = BAY - 0.06, z0 = low.z0 + 0.05, z1 = low.z1 - 0.04, r = 0.013, B = (...q) => g.box(['M', ...q]); for (const y of [-0.21, -0.04, WIDE + 0.04, WIDE + 0.21]) { for (let i = 0; i <= 12; i++) { const x = lerp(x0, x1, i / 12); B(x - r, x + r, y - r, y + r, z0, z1); } for (let i = 0; i <= 15; i++) { const z = lerp(z0, z1, i / 15); B(x0, x1, y - r, y + r, z - r, z + r); } } for (const z of [0.94, 1.14]) { for (let i = 0; i <= 12; i++) { const x = lerp(x0, x1, i / 12); B(x - r, x + r, -0.21, WIDE + 0.21, z - r, z + r); } for (let i = 0; i <= 20; i++) { const y = lerp(0, WIDE, i / 20); B(x0, x1, y - r, y + r, z - r, z + r); } } for (let i = 0; i < 14; i++) for (const y of [-0.125, WIDE + 0.125]) g.lathe('P', [0.075 + 0.15 * i, y, 0], 2, [[z0, 0.048], [z1 + 0.03, 0.048], [z1 + 0.03, 0.036], [z1 - 0.2, 0.036]], 10); }, skin({ siteOf: ONE }), shop);
-  const cast = skin({ clip: [fill], siteOf: ONE }), raw = make((g) => { for (const q of [...low.boxes, ...low.near]) g.box(q); }, cast, shop); raw.material.side = DoubleSide;
-  const forms = [[-WALL - 0.05, -1], [0.05, 1], [WIDE - 0.05, -1], [WIDE + WALL + 0.05, 1]].map(([y, s]) => { const o = make((g) => { const z = s * (y < 0 || y > WIDE ? 1 : 1), a = y - 0.04, b = y + 0.04, inner = y > 0 && y < WIDE, z0 = inner ? 1.22 : low.z0; g.box(['V', 0.02, BAY - 0.02, a, b, z0, low.z1 + 0.05]); void z; for (let i = 0; i < 4; i++) g.box(['D', 0.02, BAY - 0.02, s < 0 ? a - 0.07 : b, s < 0 ? a : b + 0.07, lerp(z0 + 0.15, low.z1 - 0.3, i / 3), lerp(z0 + 0.15, low.z1 - 0.3, i / 3) + 0.09]); for (const x of [0.35, 1.0, 1.67]) g.box(['D', x, x + 0.08, s < 0 ? a - 0.07 : b, s < 0 ? a : b + 0.07, z0, low.z1]); }, skin({ siteOf: ONE }), shop); return { o, s }; });
-  const table = make((g) => { g.box(['D', -0.5, BAY + 0.5, -0.9, WIDE + 0.9, low.z0 - 0.14, low.z0 - 0.02]); }, skin({ siteOf: ONE }), shop); void table;
+  const unit = createUnit({ sky: scene.environment, shadow: quality.shadow });
 
-  const K = new Array(7).fill(0), V = new Vector3(), view = { target: new Vector3(), az: 0, el: 0, dist: 0, fov: 30, fit: 1 }, o = {}, c = {}, dir = new Vector3(...SUN);
-  const slim = () => camera.aspect < 1.12, poseAt = (T, out) => (slim() ? tall : wide)(T, out), P = new Array(7).fill(0);
+  // A pose: point looked at (m), azimuth and height angle (deg), meters over the height of the picture, width / height that has to fit, opening angle (deg)
+  const K = new Array(8).fill(0), V = new Vector3(), view = { target: new Vector3(), az: 0, el: 0, dist: 0, fov: 30, fit: 1 }, o = {}, c = {}, dir = new Vector3(...SUN), slim = () => camera.aspect < 1.12, P = new Array(8).fill(0);
+  const meters = (v) => { v[5] *= LENS; v[7] = 30; return v; }, mix = (from, u) => K.forEach((v, i) => { K[i] = i === 5 ? Math.exp(lerp(Math.log(from[5]), Math.log(v), u)) : lerp(from[i], v, u); }); // the poses of the house give the distance of a 30 degree lens
+  const poseAt = (T, out) => { if (T >= END) return meters((slim() ? tall : wide)(T, out)); opening(T, slim(), out); corner(slim()).forEach((v, i) => { out[i] += v; }); return out; };
+  const near = (k) => nearView(k, slim()), nearPose = (k, t) => { near(k).pose.forEach((v, i) => { P[i] = v + (corner(slim())[i] ?? 0); }); P[3] += 2.2 * Math.sin(t * 0.24); P[4] += 0.9 * (1 - Math.cos(t * 0.17)); return P; }; // a slow sway, as in the rooms
   const show = (it, q) => { it.box.visible = q.on; if (!q.on) return; for (const m of it.mats) { m.userData.u.uGold.value = q.gold ?? 0; const see = q.a < 0.999; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.opacity = q.a; } };
+  function house(T) { // the house, its street, crane and truck at time T
+    const night = dusk(T), n = neighbour(T), x = cut(T); wipe.constant = -x;
+    for (const it of items) { place(it.p, T, o); show(it, o); if (!o.on) continue; if (it.pivot) { it.box.position.set(it.pivot.x + o.x, it.pivot.y + o.y, it.pivot.z + o.z); it.box.rotation.set(0, -o.tilt, o.yaw); } else it.box.position.set(o.x, o.y, o.z); if (it.near) it.near.visible = x < 22; if (it.p.lift?.truck || it.p.lift?.yard) for (const m of it.mats) m.userData.u.uOut.value = 1 - smooth(T - it.p.lift.t0); /* on the street a unit fades with the truck */ if (it.sealed) for (const m of it.mats) { m.userData.u.uEnd.value = night > 0 ? 1 : 0; if (it.above) m.userData.u.uLid.value = T > it.above.t1 - 0.03 ? 1 : 0; } }
+    for (const t of tubeItems) { tubePlace(t.t, T, o); o.on &&= T < STEPS.room[0]; show(t, o); t.box.position.z = o.z; } // later they stand inside the walls, under the rail
+    earth.scale.z = Math.max(0.001, (GARDEN - STREET) * (1 - clamp((T - STEPS.base[0]) / 1.1) ** 2)); earth.position.z = STREET; earth.visible = T < STEPS.base[0] + 1.1;
+    show({ box: nearHouse, mats: [nearHouse.material] }, { on: n > 0.0005, a: smooth(n / 0.1) }); nearHouse.scale.z = Math.max(n, 0.004);
+    cap.visible = x > -2.2 && x < 21.2; if (cap.visible) { const [a, b] = x < 10.5 ? [0.66, 6.9] : [-0.54, 8.4]; cap.scale.z = b - a; cap.position.x = x + 0.006; cap.position.z = (a + b) / 2; }
+    // crane
+    crane(T, c); const on = c.on; for (const q of [carrier, ...boom, ...collars, head, ram, ...ropes, rig]) q.visible = on;
+    if (on) {
+      carrier.position.x = c.away; const px = CX + c.away + 1.0, pz = CRANE.z, tx = lerp(c.tipX, px - 8.4, c.stow), tz = lerp(c.tipZ, pz + 5.4, c.stow), dx = tx - px, dz = tz - pz, len = Math.hypot(dx, dz), ang = Math.atan2(dz, -dx), ux = dx / len, uz = dz / len, first = Math.min(10.5, len * 0.92), more = (len - first) / 4;
+      boom.forEach((m, i) => { const a = i ? first + more * (i - 1) - 0.4 : 0, b = i ? first + more * i : first; m.position.set(px + ux * a, CRANE.y, pz + uz * a); m.rotation.set(0, Math.PI + ang, 0); m.scale.x = b - a; }); collars.forEach((m, i) => { const a = first + more * i - 0.1; m.position.set(px + ux * a, CRANE.y, pz + uz * a); m.rotation.y = Math.PI + ang; }); head.position.set(tx, CRANE.y, tz); head.rotation.y = Math.PI + ang;
+      const ex = px + ux * 5, ez = pz + uz * 5, bx = px - 2.1, bz = pz - 0.9, l = Math.hypot(ex - bx, ez - bz); ram.position.set(bx, CRANE.y, bz); ram.rotation.y = -Math.atan2(ez - bz, ex - bx); ram.scale.x = l;
+      { c.x = tx; c.z = tz - lerp(c.tipZ - c.z, 3.7, c.stow); const L = tz - c.z, th = c.tilt; rig.position.set(c.x + th * L, CRANE.y, c.z); rig.rotation.set(0, -th, c.yaw); ropes.forEach((r, i) => { const s = i ? 0.13 : -0.13, hz = c.z + 2.6, hx = c.x + th * L - th * 2.6, rx = tx - hx, rz = tz - 0.2 - hz; r.position.set(hx, CRANE.y + s, hz); r.rotation.y = Math.atan2(rx, rz); r.scale.z = Math.hypot(rx, rz); }); }
+    }
+    truck(T, o); lorry.box.visible = o.on; lorry.box.position.y = o.y; lorry.bed.position.z = o.bed; lorry.box.rotation.x = o.nod;
+    const si = site(T); shared.uSite.value = si; shared.uNext.value = n; shared.uOn.value = night > 0 ? 1 : 0; shared.uSweep.value = lights(T); shared.uDay.value.setRGB(lerp(1, 0.25, night), lerp(1, 0.295, night), lerp(1, 0.36, night)); renderer.getDrawingBufferSize(shared.uPx.value); key.intensity = lerp(3.3, 2.2, night); rim.intensity = lerp(1.7, 1.2, night); amb.intensity = 0.05; scene.environmentIntensity = lerp(0.95, 0.7, night); panes.opacity = lerp(0.13, 0.05, night);
+    stage.light(V.copy(MID), 17.5); key.position.copy(V).addScaledVector(dir, 52); key.shadow.camera.near = 8; key.shadow.camera.far = 110; key.shadow.camera.updateProjectionMatrix(); rim.position.set(-20, 34, 22); return night;
+  }
   return {
-    stage, STEPS, ROOMS, byStep, pose: () => [...K], poseAt,
+    stage, STEPS, ROOMS, near, HOLD, END, byStep, pose: () => [...K], poseAt, unit,
     /** slow way along the finished house, u from 0 to 1 and back at its start */
-    tourPose: (u) => (slim() ? tourTall : tourWide)(u, P),
-    roomPose(k, t) { const q = ROOMS[k][slim() ? 'tall' : 'wide']; q.forEach((v, i) => { P[i] = v; }); P[3] += 3.2 * Math.sin(t * 0.22); P[5] *= 1 - 0.035 * (1 - Math.cos(t * 0.17)); return P; },
+    tourPose: (u) => meters((slim() ? tourTall : tourWide)(u, P)),
+    roomPose(k, t) { const q = ROOMS[k][slim() ? 'tall' : 'wide']; q.forEach((v, i) => { P[i] = v; }); P[3] += 3.2 * Math.sin(t * 0.22); P[5] *= 1 - 0.035 * (1 - Math.cos(t * 0.17)); return meters(P); }, nearPose,
     QUICK, moving: (k) => (k === 'frame' ? [rig.position.x - 0.72, 4, rig.position.z + 0.45] : [0, 0, 0]),
-    /** Draws time T; pose: a camera pose instead of the one of the film; fly = { from: pose, u } comes from another pose; lit: 0 = black, 1 = full light */
-    frame(dt, T, { pose = null, fly = null, lit = 1 } = {}) {
-      const night = dusk(T), n = neighbour(T), x = cut(T); wipe.constant = -x;
-      for (const it of items) { place(it.p, T, o); show(it, o); if (!o.on) continue; if (it.pivot) { it.box.position.set(it.pivot.x + o.x, it.pivot.y + o.y, it.pivot.z + o.z); it.box.rotation.set(0, -o.tilt, o.yaw); } else it.box.position.set(o.x, o.y, o.z); if (it.near) it.near.visible = x < 22; if (it.p.lift?.truck) for (const m of it.mats) m.userData.u.uOut.value = 1 - smooth(T - it.p.lift.t0); /* on the truck a unit fades with it */ if (it.sealed) for (const m of it.mats) { m.userData.u.uEnd.value = night > 0 ? 1 : 0; if (it.above) m.userData.u.uLid.value = T > it.above.t1 - 0.03 ? 1 : 0; } }
-      for (const t of tubeItems) { tubePlace(t.t, T, o); o.on &&= T < STEPS.room[0]; show(t, o); t.box.position.z = o.z; } // later they stand inside the walls, under the rail
-      earth.scale.z = Math.max(0.001, (GARDEN - STREET) * (1 - clamp((T - STEPS.base[0]) / 1.1) ** 2)); earth.position.z = STREET; earth.visible = T < STEPS.base[0] + 1.1;
-      nearHouse.visible = n > 0.002; nearHouse.scale.z = Math.max(n, 0.001);
-      cap.visible = x > -2.2 && x < 21.2; if (cap.visible) { const [a, b] = x < 10.5 ? [0.66, 6.9] : [-0.54, 8.4]; cap.scale.z = b - a; cap.position.x = x + 0.006; cap.position.z = (a + b) / 2; }
-      // crane
-      crane(T, c); const on = c.on; for (const q of [carrier, ...boom, ...collars, head, ram, ...ropes, rig]) q.visible = on;
-      if (on) {
-        carrier.position.x = c.away; const px = CX + c.away + 1.0, pz = CRANE.z, tx = lerp(c.tipX, px - 8.4, c.stow), tz = lerp(c.tipZ, pz + 5.4, c.stow), dx = tx - px, dz = tz - pz, len = Math.hypot(dx, dz), ang = Math.atan2(dz, -dx), ux = dx / len, uz = dz / len, first = Math.min(10.5, len * 0.92), more = (len - first) / 4;
-        boom.forEach((m, i) => { const a = i ? first + more * (i - 1) - 0.4 : 0, b = i ? first + more * i : first; m.position.set(px + ux * a, CRANE.y, pz + uz * a); m.rotation.set(0, Math.PI + ang, 0); m.scale.x = b - a; }); collars.forEach((m, i) => { const a = first + more * i - 0.1; m.position.set(px + ux * a, CRANE.y, pz + uz * a); m.rotation.y = Math.PI + ang; }); head.position.set(tx, CRANE.y, tz); head.rotation.y = Math.PI + ang;
-        const ex = px + ux * 5, ez = pz + uz * 5, bx = px - 2.1, bz = pz - 0.9, l = Math.hypot(ex - bx, ez - bz); ram.position.set(bx, CRANE.y, bz); ram.rotation.y = -Math.atan2(ez - bz, ex - bx); ram.scale.x = l;
-        { c.x = tx; c.z = tz - lerp(c.tipZ - c.z, 3.7, c.stow); const L = tz - c.z, th = c.tilt; rig.position.set(c.x + th * L, CRANE.y, c.z); rig.rotation.set(0, -th, c.yaw); ropes.forEach((r, i) => { const s = i ? 0.13 : -0.13, hz = c.z + 2.6, hx = c.x + th * L - th * 2.6, rx = tx - hx, rz = tz - 0.2 - hz; r.position.set(hx, CRANE.y + s, hz); r.rotation.y = Math.atan2(rx, rz); r.scale.z = Math.hypot(rx, rz); }); }
-      }
-      trucks.forEach((t, i) => { truck(i, T, o); t.box.visible = o.on; t.box.position.y = o.y; t.bed.position.z = o.bed - 0.0; t.box.rotation.x = o.nod; });
-      casting(T, o); shop.visible = o.on; if (o.on) { cage.visible = o.fill < 0.995; fill.constant = SZ + lerp(low.z0 - 0.01, low.z1 + 0.05, o.fill); cast.userData.u.uGold.value = o.gold; raw.visible = o.fill > 0.004; for (const f of forms) { f.o.position.y = f.s * (1 - o.form) * 1.5; f.o.visible = o.form > 0.002; f.o.position.z = 0; const m = f.o.material, a = Math.min(1, o.form * 3.2), see = a < 0.999; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.opacity = a; } }
-      // light
-      const si = site(T), factory = 1 - si; shared.uSite.value = si; shared.uNext.value = n; shared.uOn.value = night > 0 ? 1 : 0; shared.uSweep.value = lights(T); shared.uDay.value.setRGB(lerp(1, 0.25, night), lerp(1, 0.295, night), lerp(1, 0.36, night)); renderer.toneMappingExposure = lerp(0.88, 1.04, night) * smooth(lit) ** 2.2; renderer.getDrawingBufferSize(shared.uPx.value); key.intensity = lerp(3.3, 2.2, night); rim.intensity = lerp(1.7, 1.2, night); amb.intensity = 0.05; scene.environmentIntensity = lerp(0.95, 0.7, night); panes.opacity = lerp(0.13, 0.05, night);
-      if (factory > 0.5) V.set(TRUCK_X, WIDE / 2, 0); else V.copy(MID); stage.light(V, factory > 0.5 ? 6 : 17.5); key.position.copy(V).addScaledVector(dir, 52); key.shadow.camera.near = 8; key.shadow.camera.far = 110; key.shadow.camera.updateProjectionMatrix(); rim.position.set(-20, 34, 22);
-      // camera
-      if (pose) pose.forEach((v, i) => { K[i] = v; }); else poseAt(T, K); if (fly) K.forEach((v, i) => { K[i] = lerp(fly.from[i], v, fly.u); });
-      const u = stage.user, a0 = K[3] * RAD, e0 = K[4] * RAD; u.az = clamp(u.az, -165 * RAD - a0, -15 * RAD - a0); u.el = clamp(u.el, 0.02 - e0, 0.95 - e0);
-      view.target.set(K[0], K[1], K[2]); view.az = a0; view.el = e0; view.dist = K[5]; view.fit = K[6]; stage.look(view, dt); renderer.shadowMap.needsUpdate = T !== drawn; drawn = T; stage.render();
+    /** Draws time T; pose: a camera pose instead of the one of the film; fly = { from: pose, u } comes from another pose; near: a near view of the unit, see unit/scene.js; lit: 0 = black, 1 = full light */
+    frame(dt, T, { pose = null, fly = null, near = null, lit = 1 } = {}) {
+      const first = T < END, both = first && T >= SWAP && !near, night = !first || both ? house(T) : 0; renderer.toneMappingExposure = lerp(0.88, 1.04, night) * smooth(lit) ** 2.2;
+      if (pose) pose.forEach((v, i) => { K[i] = v; }); else poseAt(T, K); if (fly) mix(fly.from, fly.u);
+      const u = stage.user, a0 = K[3] * RAD, e0 = K[4] * RAD; u.az = clamp(u.az, -165 * RAD - a0, (first ? 75 : -15) * RAD - a0); u.el = clamp(u.el, 0.02 - e0, 0.95 - e0);
+      view.target.set(K[0], K[1], K[2]); view.az = a0; view.el = e0; view.dist = K[5] / 2 / Math.tan(K[7] * RAD / 2); view.fit = K[6]; view.fov = K[7]; const far = view.dist * Math.max(1, K[6] / camera.aspect); camera.near = far > 60 ? far - 60 : 0.3; camera.far = far > 60 ? far + 80 : 260; stage.look(view, dt); camera.updateProjectionMatrix();
+      if (!first || both) { renderer.shadowMap.needsUpdate = T !== drawn || both; stage.render(); } drawn = first ? -1 : T;
+      if (first) { const m = Math.max(1, K[6] / camera.aspect) * K[5]; unit.set(T, slim(), near); unit.light(K[0], K[1], K[2], clamp(m * 1.18, 4.6, 30)); renderer.shadowMap.needsUpdate = true; if (both) { renderer.autoClear = false; renderer.clearDepth(); } stage.render(unit.scene); renderer.autoClear = true; }
     },
     project(q) { V.set(...q).project(camera); const [w, h] = stage.size; return { x: (V.x + 1) * 0.5 * w, y: (1 - V.y) * 0.5 * h, z: V.z }; },
     /** point of the section plane under a place of the picture */
     pick(x, y) { const [w, h] = stage.size; V.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position); const t = -camera.position.y / V.y; return t > 0 ? [camera.position.x + V.x * t, camera.position.z + V.z * t] : null; },
     /** compiles all shaders before the first picture, those of see-through parts too: no picture of the film waits for one */
-    async warm() { const seen = [], skins = new Set(); scene.traverse((q) => { if (q.isMesh || q.isGroup) { seen.push([q, q.visible]); q.visible = true; } if (q.material?.userData.u) skins.add(q.material); }); for (const see of [true, false]) { for (const m of skins) { m.transparent = see; m.needsUpdate = true; } await renderer.compileAsync(scene, camera); } for (const [q, v] of seen) q.visible = v; },
-    TOTAL, dispose() { map.dispose(); pic.close?.(); stage.dispose(); },
+    async warm() { house(END); for (const s of [unit.scene, scene]) { const seen = [], skins = new Set(); s.traverse((q) => { if (q.isMesh || q.isGroup) { seen.push([q, q.visible]); q.visible = true; } if (q.material?.userData.u) skins.add(q.material); }); for (const see of [true, false]) { for (const m of skins) { m.transparent = see; m.needsUpdate = true; } await renderer.compileAsync(s, camera); } if (drawn === null) { renderer.shadowMap.needsUpdate = true; renderer.render(s, camera); } for (const [q, v] of seen) q.visible = v; } }, // one hidden picture of each scene: its shapes go to the graphics card now, not in the middle of the film (left out when a slow computer already shows the first picture)
+    TOTAL, dispose() { map.dispose(); pic.close?.(); unit.dispose(); stage.dispose(); },
   };
 }

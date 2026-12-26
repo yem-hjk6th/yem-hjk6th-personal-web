@@ -6,8 +6,10 @@ import PointColumns from './PointColumns.astro';
 import ShapeCity from './ShapeCity.astro';
 import WarpNets from './WarpNets.astro';
 import BrainPicture from './BrainPicture.astro';
+import LayerPrint from './LayerPrint.astro';
 import ClipFigure from './ClipFigure.astro';
 import SkylineStation from './SkylineStation.astro';
+import LayerSection from './LayerSection.astro';
 import PrintCell from './PrintCell.astro';
 import FourPairs from './FourPairs.astro';
 import FeedLoop from './FeedLoop.astro';
@@ -31,6 +33,8 @@ const narrow = (c: { narrow_poster?: string }) => (c.narrow_poster && rasterAsse
 {s.warp_nets && <WarpNets data={s.warp_nets} poster={poster(s.warp_nets)} narrow={poster({ poster: s.warp_nets.narrow_poster })} />}
 {s.brain_picture && <BrainPicture data={s.brain_picture} poster={poster(s.brain_picture)} narrow={poster({ poster: s.brain_picture.narrow_poster })} />}
 {s.skyline_station && <SkylineStation data={s.skyline_station} poster={poster(s.skyline_station)} narrow={poster({ poster: s.skyline_station.narrow_poster })} render={poster({ poster: s.skyline_station.render })} loading={lead ? 'eager' : 'lazy'}>{s.videos.map((v: any) => <ClipFigure v={v} title={s.heading} manual />)}</SkylineStation>}
+{s.layer_print && <LayerPrint data={s.layer_print} poster={poster(s.layer_print)} narrow={narrow(s.layer_print)} />}
+{s.layer_section && !lead && <LayerSection data={s.layer_section} />}
 {s.feed_loop && <FeedLoop data={s.feed_loop} poster={poster(s.feed_loop)} narrow={narrow(s.feed_loop)} />}
 {s.four_pairs && <FourPairs data={s.four_pairs} poster={poster(s.four_pairs)} narrow={narrow(s.four_pairs)}><slot /></FourPairs>}
 {s.section_x && <SectionX data={s.section_x} poster={poster(s.section_x)} narrow={poster({ poster: s.section_x.narrow_poster })} />}

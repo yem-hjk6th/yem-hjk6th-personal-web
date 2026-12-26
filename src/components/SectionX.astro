@@ -1,38 +1,42 @@
 ---
-// The house of Section X, built unit by unit in 3D and then opened along its long side (`section_x:` in projects.yaml). Geometry after the
+// Section X (`section_x:` in projects.yaml): one unit comes apart, is cast, and the crane sets it; the house is built unit by unit and then opened along its long side. Geometry after the
 // drawings of 2017; every move is checked for clearance. The still picture is the first live picture. Code: ../scripts/sectionx/.
 import type { ImageMetadata } from 'astro';
 import Still from './Still.astro';
 import FigureText from './FigureText.astro';
 interface Props {
-  data: { path: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { play: string; pause: string; slider: string; rooms_label: string; steps: Record<string, { name: string; text: string }>; rooms: Record<string, { name: string; text: string }>; parts: Record<string, string> } };
+  data: { path: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { play: string; pause: string; slider: string; rooms_label: string; arms_label: string; steps: Record<string, { name: string; text: string }>; arms: Record<string, { name: string; text: string; parts: Record<string, string> }>; rooms: Record<string, { name: string; text: string }>; parts: Record<string, string> } };
   poster: ImageMetadata;
   narrow: ImageMetadata;
 }
 const { data, poster, narrow } = Astro.props;
-const { words } = data, steps = Object.entries(words.steps), rooms = Object.entries(words.rooms);
+const { words } = data, steps = Object.entries(words.steps), rooms = Object.entries(words.rooms), arms = Object.entries(words.arms);
 ---
 <figure class="sx-fig" data-section-x data-path={data.path} data-words={JSON.stringify(words)}>
   <div class="stage" role="group" aria-label={data.label}>
     <Still poster={poster} narrow={narrow} alt={data.label} loading="eager" media="(max-width: 42.5rem)" />
     <canvas aria-hidden="true"></canvas>
-    <div class="tags" aria-hidden="true"><svg></svg></div>
+    <div class="tags" aria-hidden="true"><svg><path d="M0 0h1" stroke="#000" /></svg></div>{/* the black dot uses the shadow of the lines once at the start; its first use takes 30 ms, which would be seen in the film */}
+    <div class="names" aria-hidden="true"><svg></svg></div>
     <div class="spots" aria-hidden="true">{rooms.map(([k, r]) => <button type="button" tabindex="-1" data-spot={k}>{r.name}</button>)}</div>
   </div>
   <div class="steps" data-keys role="group" aria-label={words.slider}>
-    {steps.map(([k, s], i) => <button type="button" data-step={k} aria-pressed={i === steps.length - 1 ? 'true' : 'false'}>{i < steps.length - 1 && <b>{i + 1}</b>}{' '}{s.name}</button>)}
+    {steps.map(([k, s], i) => <button type="button" data-step={k} aria-pressed={i ? 'false' : 'true'}>{i < steps.length - 1 && <b>{i + 1}</b>}{' '}{s.name}</button>)}
   </div>
   <div class="time" data-keys>
     <button type="button" class="play" data-act="play">{words.pause}</button>
-    <input type="range" min="0" max="1000" step="1" value="1000" aria-label={words.slider} />
+    <input type="range" min="0" max="1000" step="1" value="0" aria-label={words.slider} />
+  </div>
+  <div class="arms" data-keys role="group" aria-label={words.arms_label}>
+    <span>{words.arms_label}</span>{arms.map(([k, a]) => <button type="button" data-arm={k} aria-pressed="false">{a.name}</button>)}
   </div>
   <div class="rooms" data-keys role="group" aria-label={words.rooms_label}>
     <span>{words.rooms_label}</span>{rooms.map(([k, r]) => <button type="button" data-room={k} aria-pressed="false">{r.name}</button>)}
   </div>
-  <p class="now" data-out="note">{steps[steps.length - 1][1].text}</p>
+  <p class="now" data-out="note">{steps[0][1].text}</p>
   <ol class="key"></ol>
   <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
-  <noscript><style is:inline>.sx-fig :is(.steps, .time, .rooms, .now, .key, .spots) { display: none !important; }</style></noscript>
+  <noscript><style is:inline>.sx-fig :is(.steps, .time, .arms, .rooms, .now, .key, .spots) { display: none !important; }</style></noscript>
 </figure>
 
 <script>
@@ -53,7 +57,12 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   .stage canvas:active { cursor: grabbing; }
   .is-ready .stage canvas { opacity: 1; }
   .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
-  .tags, .spots { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .tags, .spots, .names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .names svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .names :global(line) { stroke: var(--muted); stroke-width: 1; }
+  .names :global(circle) { fill: var(--ink); }
+  .names :global(span) { position: absolute; left: 0; top: 0; width: max-content; white-space: nowrap; font-size: clamp(.9375rem, 1.875 * var(--u, 1cqw), 1.625rem); font-weight: 500; line-height: 1.15; letter-spacing: -.005em; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000; }
+  .names.is-slim :global(.two) { max-width: 6em; white-space: normal; text-align: right; }
   .tags svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px rgb(0 0 0 / .7)); }
   .is-small .tags svg { filter: none; }
   .tags :global(polyline) { fill: none; stroke: var(--muted); stroke-width: 1; }
@@ -69,20 +78,23 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   .spots button::before { content: ''; position: absolute; inset: -6px; }
   .spots button.is-on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .4s; }
   .spots button:hover { background: rgb(0 0 0 / .8); }
-  .steps, .rooms { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .9rem; }
-  .rooms { margin-top: .5rem; }
-  .rooms span { color: var(--muted); font-size: .9375rem; margin-right: .5rem; }
+  .steps, .arms, .rooms { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .9rem; }
+  .arms, .rooms { margin-top: .5rem; }
+  .arms span, .rooms span { color: var(--muted); font-size: .9375rem; margin-right: .5rem; }
+  @container (min-width: 40.01rem) and (max-width: 57rem) { :is(.steps, .arms, .rooms) { gap: .3rem; } :is(.steps, .arms, .rooms) button { padding: 0 .66rem; } } /* every row in one line on a laptop */
+  @container (min-width: 40.01rem) and (max-width: 52rem) { :is(.steps, .arms, .rooms) button { padding: 0 .58rem; font-size: .875rem; } }
   .play { min-width: 5rem; }
   .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: center; margin-top: .6rem; }
   .time input { width: 100%; height: 34px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
-  .steps, .time, .rooms, .now, .key { transition: opacity .4s; opacity: 0; }
-  .is-ready :is(.steps, .time, .rooms, .now, .key), .sx-fig.is-ready > :is(.steps, .time, .rooms, .now, .key) { opacity: 1; }
-  .is-off :is(.steps, .time, .rooms, .now, .key) { display: none; }
+  .steps, .time, .arms, .rooms, .now, .key { transition: opacity .4s; opacity: 0; }
+  .is-ready :is(.steps, .time, .arms, .rooms, .now, .key), .sx-fig.is-ready > :is(.steps, .time, .arms, .rooms, .now, .key) { opacity: 1; }
+  .sx-fig.is-off :is(.steps, .time, .arms, .rooms, .now, .key) { display: none; }
   .now { margin: .6rem 0 0; min-height: 3.2em; max-width: 60ch; }
   .key { display: none; }
   figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
-  .is-small :is(.steps, .rooms) button { padding: 0 .8rem; font-size: .875rem; }
-  .is-small .rooms span { flex-basis: 100%; }
+  .is-small :is(.steps, .arms, .rooms) button { padding: 0 .8rem; font-size: .875rem; flex: none; }
+  .is-small :is(.steps, .arms, .rooms) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * clamp(1rem, 4vw, 3rem)); } /* on to the edge of the screen (padding of .wrap) */
+  .is-small :is(.arms, .rooms) span { flex: none; font-size: .875rem; margin-right: .2rem; }
   .is-small .tags :global(span) { width: 24px; height: 24px; padding: 0; overflow: hidden; border-radius: 50%; background: rgb(0 0 0 / .72); border: 1.5px solid var(--ink); display: grid; place-items: center; font-size: 0; }
   .is-small .tags :global(i) { display: block; font-style: normal; font-size: .875rem; font-weight: 700; line-height: 1; }
   .is-small .key { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem 1rem; margin: .4rem 0 0; padding: 0; list-style: none; counter-reset: k; font-size: .9375rem; line-height: 1.4; align-content: start; }

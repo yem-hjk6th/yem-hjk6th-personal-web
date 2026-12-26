@@ -1,0 +1,123 @@
+---
+// One part printed twice at the same time, with flat layers on the left and curved layers on the right (`layer_print:` in projects.yaml). It opens on both finished parts, then both are printed
+// by a pellet extruder that never stops, the camera looks at the shoulder of both from near, and it begins again. The toolpaths, the light on the beads and the joint angles are computed ahead (print.bin);
+// the arm and the head are the model of the print cell (cell/model.bin). Code: ../scripts/layerprint/ (three.js, loaded when the figure comes near).
+// The still pictures (wide and upright) are the first live picture; without WebGL or JavaScript they stay, with the names of the parts. Under prefers-reduced-motion the figure stands on the finished parts until Play is pressed.
+import FigureText from './FigureText.astro';
+import { getImage, Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+interface Props {
+  data: { path: string; model: string; label: string; caption: string; legend?: string; words: Record<string, string> };
+  poster: ImageMetadata;
+  narrow?: ImageMetadata;
+}
+const { data, poster, narrow } = Astro.props;
+const { words } = data, parts = ['flat', 'curved'] as const;
+const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality: 86 });
+---
+<figure class="layer-fig" data-layer-print data-path={`/media/${data.path}`} data-model={`/media/${data.model}`} data-words={JSON.stringify(words)}>
+  <div class="stage" role="group" aria-label={data.label}>
+    <picture>
+      {portrait && <source media="(max-width: 40rem)" srcset={portrait.src} />}
+      <Image src={poster} alt={data.label} widths={[848, 1696]} sizes="(min-width: 64rem) 53rem, 100vw" quality={88} loading="eager" class="poster" />
+    </picture>
+    <canvas aria-hidden="true"></canvas>
+    <div class="feed" aria-hidden="true"><span>{words.extruder}</span><i></i></div>
+    {parts.map((m, i) => <p class="name" data-name={m} data-n={i}><b>{words[m]}</b><span data-count></span></p>)}
+    {parts.map((m, i) => <p class="note" data-note={m} data-n={i}><b>{words[m]}</b><span>{words[`${m}_note`]}</span></p>)}
+    <p class="mark"><i></i><span>{words.nothing}</span></p>
+    <div class="veil" aria-hidden="true"></div>
+    <button type="button" class="full" data-keys data-act="full" aria-label={words.full} aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path class="in" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" /><path class="out" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" /></svg>
+    </button>
+  </div>
+  <div class="bar">
+    <button type="button" data-keys data-act="play">{words.pause}</button>
+    <input type="range" min="1" max="40.28" step="0.02" value="40.28" aria-label={words.slider} />
+    <div class="pick" role="group" aria-label={words.views}>
+      <button type="button" data-view="both" aria-pressed="true">{words.both}</button>
+      <button type="button" data-view="close" aria-pressed="false">{words.close}</button>
+      <button type="button" data-view="robot" aria-pressed="false">{words.robot}</button>
+    </div>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountLayerPrint } from '../scripts/layerprint/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-layer-print]')].map(mountLayerPrint);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .layer-fig { margin: 1.25rem 0 0; min-width: 0; container-type: inline-size; --at: 100%; }
+  .stage { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; container-type: size; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .6s; }
+  .is-live .stage > canvas { opacity: 1; }
+  .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .stage p { position: absolute; margin: 0; pointer-events: none; color: var(--ink); font-size: clamp(1rem, 2.3cqw, 2.4rem); line-height: 1.12; text-shadow: 0 0 14px #000, 0 0 5px #000; white-space: nowrap; }
+  .stage p b { display: block; font-weight: 650; font-variation-settings: 'wdth' 95; }
+  .name span, .note span { display: block; margin-top: .35em; font-size: max(.875rem, .66em); font-weight: 500; line-height: 1.25; color: #b9b9bd; font-variant-numeric: tabular-nums; }
+  .name { bottom: 4.6%; transform: translateX(-50%); text-align: center; }
+  .name span { position: absolute; left: 50%; top: 100%; margin-top: .1em; transform: translateX(-50%); visibility: hidden; }
+  [data-site='print'] .name { bottom: 6.6%; } /* room for the number of the layer; the place changes only while the picture is dark */
+  .name[data-n='0'] { left: 29.3%; } .name[data-n='1'] { left: 70.7%; } /* under the two parts of the still picture */
+  .note { bottom: 4.6%; visibility: hidden; }
+  .note span { white-space: pre-line; }
+  .note[data-n='0'] { left: 32.5%; } .note[data-n='1'] { left: 83%; }
+  /* the bead that both prints lay without a stop, drawn straight: it only grows. No track and no knob, so nobody takes it for the slider under the picture */
+  .feed { position: absolute; inset: 0 0 auto; height: 5.6rem; padding: .9rem max(5%, 4.9rem) 0 5%; display: flex; align-items: flex-start; gap: .85em; visibility: hidden; pointer-events: none; background: linear-gradient(rgb(0 0 0 / .94), rgb(0 0 0 / .84) 50%, transparent); --on: 0%; color: var(--gold); font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 600; line-height: 44px; }
+  .feed i { position: relative; flex: 1; height: 44px; }
+  .feed i::before { content: ''; position: absolute; left: 0; width: var(--on); top: 50%; height: .5em; margin-top: -.25em; border-radius: .25em; background: linear-gradient(#ffd67a, var(--gold) 42%, #8f6212); }
+  .stage p.mark { left: 0; top: 0; visibility: hidden; color: #a3c8ff; font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 550; --down: 14.5cqh; }
+  .mark i { position: absolute; left: -1.25px; top: 0; width: 2.5px; height: var(--down); background: currentColor; } .mark i::before { content: ''; position: absolute; left: 50%; top: -5.5px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: currentColor; }
+  .mark span { position: absolute; left: .5em; top: calc(var(--down) - 1.05em); }
+  .veil { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  .full, .bar { visibility: hidden; }
+  .is-live :is(.full, .bar) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; white-space: nowrap; }
+  button:hover { border-color: var(--ink); }
+  .pick { display: flex; gap: .4rem; }
+  .pick button { padding: 0 1rem; }
+  .pick button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .full { position: absolute; top: .9rem; right: .9rem; width: 44px; padding: 0; display: grid; place-items: center; background: rgb(0 0 0 / .62); }
+  .full svg { width: 20px; height: 20px; }
+  .full .out, .full[aria-pressed='true'] .in { display: none; } .full[aria-pressed='true'] .out { display: inline; }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.1rem; align-items: center; margin-top: 1rem; }
+  .bar > button { min-width: 5rem; padding: 0 1.1rem; }
+  input[type='range'] { display: block; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; }
+  input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--at), var(--rule) var(--at)); } /* white: gold is the bead */
+  input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--at), var(--rule) var(--at)); }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 0; }
+  input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); border: 0; }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  .layer-fig:fullscreen, .layer-fig:global(.is-full) { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #000; padding: 0 1.25rem 1rem; margin: 0; }
+  .layer-fig:global(.is-full) { position: fixed; inset: 0; z-index: 100; width: 100%; }
+  .layer-fig:is(:fullscreen, :global(.is-full)) .stage { aspect-ratio: auto; border-radius: 0; margin-inline: -1.25rem; }
+  .layer-fig:is(:fullscreen, :global(.is-full)) figcaption { display: none; }
+  .layer-fig:global(.is-off) .bar { display: none; }
+  @media (scripting: none) { .bar { display: none; } }
+  @media (min-width: 64rem) { .layer-fig:not(:global(.is-full)) { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } }
+  @container (max-width: 40rem) {
+    .stage { aspect-ratio: 4 / 5; }
+    .bar { grid-template-columns: auto 1fr; gap: .4rem .75rem; margin-top: .6rem; }
+    .bar input { grid-column: 1 / -1; grid-row: 1; }
+    .bar > button { min-width: 4.5rem; padding: 0 .9rem; }
+    .pick { justify-content: flex-end; }
+    .pick button { padding: 0 .8rem; }
+  }
+  @container (max-width: 20.4rem) { .bar { column-gap: .5rem; } .bar > button { min-width: 0; padding: 0 .6rem; } .pick { gap: .3rem; } .pick button { padding: 0 .5rem; } }
+  @container (max-aspect-ratio: 1) { /* upright: one part above the other */
+    .stage p { font-size: clamp(1.0625rem, 4.6cqw, 1.75rem); }
+    .stage p.name, .stage p.note { bottom: auto; transform: none; text-align: left; }
+    .stage p.name { left: 5.2%; white-space: normal; width: min-content; } .name[data-n='0'] { top: 24.4%; } .name[data-n='1'] { top: 74.4%; }
+    .name span { left: 0; transform: none; white-space: nowrap; }
+    .stage p.note { left: 66%; } .note[data-n='0'] { top: 33%; } .note[data-n='1'] { top: 83%; }
+    .stage p.mark { --down: 7cqh; font-size: .9375rem; }
+  }
+</style>

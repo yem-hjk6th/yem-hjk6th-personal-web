@@ -68,7 +68,7 @@ export function createStage(canvas, { dpr = 2, shadow = 2048, least = 2 } = {}) 
       cur.fov = lerp(from.fov, next.fov, u);
       camera.position.copy(cur.pos); camera.quaternion.copy(cur.quat); if (Math.abs(camera.fov - cur.fov) > 1e-3) { camera.fov = cur.fov; camera.updateProjectionMatrix(); }
     },
-    render() { if (fewer) { fewer = false; renderer.setPixelRatio(ratio()); } renderer.render(scene, camera); },
+    render(other = scene) { if (fewer) { fewer = false; renderer.setPixelRatio(ratio()); } renderer.render(other, camera); }, // other: a second scene with the same camera
     dispose() { scene.traverse((o) => { o.geometry?.dispose(); }); scene.environment.dispose(); renderer.dispose(); if (!canvas.isConnected) renderer.forceContextLoss(); }, // the last part: a figure that was still loading when the page was left
   };
 }

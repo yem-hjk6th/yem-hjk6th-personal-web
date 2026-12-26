@@ -1,7 +1,7 @@
 // The strand beside the Work list.
 // One thick gold strand (the printed bead) runs out of the rule above the project in view and, beside the list,
 // takes the shape of that project: print path, Hilbert path, column, clay coil, bending wood strip, robot arm,
-// station roof, Ply Tenon beam, point-cloud chair, bellows lying down. Neighbouring projects share a shape, so each change is one quick morph.
+// curved layers, station roof, Ply Tenon beam, point-cloud chair, bellows lying down. Neighbouring projects share a shape, so each change is one quick morph.
 // Ink (white) = the object around it, blue = what is being measured, gold = the strand. Plain canvas 2D.
 
 const N = 720;            // points of the strand inside the drawing
@@ -226,6 +226,32 @@ const SHAPES = {
     const c = Math.cos(slope), s = Math.sin(slope), q = (a) => a.map(([m, n]) => [A[4][0] + m * c - n * s, A[4][1] + m * s + n * c]);
     ctx.push(poly(q([[-0.05, -0.14], [0.05, -0.14], [0.018, 0.02], [-0.018, 0.02]]), { front: true, h: N - 1 }));
     return { s: S, w: 2.1, ctx };
+  },
+  // non-planar slicing: a stem in flat layers grows into a capital whose layers rise and fall; the nozzle leans with the wall
+  'non-planar-slicing'(t) {
+    const V = view(0.5, 0.34, -0.03, 0.17), K = 9, n = 1320, U = K + 1, sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+    // g = 0 at the bed, 1 at the rim: the wall flares, and two lobes lift the layers out of the plane
+    const at = (g, a) => { const f = sm(0.34, 1, g), lobe = Math.cos(2 * (a - 0.35)), r = 0.31 - 0.05 * sm(0, 0.4, g) + f * (0.41 + 0.15 * lobe); return V(r * Math.cos(a), r * Math.sin(a), lerp(-0.62, 0.36, g) + f * 0.28 * lobe); };
+    // material: u laps from the start, at the left; the first lap lies on the bed, then each lap rises one layer (g = 1/K) up to the rim at u = K + 1.
+    // the laid layers stay still; the nozzle lays the top lap (6.7 s, the old speed), then the top lap fades
+    // while the nozzle steps down one layer to where the lap began, and lays it again. Before: every layer was placed from the head, so all of them sank
+    const a0 = Math.PI, P = (u) => at(Math.max(0, (u - 1) / K), a0 + u * TAU), LAP = 1 / 0.15, FADE = 0.5;
+    const full = memo.np || (memo.np = (() => { // the whole part with its lead, sampled once (samples stay on the material)
+      const p = Array.from({ length: n + 1 }, (_, i) => P((i / n) * U));
+      // front of the wall: 1; back: below 0, close to 0 where the strand turns round the edge
+      for (let i = 0; i <= n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n, i + 1)], k = (b[0] - a[0]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1); p[i][2] = k > 0 ? 1 : Math.min(-0.02, k / 0.75); }
+      const q = p[0], e = Math.hypot(p[4][0] - q[0], p[4][1] - q[1]), lead = Array.from({ length: 30 }, (_, i) => { const u = i / 30, v = 1 - u, k = (j, a, b) => v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * (q[j] - ((p[4][j] - q[j]) / e) * 0.22) + u * u * u * q[j]; return [k(0, -1, -0.72), k(1, 0.5, 0.5), 1]; });
+      return resample([...lead, ...p], N); })());
+    const ph = (t + 0.4 * LAP) % (LAP + FADE), fd = ph > LAP ? ease((ph - LAP) / FADE) : 0, uh = K + Math.min(1, ph / LAP);
+    const iAt = (u) => { const k = (u / U) * n, k0 = Math.min(n - 1, Math.floor(k)); return lerp(full.vi[30 + k0], full.vi[31 + k0], k - k0); };
+    const s = laid(full, iAt(uh)), ih = iAt(uh), behind = lerp(full[Math.floor(ih) * 3 + 2], full[Math.min(N - 1, Math.ceil(ih)) * 3 + 2], ih % 1) < 0;
+    const h = fd ? P(U).map((v, i) => lerp(v, P(K)[i], fd)) : P(uh), o = at(0.84, a0 + uh * TAU), tip = [h[0], h[1] - 0.015], lean = clamp(Math.atan2(h[0] - o[0], o[1] - h[1]) * 0.8, -0.8, 0.8), c = Math.cos(lean), d = Math.sin(lean);
+    // h: rides on the tip sample; behind the wall the nozzle goes between the far and the near layers (mid), in front of it over everything
+    const tilt = (it) => ({ ...it, ...(behind ? { mid: true } : { front: true }), h: N - 1, p: it.p.map(([x, y]) => [tip[0] + (x - tip[0]) * c - (y - tip[1]) * d, tip[1] + (x - tip[0]) * d + (y - tip[1]) * c]) });
+    // ext: the drawing's height in box units, nozzle included (phone: the band's top cut it, round 3)
+    return { s, w: 1.12, soft: true, ext: [-1.35, 1.17], fade: fd ? { i: Math.ceil(iAt(K)), a: 1 - fd } : null, ctx: [
+      ink(ellipse(V, 0.86, -0.67), { w: 0.8, a: 0.6 }), ink(ellipse(V, 0.86, -0.73, Math.PI + 0.1, TAU - 0.1), { w: 0.8, a: 0.6 }),
+      ...nozzle(tip[0], tip[1], 0.66).map(tilt)] };
   },
   // practice work: the strand is the station roof; a train passes under it
   'hsr-station-competitions'(t) {
