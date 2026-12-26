@@ -1258,9 +1258,13 @@
   story:
     - id: section-x
       heading: "Section X (2017)"
-      body: "Spring 2017. Undergraduate studio. Housing for young graduates in an urban village in Haidian, Beijing: a former village that the city has grown around, crowded with rented rooms. The house is designed from prefabricated concrete units. The model at the top of the page shows how one unit is made and how the units go together. I rebuilt the assembly sequence from my 2017 drawings."
+      body: "Spring 2017. Undergraduate studio. Housing for young graduates in an urban village in Haidian, Beijing: a former village that the city has grown around, crowded with rented rooms. The house is designed from prefabricated concrete units. The model below shows how one unit is made and how the units go together. I rebuilt the assembly sequence from my 2017 drawings."
       section_x:
         path: /media/student-work/section-x/
+        title: "From one unit to the house"
+        films: # play where the browser gives no 3D graphics: film and list of its sentences, for a wide and for a tall picture
+          wide: [/media/student-work/section-x/film.mp4, /media/student-work/section-x/film.json]
+          narrow: [/media/student-work/section-x/film_narrow.mp4, /media/student-work/section-x/film_narrow.json]
         poster: student-work/section_x_unit_poster.webp
         narrow_poster: student-work/section_x_unit_poster_narrow.webp
         label: "Interactive 3D model of a prefabricated concrete house: one unit comes apart in six directions and is cast in a mold, a crane sets the units between two neighbors, then the long side opens and shows a studio, a courtyard with a stair and a tree, and three floors of rooms"
@@ -1640,7 +1644,6 @@
   result: null
   links: []
   media:
-    lead_section: section-x
     thumbnail:
       src: student-work/card_3d.jpg
       loop: cards/student-work.mp4
@@ -1988,3 +1991,115 @@
           join: { name: "Join", text: "The second sheet turns over and meets the first edge to edge. The cut shows the hollow tube." }
           compress: { name: "Compress", text: "Pushing the ends together raises the folding angle and narrows the base. The self-locking state begins near 43 degrees." }
           load: { name: "Load test", text: "The bellows lies on a cutting mat under a load that covers its top. Each full book stands for 1\u00a0kg, the thin one for the rest." }
+
+- slug: one-print-three-scans
+  title: "One print, measured three ways"
+  card_summary: "The same printed panel, measured with a 3D scanner, with photogrammetry and with a stereo camera."
+  share:
+    text: "One printed panel, measured with a 3D scanner, with photogrammetry and with a stereo camera. Only the scan shows the height of every bead."
+  key_result: "I printed this panel, measured it in three ways and compared the results. The 3D scan shows every bead. Photogrammetry misses most of one side. The heights from the stereo camera, 1.25 m away, show almost none of the beads."
+  years: "2026"
+  meta:
+    role: "Measurement and comparison"
+  tags: [robotics, sensing]
+  role: "I printed the panel, made the 3D scan, the photogrammetry model and the stereo measurement, and compared them."
+  credits: "Ye Ma."
+  problem: "A robot that checks its own work needs a sensor that sees each bead. The beads of this panel are only about 1.1 mm high. Which way of measuring shows them?"
+  what_i_did: "I printed a panel 250 mm wide and measured it three times: with a 3D scanner, with photogrammetry, and with a stereo camera 1.25 m away, which looked down at a slant. I compared the last two with the 3D scan. The photogrammetry model was aligned with the scan by a best fit of position, tilt and size. The stereo heights are too rough for that, so they were placed with the camera's own color picture, which shows every bead. Both were then compared with the scan every 0.5 mm. The scan is the reference. Its own accuracy was not measured, so the errors on this page are differences from the scan, not from the true shape. On the bare board around the print, the scan is flat within 0.3 mm."
+  result: "On the right side of the panel, photogrammetry finds 21% of the plastic that the scan shows there, on the other three sides 84 to 99%. Plastic here means more than 0.5 mm above the board. The stereo camera is right about plastic or gap in 54% of all places, where a guess gets 50%. Its heights are typically 1.1 mm off, as much as a whole bead is high. Typically means the median: half of the heights are closer to the scan, half are farther off. The camera computes distances from the shift between its two pictures, and from 1.25 m a bead changes this shift by only about a fifth of a pixel. On the robot, the cameras that read the bead sit close to the nozzle."
+  links:
+    - label: "The print head with its cameras close to the nozzle"
+      url: "/projects/vision-guided-pellet-extrusion/"
+  media:
+    thumbnail:
+      src: one-print-three-scans/card_3d.jpg
+      loop: one-print-three-scans/card.mp4
+      alt: "Relief of a printed panel under a blue line: clean gold beads behind the line, a rough, torn surface in front of it."
+    three_scans: # live 3D figure: src/scripts/threescans/
+      file: /media/one-print-three-scans/panel.bin
+      poster: one-print-three-scans/first.jpg
+      narrow_poster: one-print-three-scans/first_phone.jpg
+      label: "Three measurements of the same printed panel side by side in 3D, a square spiral of gold beads on a dark board, with one blue cut through all three and the section of each below"
+      caption: "The same printed panel in three measurements. Heights are enlarged 3 times in the panels and more in the sections, where the bar shows 1 mm. The stereo camera's line runs beyond the edge of its section: one height in twenty is off by 10 mm or more. Drag the blue handle to move the cut, or a large panel to turn it."
+      legend: "Gold on the panels marks where a measurement finds plastic, more than 0.5 mm above the board. In the sections, gold is the plastic in the scan and blue is the height each sensor measured. The plate under each panel is drawn, and the lighting is simulated.\n\nIn a wide window, the button Difference compares a measurement with the scan. One number says how much of the scan's plastic it finds on that side, the other how far its heights are typically off. Typical means the median: half of the heights are closer to the scan, half are farther off. Over the whole panel this is 0.2 mm for photogrammetry and 1.1 mm for the stereo camera.\n\nPhotogrammetry has no scale of its own, so its size comes from the scan.\n\nThe stereo camera looked at the panel 40 degrees from straight above; 1.25 m is the depth along its axis. The heights come from the camera's own software, as the median of several pictures. The camera's color picture was matched to the scan, and each height was placed where its pixel points. Tilt, height and size were then fitted to the scan.\n\nIn the black patches the stereo camera measured nothing or was more than 25 mm off. Heights more than 2.8 mm below the board are cut off in the figure. With height errors that vary gradually across the panel removed, the camera is right about plastic or gap in 63% of the places on its best side, the left one. This number and the 54% count plastic and gaps equally, so a guess gets 50%."
+      words:
+        play: "Play"
+        pause: "Pause"
+        choose: "Measurement"
+        all: "All three"
+        cut: "Place of the cut"
+        difference: "Difference"
+        split: "Split view"
+        scale_from: "same height"
+        scale_to: "1 mm off or more"
+        found: "% found"
+        off: "% mm off"
+        key_scan: "plastic in the scan"
+        key_sensor: "measured height"
+        bead: "1.1 mm"
+        kinds:
+          scan: { name: "3D scanner", short: "Shows every bead." }
+          photo: { name: "Photogrammetry", short: "Misses most of the right side." }
+          stereo: { name: "Stereo camera", short: "From 1.25 m, almost no beads." }
+        note: # the sentence of each shot, at most twelve words
+          all: "One panel. Three methods. The same cut."
+          scan: "The scan shows every bead, about 1.1 mm high."
+          photo: "Photogrammetry misses most of the right side."
+          stereo: "At 1.25 m, stereo cannot reliably tell beads from gaps."
+          end: "Only the scan shows each bead. Drag the blue handle to check."
+        note_diff:
+          all: "Blue marks where a height differs from the scan."
+          scan: "The scan is the reference, so it is gray all over."
+          photo: "Blue marks where the height differs from the scan."
+          stereo: "Blue marks where the height differs from the scan."
+        note_split:
+          photo: "Behind the cut is the scan, in front of it photogrammetry."
+          stereo: "Behind the cut is the scan, in front of it the stereo camera."
+  story:
+    - id: around-the-print
+      after_result: true # another print, another distance: it does not answer what more views do on their own
+      heading: "A second print, seen from 30 places"
+      body: "I carried the same stereo camera around another flat print and recorded it from 30 places, about 0.55 to 0.75 m away. One view covers about half of the finished surface, and all 30 together cover all of it. The beads are still missing: in the joined heights, plastic and gaps typically differ by less than 0.1 mm, and only faint traces of the lines are left.\n\nThe print and the distance both changed, so this test cannot say what more views do on their own. This print was not compared with a scan, and the true height of its beads is not known."
+      orbit_scan: # live 3D figure: src/scripts/orbitscan/
+        folder: /media/one-print-three-scans/orbit/
+        poster: one-print-three-scans/orbit_first.jpg
+        narrow_poster: one-print-three-scans/orbit_first_phone.jpg
+        label: "Interactive 3D figure: a flat square spiral print lies on a pale cloth, and above it float 30 small pictures, each at the place where the camera stood. Close up, one half of the print shows its colors and the other half only its measured heights, in which the lines nearly disappear."
+        caption: "The second print on its cloth, as the stereo camera measured it, with a small picture at each place where the camera stood. In the close-up, heights are enlarged 3 times. Left of the blue edge the colors come from the photographs, right of it only the heights are shown. Lighting is simulated. Drag the slider to add views or to move the edge, or choose a small picture to look through that camera."
+        legend: "Depth comes from the public stereo network Fast-FoundationStereo. The close-up shows the median of the heights from all views in cells of 1 mm, not smoothed. Color in the photographs tells plastic from gaps. Over the whole print, the plastic is typically 0.07 mm higher than the gaps next to it. This difference runs from 0.02 mm at the top to 0.16 mm on the right, where traces of the lines can be seen.\n\nThe button How the views were joined plays the steps that made this surface. First, each view moves until its points meet the model built from the earlier views. This step was run again for this page and placed the same 22 of 30 views as in May 2026. With the camera's own depth, the program had accepted all 30.\n\nThe last step is a check, computed for this page without the model: 9,637 points that match between two photographs, each with its measured distance, give the place of every view. The typical error is one pixel. Of the 22 placed views, 21 agree with this check to within 2 cm and 1.5 degrees. View 12 is 28 cm off: turned by 45 degrees, it still fit the flat cloth. The finished surface uses the places from the photographs. On it, one view typically differs from the others by about half a millimeter in height. That shows how well the views agree with each other, not how close they are to the real print.\n\nIn the wide view, the surface is drawn denser where more views see it. The photographs are cropped to the print and its cloth."
+        words:
+          choose: "What is shown"
+          play: "Play"
+          pause: "Pause"
+          slider: { views: "Number of views", heights: "Edge between photograph and heights", join: "Moment of the joining", seat: "Edge between photograph and model" }
+          ends:
+            views: ["1 view", "30 views"]
+            heights: ["Heights only", "Photograph only"]
+            join: ["First view", "All in place"]
+            seat: ["Model only", "Photograph only"]
+          one: "1 view"
+          many: "% views"
+          share: "%% of the surface"
+          colors: "Photograph"
+          heights: "Heights only"
+          placed: "% of % views placed"
+          view: "View % of %"
+          first: "This view starts the model."
+          moved: "Moved {mm} mm and {deg}° into place."
+          fooled: "{score}% of its points fit, so it was accepted. The place is wrong."
+          lost: "Half of its points start more than {gap} mm from the model. The search reaches 50 mm."
+          left_out: "Left out"
+          wrong: "View %, wrong place"
+          seat: "Look through a camera"
+          leave: "Back to the model"
+          seated: "Left: photograph. Right: model."
+          seat_text: "The lines continue from the photograph into the model."
+          steps: # the sentence of each shot, at most twelve words
+            views: { name: "30 views", text: ["A different print. Thirty closer views cover the surface."] }
+            heights: { name: "Heights only", text: ["Bead and gap heights typically differ by less than 0.1 mm."] }
+            join:
+              name: "How the views were joined"
+              text:
+                - "Each view moves until it meets the model. Eight find no place."
+                - "Put in at the last known place, the eight tear the surface."
+                - "Points that match between the photographs place all 30 views."

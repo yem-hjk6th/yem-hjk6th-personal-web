@@ -139,7 +139,7 @@ const plyTenon = z.object({
 // Section X: one unit comes apart in six directions (`arms`) and is cast, then the house is built unit by unit in 3D and opened along its long side (components/SectionX.astro); the section's drawing stays below it.
 // A step with a list of texts shows one sentence after the other, at the times in scripts/sectionx/mount.js (SAYS).
 const sectionX = z.object({
-  path: z.string().regex(/^\/media\//), poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
+  title: text.optional(), /* over the sentence of the step, where the section's heading stands right above */ path: z.string().regex(/^\/media\//), films: z.object({ wide: z.array(z.string().regex(/^\/media\//)).length(2), narrow: z.array(z.string().regex(/^\/media\//)).length(2) }).strict().optional(), poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
   words: z.object({ play: text, pause: text, slider: text, counter: text, arms_label: text, rooms_label: text, steps: z.record(z.enum(['unit', 'cast', 'base', 'hoist', 'walls', 'tubes', 'room', 'house']), z.object({ name: text, text: z.union([text, z.array(text).min(2)]) }).strict()), arms: z.record(z.enum(['roof', 'wall', 'doors', 'window', 'floor', 'cage']), z.object({ name: text, text, parts: z.record(z.string(), text) }).strict()), rooms: z.record(z.enum(['studio', 'court', 'room']), z.object({ name: text, text }).strict()), parts: z.record(z.string(), text) }).strict(),
 }).strict();
 // Timed extrusion runs as an instrument (components/ClayBench.astro). runs: seconds for 10 mm of clay, three runs per setting;
@@ -234,6 +234,12 @@ const rosReplay = z.object({
     names: z.record(z.enum(['whole', 'ten', 'one', 'reply', 'stop']), text), texts: z.record(z.enum(['whole', 'ten', 'one', 'reply', 'stop']), text),
   }).strict(),
 }).strict();
+// One printed panel measured by a scanner, by photogrammetry and by a stereo camera (components/ThreeScans.astro). file: the three height maps.
+const scanKind = z.object({ name: text, short: text }).strict(), perView = z.object({ all: text, scan: text, photo: text, stereo: text }).strict();
+const threeScans = z.object({
+  file: z.string().regex(/^\/media\//), poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
+  words: z.object({ play: text, pause: text, choose: text, all: text, cut: text, difference: text, split: text, scale_from: text, scale_to: text, found: text, off: text, key_scan: text, key_sensor: text, bead: text, kinds: z.object({ scan: scanKind, photo: scanKind, stereo: scanKind }).strict(), note: perView.extend({ end: text }), note_diff: perView, note_split: z.object({ photo: text, stereo: text }).strict() }).strict(),
+}).strict();
 // A panel printed by the arm and grown over by mycelium in 3D (components/MycoPanel.astro). model: the arm (public/); patterns: the three toolpaths
 // of the paper's Figure 6 in the order shown, share in per cent of the print area; the project's `video` becomes the version without JavaScript or WebGL.
 const mycoPanel = z.object({
@@ -308,6 +314,12 @@ const stereoPrint = z.object({
   words: z.object({ views: text, play: text, pause: text, layer: text, camera: text, tool: text, path: text, picture: text, steps: z.object({ print: stereoStep, shot: stereoStep, robot: stereoStep }).strict() }).strict(),
 }).strict();
 
+// A second print seen by a stereo camera from 30 places (components/OrbitScan.astro); folder: data and pictures of scripts/orbitscan/. join: one sentence per shot.
+const orbitStep = z.object({ name: text, text: z.array(text).min(1) }).strict(), twoEnds = z.array(text).length(2);
+const orbitScan = z.object({
+  folder: z.string().regex(/^\/media\/.+\/$/), poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
+  words: z.object({ steps: z.object({ views: orbitStep, heights: orbitStep, join: orbitStep.extend({ text: z.array(text).length(3) }) }).strict(), ends: z.object({ views: twoEnds, heights: twoEnds, join: twoEnds, seat: twoEnds }).strict(), slider: z.object({ views: text, heights: text, join: text, seat: text }).strict() }).catchall(text),
+}).strict();
 
 
 
@@ -356,6 +368,7 @@ const storySection = z.object({
   strip_states: stripStates.optional(),
   scan_fit: scanFit.optional(),
   stereo_print: stereoPrint.optional(),
+  orbit_scan: orbitScan.optional(),
   skyline_station: skylineStation.optional(),
   pair_chart: pairChart.optional(),
   clay_bench: clayBench.optional(),
@@ -378,7 +391,7 @@ const storySection = z.object({
 // `media: []` means "no media yet".
 const media = z.union([
   z.array(z.never()).max(0).transform(() => ({})),
-  z.object({ thumbnail: cardImage.optional(), images: z.array(mediaImage).optional(), video: mediaVideo.optional(), print_cell: printCell.optional(), stair_build: stairBuild.optional(), wood_bend: woodBend.optional(), bellows_fold: bellowsFold.optional(), cloud_test: cloudTest.optional(), clay_column: clayColumn.optional(), myco_panel: mycoPanel.optional(), rail_print: railPrint.optional(), lead_section: text.optional() }).strict(), // lead_section: id of the story section whose live figure takes the lead slot
+  z.object({ thumbnail: cardImage.optional(), images: z.array(mediaImage).optional(), video: mediaVideo.optional(), print_cell: printCell.optional(), stair_build: stairBuild.optional(), wood_bend: woodBend.optional(), bellows_fold: bellowsFold.optional(), cloud_test: cloudTest.optional(), clay_column: clayColumn.optional(), myco_panel: mycoPanel.optional(), rail_print: railPrint.optional(), three_scans: threeScans.optional(), lead_section: text.optional() }).strict(), // lead_section: id of the story section whose live figure takes the lead slot
 ]);
 
 const projects = defineCollection({

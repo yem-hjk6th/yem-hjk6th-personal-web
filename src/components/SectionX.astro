@@ -6,14 +6,14 @@ import Still from './Still.astro';
 import FigureText from './FigureText.astro';
 interface Props {
   name: string; // stands under the picture, over the sentence of the step
-  data: { path: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { play: string; pause: string; slider: string; counter: string; rooms_label: string; arms_label: string; steps: Record<string, { name: string; text: string | string[] }>; arms: Record<string, { name: string; text: string; parts: Record<string, string> }>; rooms: Record<string, { name: string; text: string }>; parts: Record<string, string> } };
+  data: { path: string; films?: { wide: string[]; narrow: string[] }; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { play: string; pause: string; slider: string; counter: string; rooms_label: string; arms_label: string; steps: Record<string, { name: string; text: string | string[] }>; arms: Record<string, { name: string; text: string; parts: Record<string, string> }>; rooms: Record<string, { name: string; text: string }>; parts: Record<string, string> } };
   poster: ImageMetadata;
   narrow: ImageMetadata;
 }
 const { data, name, poster, narrow } = Astro.props;
 const { words } = data, steps = Object.entries(words.steps), rooms = Object.entries(words.rooms), arms = Object.entries(words.arms);
 ---
-<figure class="sx-fig" data-section-x data-path={data.path} data-words={JSON.stringify(words)}>
+<figure class="sx-fig" data-section-x data-path={data.path} data-film={data.films && JSON.stringify(data.films)} data-words={JSON.stringify(words)}>
   <div class="stage" role="group" aria-label={data.label}>
     <Still poster={poster} narrow={narrow} alt={data.label} loading="eager" media="(max-width: 42.5rem)" />
     <canvas aria-hidden="true"></canvas>
@@ -91,9 +91,9 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: center; margin-top: .6rem; }
   .time input { width: 100%; height: 34px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
   .steps, .time, .arms, .rooms { transition: opacity .4s; opacity: 0; }
-  .is-ready :is(.steps, .time, .arms, .rooms), .sx-fig.is-ready > :is(.steps, .time, .arms, .rooms) { opacity: 1; }
-  .sx-fig.is-off :is(.steps, .time, .arms, .rooms, .now, .key) { display: none; }
-  .sx-fig.is-off .words { min-height: 0 !important; }
+  .is-ready :is(.steps, .time, .arms, .rooms), .sx-fig.is-ready > :is(.steps, .time, .arms, .rooms), .sx-fig.has-film > :is(.steps, .time) { opacity: 1; }
+  .sx-fig.is-off :is(.arms, .rooms), .sx-fig.is-off:not(.has-film) :is(.steps, .time, .now, .key) { display: none; }
+  .sx-fig.is-off:not(.has-film) .words { min-height: 0 !important; }
   .words { margin-top: .75rem; min-height: 5.1rem; } /* name and sentence right under the picture, above all buttons; the script measures the exact height of the longest sentence */
   .title { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.35; font-variation-settings: 'wdth' 100; }
   .count { margin-left: 1rem; color: var(--muted); font-weight: 600; font-variation-settings: 'wdth' 90; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .3s; } /* the unit that the crane sets, out of all */

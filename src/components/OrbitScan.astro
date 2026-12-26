@@ -1,0 +1,118 @@
+---
+// A second flat print, seen by a stereo camera from 30 places (`orbit_scan:` in projects.yaml): the surface that the views cover together, close up its colors and
+// its heights side by side, and, when it is chosen, how the views were joined. The still picture is the first live picture. Code: ../scripts/orbitscan/.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+interface Step { name: string; text: string[] }
+interface Props {
+  data: { folder: string; label: string; caption: string; legend?: string; words: { choose: string; play: string; pause: string; seat: string; one: string; left_out: string; wrong: string; colors: string; heights: string; slider: Record<string, string>; ends: Record<string, string[]>; steps: Record<'views' | 'heights' | 'join', Step> } };
+  poster: ImageMetadata;
+  narrow: ImageMetadata;
+}
+const { data, poster, narrow } = Astro.props;
+const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).replace(/(\d|\}) (mm|cm|%)(?![\w])/g, '$1\u00a0$2')), steps = Object.entries(words.steps);
+---
+<figure class="orb-fig" data-orbit-scan data-now="views" data-folder={data.folder} data-words={JSON.stringify(words)}>
+  <div class="frame">
+    <p class="note" data-out="note">{words.steps.views.text[0]}</p>
+    <div class="stage" data-needs-ready role="group" aria-label={data.label}>
+      <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 35rem)" />
+      <canvas aria-hidden="true"></canvas>
+      <canvas class="old" aria-hidden="true"></canvas>
+      <div class="facts" aria-hidden="true"><p class="name" data-out="name">{words.one}</p><p class="what" data-out="what"></p></div>
+      <div class="sides" aria-hidden="true"><span>{words.colors}</span><span>{words.heights}</span></div>
+      <div class="tray" aria-hidden="true"><p>{words.left_out}</p><div></div></div>
+      <div class="tag" aria-hidden="true"><svg><path class="under" /><path /></svg><p></p></div>
+    </div>
+    <div class="time" data-keys>
+      <input type="range" data-act="time" min="1" max="30" step="1" value="1" aria-label={words.slider.views} />
+      <div class="ends" aria-hidden="true"><span>{words.ends.views[0]}</span><span>{words.ends.views[1]}</span></div>
+    </div>
+    <div class="bar">
+      <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
+      <div class="picks" data-keys role="group" aria-label={words.choose}>
+        {steps.map(([k, s], i) => <button type="button" data-step={k} aria-pressed={i ? 'false' : 'true'}>{s.name}</button>)}
+      </div>
+      <button type="button" class="seat" data-keys data-act="seat" aria-pressed="false">{words.seat}</button>
+    </div>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <ul class="all">{steps.flatMap(([, s]) => s.text).map((t) => <li>{t}</li>)}</ul>
+  <noscript><style is:inline>.orb-fig :is(.time, .bar, .facts, .sides, .note) { display: none !important; } .orb-fig .all { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountOrbitScan } from '../scripts/orbitscan/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-orbit-scan]')].map(mountOrbitScan);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .orb-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .note { margin: 0 0 .5rem; font-size: clamp(1.25rem, 2.6cqw, 1.5rem); font-weight: 650; line-height: 1.3; text-wrap: balance; } /* the sentence of the shot, as in the first figure */
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage::after { content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(0deg, #000, transparent 6%); } /* the cloth ends softly, not at a cut */
+  .stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .3s; }
+  .stage canvas:active { cursor: grabbing; }
+  .is-ready .stage canvas { opacity: 1; }
+  .stage .old { pointer-events: none; opacity: 0; transition: none; }
+  .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .4s; } /* gone only when the live picture covers it */
+  .facts { position: absolute; z-index: 2; left: 1.1rem; top: .9rem; max-width: min(16.5rem, 60%); pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; opacity: 0; }
+  .is-ready .facts { opacity: 1; transition: opacity .3s; }
+  .facts p { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; text-wrap: pretty; }
+  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' 92; }
+  .orb-fig[data-now='seat'] .facts p { color: var(--ink); text-shadow: 0 0 3px #000, 0 0 8px #000, 0 0 16px #000, 0 1px 1px #000; }
+  .sides { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+  .sides span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 1.0625rem; font-weight: 650; line-height: 1.3; opacity: 0; transition: opacity .2s; }
+  .tray { position: absolute; z-index: 2; left: 1.1rem; bottom: 1rem; pointer-events: none; }
+  .tray p { margin: 0 0 .3rem; font-size: .9375rem; line-height: 1.35; color: var(--muted); text-shadow: 0 0 8px #000, 0 0 3px #000; opacity: 0; transition: opacity .3s; }
+  .tray:global(.on) p { opacity: 1; }
+  .tray div { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 5px; }
+  .tray :global(i) { width: 56px; aspect-ratio: 1.6; border-radius: 3px; background-size: 600% 500%; filter: grayscale(1) brightness(.62); opacity: 0; translate: 0 8px; transition: opacity .3s, translate .3s; }
+  .tray :global(i.on) { opacity: 1; translate: 0 0; }
+  .tag { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+  .tag > :is(svg, p) { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s; }
+  .tag:global(.on) > :is(svg, p) { opacity: 1; }
+  .tag svg { width: 100%; height: 100%; }
+  .tag path { fill: none; stroke: var(--blue); stroke-width: 1.7; stroke-linecap: round; } .tag .under { stroke: rgb(0 0 0 / .6); stroke-width: 5; } /* the line stays visible on the pale cloth */
+  .tag p { margin: 0; padding: .1rem .5rem; border-radius: 6px; background: rgb(0 0 0 / .74); color: var(--ink); font-size: .9375rem; line-height: 1.5; font-weight: 600; white-space: nowrap; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .bar button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .time { margin-top: .5rem; }
+  .time input { display: block; width: 100%; height: 30px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
+  .ends { display: flex; justify-content: space-between; gap: .8rem; color: var(--muted); font-size: .9375rem; line-height: 1.35; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-top: .6rem; }
+  .play { min-width: 5rem; }
+  .picks { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .seat { min-width: 12.6rem; margin-left: auto; }
+  .time, .play, .picks, .seat { opacity: 0; visibility: hidden; }
+  .is-ready :is(.time, .play, .picks, .seat) { opacity: 1; visibility: visible; }
+  .is-off :is(.time, .bar, .facts, .sides, .tray, .tag, .note) { display: none; }
+  .all { display: none; margin: .8rem 0 0; padding-left: 1.2rem; max-width: 66ch; color: var(--muted); font-size: .9375rem; }
+  .is-off .all { display: block; }
+  figcaption { margin-top: .6rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  @container (max-width: 47rem) { .seat { margin-left: 0; } .tray :global(i) { width: 38px; } }
+  @container (max-width: 40rem) { .stage { aspect-ratio: 4 / 3; } }
+  @container (max-width: 32.4rem) {
+    .note { font-size: 1.125rem; margin-bottom: .4rem; }
+    .stage { aspect-ratio: 4 / 5; }
+    .stage::after { background: linear-gradient(0deg, #000, transparent 5%), linear-gradient(90deg, #000, transparent 9%, transparent 95%, #000); }
+    .facts { left: .8rem; top: .7rem; max-width: 88%; } .facts .name { font-size: 1.0625rem; } .facts p { font-size: .875rem; }
+    .sides span { font-size: .875rem; }
+    .tray { left: .8rem; right: .8rem; bottom: .5rem; } .tray p { font-size: .875rem; margin-bottom: .15rem; } .tray div { grid-template-columns: repeat(8, minmax(0, 38px)); gap: 3px; } .tray :global(i) { width: auto; }
+    .tag p { font-size: .875rem; }
+    .time { margin-top: .3rem; } .ends { font-size: .875rem; }
+    .bar { gap: .4rem; margin-top: .5rem; }
+    .picks { display: grid; grid-template-columns: 1fr 1fr; width: 100%; order: -1; } .picks button:last-child { grid-column: 1 / -1; }
+    .bar button { padding: 0 .6rem; font-size: .875rem; }
+    .play { flex: 0 0 5rem; } .seat { flex: 1 1 auto; min-width: 0; }
+  }
+  @media (min-width: 64rem) { .orb-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
+</style>

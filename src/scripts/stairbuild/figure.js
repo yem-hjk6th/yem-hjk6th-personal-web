@@ -1,6 +1,7 @@
 // What the live figures of the student page share: they load when they come near, only the one most in view draws, the model turns by
 // dragging, and the names keep clear of each other.
 import { clamp } from '../printcell/pack.js';
+import { standIn } from '../standin.js';
 
 export const CORNER = 68; // px at the top right of the picture that belong to the full-screen button (components/FullView.astro)
 const views = new Map(); let front = null;
@@ -13,7 +14,7 @@ function choose() { // one figure draws at a time: the one that fills the screen
 /** make(phone, signal) -> scene with { stage, warm(), dispose() }; ready(scene) once; tick(dt) per frame; size(w, h, small) on every change. */
 export function run(fig, { make, ready, tick, size, grab }) {
   const box = fig.querySelector('.stage'), canvas = box.querySelector('canvas'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el?.addEventListener(ev, f, { signal, ...o });
-  let S = null, awake = false, raf = 0, last = 0, slow = 0, dead = false, turn = 0;
+  let S = null, awake = false, raf = 0, last = 0, slow = 0, dead = false, turn = 0, tries = 0, later = 0; const film = standIn(fig);
   const kick = () => { if (!raf && awake && !dead && front === fig) raf = requestAnimationFrame(frame); }, me = { px: 0, wake: kick }; views.set(fig, me);
   const fit = () => { // also before the scene is there, so that the figure has its final height from the start
     const b = box.getBoundingClientRect(); if (!b.width || !b.height) return; const small = b.width < 520; fig.classList.toggle('is-small', small); if (S) { S.stage.resize(b.width, b.height); S.stage.camera.clearViewOffset(); } size?.(b.width, b.height, small);
@@ -25,18 +26,21 @@ export function run(fig, { make, ready, tick, size, grab }) {
   async function load() {
     let made = null; const mine = ++turn, gone = () => dead || mine !== turn;
     try {
-      made = await make(matchMedia('(max-width: 40rem)').matches, signal); if (gone()) return made.dispose(); S = made; fig.classList.add('is-live'); fit(); await Promise.race([S.warm(), new Promise((r) => { setTimeout(r, 8000); })]); if (gone()) return made.dispose(); ready(S); awake = true; fig.classList.add('is-ready'); kick();
-    } catch (e) { if (gone()) return; console.warn('figure:', e); fig.classList.remove('is-live'); fig.classList.add('is-off'); made?.dispose?.(); S = null; awake = false; }
+      made = await make(matchMedia('(max-width: 40rem)').matches, signal); if (gone()) return made.dispose(); S = made; fig.classList.add('is-live'); fit(); await Promise.race([S.warm(), new Promise((r) => { setTimeout(r, 8000); })]); if (gone()) return made.dispose(); if (film.on) return; ready(S); awake = true; tries = 0; fig.classList.remove('is-off'); fig.classList.add('is-ready'); kick();
+    } catch (e) { if (gone()) return; console.warn('figure:', e); fig.classList.remove('is-live'); made?.dispose?.(); S = null; awake = false; off(); }
   }
-  on(canvas, 'webglcontextlost', () => { if (dead) return; turn += 1; awake = false; cancelAnimationFrame(raf); raf = 0; fig.classList.remove('is-live', 'is-ready'); }); // the still version takes over until the graphics context is back
-  on(canvas, 'webglcontextrestored', () => { if (dead) return; S?.dispose(); S = null; load(); });
+  function off() { // no 3D graphics: the film plays, and a figure without a film asks again twice, since a full graphics card may have room a little later
+    fig.classList.add('is-off'); if (fig.dataset.film) film.start(); else if (tries < 2) { tries += 1; later = setTimeout(() => { if (!dead && !S) load(); }, tries > 1 ? 20000 : 5000); }
+  }
+  on(canvas, 'webglcontextlost', () => { if (dead) return; turn += 1; awake = false; cancelAnimationFrame(raf); raf = 0; fig.classList.remove('is-live', 'is-ready'); clearTimeout(later); later = setTimeout(() => { if (!dead && !fig.classList.contains('is-ready')) off(); }, 4000); }); // the still version takes over until the graphics context is back
+  on(canvas, 'webglcontextrestored', () => { if (dead || film.on) return; clearTimeout(later); S?.dispose(); S = null; load(); });
   let held = null; on(canvas, 'pointerdown', (e) => { if (!S || e.button) return; canvas.setPointerCapture(e.pointerId); held = [e.clientX, e.clientY]; S.stage.user.held = true; grab?.(); });
   on(canvas, 'pointermove', (e) => { if (!held) return; const dx = e.clientX - held[0], dy = e.clientY - held[1], u = S.stage.user; held = [e.clientX, e.clientY]; u.az -= dx * 0.007; u.el += dy * 0.004; u.vaz = -dx * 0.12; u.vel = dy * 0.07; grab?.(true); kick(); });
   const up = () => { held = null; if (S) S.stage.user.held = false; }; on(canvas, 'pointerup', up); on(canvas, 'pointercancel', up);
   const near = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '600px 0px' }); near.observe(fig); // on a busy page 'not yet' and 'in view' can arrive in one call: any of them counts
   const seen = new IntersectionObserver((l) => { me.px = l[l.length - 1].intersectionRect.height; last = 0; choose(); kick(); }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }); seen.observe(box);
   const ro = new ResizeObserver(() => { fit(); choose(); kick(); }); ro.observe(box);
-  return { kick, on, get scene() { return S; }, stop() { dead = true; ac.abort(); near.disconnect(); seen.disconnect(); ro.disconnect(); cancelAnimationFrame(raf); views.delete(fig); if (front === fig) { front = null; choose(); } S?.dispose(); } };
+  return { kick, on, get scene() { return S; }, stop() { dead = true; clearTimeout(later); film.stop(); ac.abort(); near.disconnect(); seen.disconnect(); ro.disconnect(); cancelAnimationFrame(raf); views.delete(fig); if (front === fig) { front = null; choose(); } S?.dispose(); } };
 }
 
 /** A jump back in time: the picture fades to black, change() runs there, and it fades in again. No film runs backward to its start. step: what the buttons show meanwhile. */

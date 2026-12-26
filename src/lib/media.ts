@@ -47,7 +47,7 @@ export interface CloudTestData { data: string; poster: string; narrow_poster: st
 export interface ClayColumnData { path: string; poster: string; narrow_poster?: string; label: string; caption: string; legend?: string; photo: { src: string; alt: string; credit: string }; words: Record<string, string> }
 export interface RailPrintData { cell: string; path: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> }
 export interface MycoPanelData { poster: string; model: string; label: string; caption: string; patterns: { name: string; plain: string; share: number }[]; words: Record<'play' | 'pause' | 'close' | 'whole' | 'steps_label' | 'layer' | 'of' | 'week', string> & { weeks: string[]; steps: Record<string, { name: string; text: string }> } }
-export interface Media { thumbnail?: MediaImage & { loop?: string }; images?: MediaImage[]; video?: MediaVideo; print_cell?: PrintCellData; stair_build?: StairBuildData; wood_bend?: WoodBendData; bellows_fold?: BellowsFoldData; cloud_test?: CloudTestData; clay_column?: ClayColumnData; myco_panel?: MycoPanelData; rail_print?: RailPrintData; lead_section?: string }
+export interface Media { thumbnail?: MediaImage & { loop?: string }; images?: MediaImage[]; video?: MediaVideo; print_cell?: PrintCellData; stair_build?: StairBuildData; wood_bend?: WoodBendData; bellows_fold?: BellowsFoldData; cloud_test?: CloudTestData; clay_column?: ClayColumnData; myco_panel?: MycoPanelData; rail_print?: RailPrintData; three_scans?: { file: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: any }; lead_section?: string }
 
 /**
  * A media item resolved for rendering. `asset` is set for raster images, `svgUrl`

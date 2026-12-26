@@ -18,6 +18,7 @@ import BellowsFold from '../../components/BellowsFold.astro';
 import CloudTest from '../../components/CloudTest.astro';
 import TiltPlan from '../../components/TiltPlan.astro';
 import RosReplay from '../../components/RosReplay.astro';
+import ThreeScans from '../../components/ThreeScans.astro';
 import ClayColumn from '../../components/ClayColumn.astro';
 import MycoPanel from '../../components/MycoPanel.astro';
 import RailPrint from '../../components/RailPrint.astro';
@@ -89,7 +90,7 @@ const cellPosterOf = (c: { poster: string }) => posterOf(c.poster);
 const cellPoster = cell && cellPosterOf(cell);
 // Figures kept under `media` itself: the project's video stands in for them without JavaScript or WebGL.
 // The project's own live figure for the lead slot: the first of these that its media lists.
-const OWN = { stair_build: StairBuild, wood_bend: WoodBend, bellows_fold: BellowsFold, cloud_test: CloudTest, clay_column: ClayColumn, myco_panel: MycoPanel, rail_print: RailPrint };
+const OWN = { stair_build: StairBuild, wood_bend: WoodBend, bellows_fold: BellowsFold, cloud_test: CloudTest, clay_column: ClayColumn, myco_panel: MycoPanel, rail_print: RailPrint, three_scans: ThreeScans };
 const ownKey = (Object.keys(OWN) as (keyof typeof OWN)[]).find((k) => p.media[k]);
 const own: { poster: string; label: string; narrow_poster?: string } | null = ownKey ? p.media[ownKey]! : null;
 const OwnFigure = OWN[ownKey ?? 'wood_bend'] as any;
@@ -98,6 +99,7 @@ const leadSection = p.media.lead_section ? story.find((s) => s.id === p.media.le
 const leadFigure = leadSection && (leadSection.skyline_station ?? leadSection.layer_print ?? leadSection.clay_bench ?? leadSection.four_pairs ?? leadSection.cage_fig ?? leadSection.print_cell ?? leadSection.section_x ?? leadSection.tower_skin);
 if (p.media.lead_section && !leadFigure) throw new Error(`${p.slug}: lead_section ${p.media.lead_section} has no live figure`);
 const leadVideo = !leadFigure && !cell && !lead && video?.url ? video : null;
+const noLead = !leadFigure && !cell && !own && !lead && !leadVideo && story.some((s) => s.section_x); // the live figure stands in its own section: the page starts with the text
 const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.credit].filter(Boolean).join(' ');
 // Link-preview image: the picture named in `share`, else the one on the home card, cut to the 1200 x 630 that LinkedIn and others show.
 const ogPick = p.share?.picture ?? p.media.thumbnail, ogAsset = ogPick ? rasterAsset(ogPick.src) : null;
@@ -128,7 +130,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
       </div>
     </aside>
 
-    <div class:list={["lead", (leadFigure || cell || own) && "lead-wide"]} transition:name={`media-${p.slug}`}>
+    {!noLead && <div class:list={["lead", (leadFigure || cell || own) && "lead-wide"]} transition:name={`media-${p.slug}`}>
       {leadSection ? <LiveFigure s={leadSection} slug={p.slug} lead />
         : cell && cellPoster ? <PrintCell data={cell} poster={cellPoster} narrow={cell.narrow_poster ? posterOf(cell.narrow_poster) : undefined} />
         : own ? <OwnFigure data={own} poster={cellPosterOf(own)} narrow={own.narrow_poster ? posterOf(own.narrow_poster) : undefined}>{video?.url && <ClipFigure v={video} title={p.title} manual />}</OwnFigure>
@@ -137,7 +139,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           <ClipFigure v={leadVideo} title={p.title} manual={(p.media.video as { play?: string } | undefined)?.play === 'manual'} />
         )
         : !video && <MediaFrame image={null} slug={p.slug} size="large" />}
-    </div>
+    </div>}
 
     {showToc && (
       <details class="toc toc-m">
@@ -172,7 +174,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           {s.list_after && <p set:html={inline(s.list_after)} />}
           {s.head_tour && <HeadTour data={s.head_tour} poster={cellPosterOf(s.head_tour)} narrow={s.head_tour.narrow_poster ? posterOf(s.head_tour.narrow_poster) : undefined}>{(s.images ?? []).map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}</HeadTour>}
           {s.pair_chart && <PairChart data={s.pair_chart} />}
-          {(s.tower_skin || s.lanling_cups) && s !== leadSection && <LiveFigure s={s} slug={p.slug} />}
+          {(s.tower_skin || s.lanling_cups || s.section_x) && s !== leadSection && <LiveFigure s={s} slug={p.slug} />}
           {s.videos_first && <div class="clips">{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={v.manual} />)}</div>}
           {!s.head_tour && s.images && s.images.length > 0 && (
             <div class:list={['figs', s.images_layout === 'pair' && 'figs-pair']}>
@@ -181,7 +183,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           )}
           {s.ply_tenon && <PlyTenon data={s.ply_tenon} poster={posterOf(s.ply_tenon.poster)} narrow={posterOf(s.ply_tenon.narrow_poster)} />}
           {s.videos_when && <noscript><div class="clips">{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</div></noscript>}
-          {s !== leadSection && !s.tower_skin && !s.lanling_cups && <LiveFigure s={s} slug={p.slug}>{s.four_pairs && s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</LiveFigure>}
+          {s !== leadSection && !s.tower_skin && !s.lanling_cups && !s.section_x && <LiveFigure s={s} slug={p.slug}>{s.four_pairs && s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</LiveFigure>}
           {s === leadSection && s.layer_section && <LayerSection data={s.layer_section} />} {/* a drawing that stays with the text while the live figure stands in the lead slot */}
           {s.ros_replay && <RosReplay data={s.ros_replay} poster={cellPosterOf(s.ros_replay)} narrow={s.ros_replay.narrow_poster ? posterOf(s.ros_replay.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</RosReplay>}
           {s.tilt_plan && <TiltPlan data={s.tilt_plan} poster={cellPosterOf(s.tilt_plan)} narrow={s.tilt_plan.narrow_poster ? posterOf(s.tilt_plan.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</TiltPlan>}
