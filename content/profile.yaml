@@ -2,15 +2,44 @@ name: Ye Ma
 affiliation: PhD candidate, School of Architecture, University of Virginia
 location: Charlottesville, VA
 headlines:
-  robotics_cv: "PhD candidate building computer vision and robot-telemetry tools for in-process monitoring of robotic 3D printing"
-  aec_fabrication: "PhD candidate in robotic fabrication, construction-scale 3D printing and computational design, with an architecture background"
+  robotics_cv: "I build vision systems that measure each bead as a robot prints it and use the result to adjust the robot's speed."
+  aec_fabrication: "I develop robotic printing methods for architectural components. My earlier work includes rail station design."
+# A short film for each kind of reader, opened beside "Explore …" on the home page. The words are part of the picture, there is no sound. Leave an entry out and its button is gone.
+films:
+  robotics-cv:
+    src: film/robotics.mp4
+    narrow_src: film/robotics_tall.mp4
+    length: "1:23"
+    title: "Robotics and computer vision"
+  aec-fabrication:
+    src: film/architecture.mp4
+    narrow_src: film/architecture_tall.mp4
+    length: "1:37"
+    title: "Architecture and robotic fabrication"
 bio: >
   I am a PhD candidate in the Constructed Environment program at the University of Virginia,
-  trained as an architect (B.Arch, M.Arch). My dissertation work instruments a KUKA robot
+  trained as an architect (B.Arch, M.Arch). For my dissertation, I instrumented a KUKA robot
   pellet-extrusion cell with robot telemetry and cameras, so that robot motion and material
-  flow can be measured and eventually synchronized. Earlier lab projects cover clay paste printing,
-  toolpath design for mycelium-mineral panels, and sensor-plus-machine-learning studies of wood.
+  flow can be measured and synchronized. Earlier lab projects cover clay paste printing,
+  toolpath design for mycelium-mineral panels, and studies of wood with sensors and machine learning.
   I work between design, robotics and computer vision.
+shop:
+  heading: "Fab lab and shop"
+  intro: "I have worked in the fab lab and robot cell at the UVA School of Architecture since 2023."
+  items:
+    - machine: "KUKA KR 10"
+      made: "I printed mycelium-mineral panels up to 400 × 400 mm."
+      link: "/projects/mycelium-mineral-panels/"
+    - machine: "KUKA KR 120 large-format cell"
+      made: "I helped supervise printing and prepare materials for my advisor's course project, a furniture-scale chair."
+    - machine: "FDM printers"
+      made: "I printed a PETG cage that holds cameras and borescopes near the nozzle of the robot's extruder."
+      link: "/projects/vision-guided-pellet-extrusion/"
+      note: "I have helped run the lab's nine printers. I used PrusaSlicer before the lab switched to Bambu Lab printers."
+    - machine: "Arduino and sensors"
+      made: "I built a humidity chamber to study how wood bends as its moisture changes."
+      link: "/projects/wood-hygroscopic-ml/#humidity-chamber"
+  after: "I started woodworking as an undergraduate and now use most of the tools in the woodshop. I also use the CNC router, laser cutter, waterjet, spindle, welding equipment and the B700 computerized sewing machine. The lab also has a metal 3D printer and a shredder for failed prints. I helped with my advisor's talk on printing with recycled pellets."
 contact:
   email: hjk6th@virginia.edu
   linkedin: https://www.linkedin.com/in/yema95
@@ -20,7 +49,7 @@ education:
   - degree: "Ph.D., Constructed Environment"
     school: "University of Virginia, School of Architecture"
     years: "2023 - present"
-    detail: "Dissertation proposal: Vision-Guided Synchronization of Robot Motion and Material Flow in Pellet Extrusion (defended 2026). Advisor: Ehsan Baharlou."
+    detail: "Dissertation proposal: Vision-Guided Synchronization of Robot Motion and Material Flow in Pellet Extrusion (defended 2026). Advisor: Dr.-Ing. Ehsan Baharlou."
   - degree: "Master of Architecture (M.Arch)"
     school: "University of Southern California, School of Architecture"
     years: "2019 - 2021"

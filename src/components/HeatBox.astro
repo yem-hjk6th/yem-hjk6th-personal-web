@@ -1,0 +1,85 @@
+---
+// The heat-flux test box as a cut-away (`heat_box:` in projects.yaml): the whole box, and a cut through mat, plate, panel and sensor.
+// Code: ../scripts/heatbox/. The still picture carries the same labels, so the figure is complete without JavaScript or WebGL; it only stands still.
+import FigureText from './FigureText.astro';
+import { Image, getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { FIRST, LABELS } from '../scripts/heatbox/places.js';
+interface Props { data: { label: string; caption: string; legend?: string; words: Record<string, string> }; poster: ImageMetadata; narrow: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words } = data;
+const tall = await getImage({ src: narrow, width: 960, format: 'webp', quality: 82 });
+type Label = [string, number[], [number, number, string], [number, number, string]];
+const sets = (['box', 'stack'] as const).flatMap((view) => (['wide', 'tall'] as const).map((at) => ({ view, at, list: (LABELS[view] as Label[]).map((l) => ({ k: l[0], p: at === 'wide' ? l[2] : l[3], end: view === 'box' ? ((FIRST as any)[at][l[0]] ?? [50, 50]) : [50, 50] })) })));
+---
+<figure class="heat-fig" data-heat-box data-words={JSON.stringify(words)}>
+  <div class="stage" role="group" aria-label={data.label}>
+    <picture class="poster"><source media="(max-width: 30rem)" srcset={tall.src} type="image/webp" /><Image src={poster} alt={data.label} widths={[640, 1024, 1360]} sizes="(min-width: 64rem) 48rem, 100vw" /></picture>
+    <canvas aria-hidden="true"></canvas>
+    {sets.map((s) => (
+      <div class:list={['tags', s.view === 'box' && 'is-on']} data-for={s.view} data-at={s.at}>
+        <svg aria-hidden="true">{s.list.map((l) => <g><line x1={`${l.p[0]}%`} y1={`${l.p[1]}%`} x2={`${l.end[0]}%`} y2={`${l.end[1]}%`} /><circle cx={`${l.end[0]}%`} cy={`${l.end[1]}%`} r="2.5" /></g>)}</svg>
+        {s.list.map((l) => <span data-side={l.p[2]} style={`left:${l.p[0]}%;top:${l.p[1]}%`}>{words[`${s.view}_${l.k}`]}</span>)}
+      </div>
+    ))}
+  </div>
+  <div class="ctl" data-keys>
+    <button type="button" data-act="play">{words.pause}</button>
+    <div class="views" role="group" aria-label={words.views}>
+      <button type="button" data-view="box" aria-pressed="true">{words.box}</button>
+      <button type="button" data-view="stack" aria-pressed="false">{words.stack}</button>
+    </div>
+  </div>
+  <p class="note" data-out="note">{words.note_box}</p>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountHeatBox } from '../scripts/heatbox/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-heat-box]')].map(mountHeatBox);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .heat-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; }
+  .stage canvas, .poster, .poster :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .poster :global(img) { object-fit: cover; }
+  .stage canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage canvas:active { cursor: grabbing; }
+  .is-live .stage canvas { opacity: 1; }
+  .is-live .poster { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .tags { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+  .tags.is-on { opacity: 1; visibility: visible; transition: opacity .45s, visibility .45s; }
+  .tags svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tags line { stroke: var(--ink); stroke-width: 1; opacity: .7; }
+  .tags circle { fill: var(--ink); }
+  .tags span { position: absolute; width: max-content; max-width: 11.5rem; font-size: .9375rem; font-weight: 600; line-height: 1.25; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000, 0 0 2px #000; text-wrap: balance; }
+  .tags [data-side='t'] { transform: translate(-50%, calc(-100% - .3rem)); text-align: center; }
+  .tags [data-side='b'] { transform: translate(-50%, .3rem); text-align: center; }
+  .tags [data-side='l'] { transform: translate(calc(-100% - .4rem), -50%); text-align: right; }
+  .tags [data-side='r'] { transform: translate(.4rem, -50%); }
+  .tags[data-at='tall'] { display: none; }
+  .ctl { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .9rem; visibility: hidden; } /* keeps its place while the 3D part loads */
+  .is-live .ctl { visibility: visible; }
+  .views { display: flex; gap: .4rem; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .ctl > button { min-width: 5rem; }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .note { margin: .8rem 0 0; min-height: 4.7em; max-width: 62ch; }
+  figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  .is-off .ctl { display: none; }
+  @media (scripting: none) { .ctl { display: none; } }
+  @container (max-width: 30rem) {
+    .stage { aspect-ratio: 4 / 5; }
+    .tags[data-at='wide'] { display: none; }
+    .tags[data-at='tall'] { display: block; }
+    .tags span { font-size: .875rem; }
+    .note { min-height: 6.4em; }
+  }
+  @container (max-width: 19.5rem) { .tags span { font-variation-settings: 'wdth' 84; } } /* the names on the right end inside the picture */
+</style>

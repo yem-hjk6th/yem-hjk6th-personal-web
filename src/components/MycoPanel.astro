@@ -1,0 +1,130 @@
+---
+// A panel that is printed and then grown over (`myco_panel:` in projects.yaml): the arm lays the strand of the real robot program, three
+// small toolpaths show the free surface between their strands, and threads cover the panel in four weeks. Code: ../scripts/mycopanel/
+// (three.js, loaded when the figure comes near). The slot holds a clip for visitors without JavaScript or WebGL.
+import FigureText from './FigureText.astro';
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { MycoPanelData } from '../lib/media';
+interface Props { data: MycoPanelData; poster: ImageMetadata }
+const { data, poster } = Astro.props;
+const { words, patterns } = data;
+const names = Object.entries(words.steps);
+---
+<figure class="myco-fig" data-panel data-model={data.model} data-words={JSON.stringify(words)}>
+  <div class="live3d">
+    <div class="top">
+      <div class="stage" role="group" aria-label={data.label}>
+        <Image src={poster} alt={data.label} widths={[640, 1024, 1600]} sizes="(min-width: 64rem) 60rem, 100vw" loading="eager" class="poster" />
+        <canvas aria-hidden="true"></canvas>
+        <canvas class="ghost" aria-hidden="true"></canvas>
+        <div class="tags">
+          {patterns.map((t) => <p data-tag><b>{t.share.toFixed(1)}%</b><span>{t.name}</span><span class="plain">{t.plain}</span></p>)}
+        </div>
+        <dl class="read"><div><dt data-out="name">{words.layer}</dt><dd data-out="value">1 {words.of} 4</dd></div></dl>
+      </div>
+      <div class="steps" data-keys role="group" aria-label={words.steps_label}>
+        {names.map(([k, s], i) => <button type="button" data-step={k} aria-pressed={i === 0 ? 'true' : 'false'}>{s.name}</button>)}
+      </div>
+      <p class="now plate" data-out="note">{names[0][1].text}</p>
+    </div>
+    <div class="bar" data-keys>
+      <button type="button" data-act="play">{words.pause}</button>
+      <div class="dial">
+        <input type="range" min="0" max="1000" step="5" value="0" aria-label={words.layer} />
+        <ol data-scale="growth" aria-hidden="true" hidden>{[0, 1, 2, 3, 4].map((w) => <li>{w === 0 ? `${words.week} 0` : w}</li>)}</ol>
+        <ol data-scale="print" class="mid" aria-hidden="true">{[1, 2, 3, 4].map((l) => <li>{l === 1 ? `${words.layer} 1` : l}</li>)}</ol>
+      </div>
+      <button type="button" data-act="zoom" class="zoom">{words.whole}</button>
+    </div>
+    <figcaption><FigureText caption={data.caption} /></figcaption>
+  </div>
+  <div class="clip"><slot /></div>
+  <noscript><style is:inline>.myco-fig .live3d { display: none; } .myco-fig .clip { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountPanel } from '../scripts/mycopanel/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-panel]')].map(mountPanel);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .myco-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .clip { display: none; }
+  .is-still .live3d { display: none; }
+  .is-still .clip { display: block; }
+  .top { position: relative; }
+  .stage { position: relative; isolation: isolate; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; object-position: 58.5% 50%; } /* the nozzle stands where the live figure has it, at every width */
+  .stage > canvas { opacity: 0; transition: opacity .4s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s; background: radial-gradient(16rem 9rem at 0 100%, rgb(0 0 0 / .62), transparent 75%), radial-gradient(36rem 19rem at 0 0, rgb(0 0 0 / .72), transparent 72%); }
+  [data-at='growth'] .stage::after { opacity: 1; }
+  .is-ready .stage > canvas { opacity: 1; }
+  .is-ready .stage > .ghost { opacity: 0; pointer-events: none; transition: none; }
+  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .4s; }
+  .steps, .now, .read, .tags, .bar { visibility: hidden; }
+  .is-live :is(.steps, .now, .read, .tags, .bar) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .steps { position: absolute; top: .9rem; left: .9rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+  .steps button { padding: 0 1rem; }
+  .steps button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .now { position: absolute; left: 1.1rem; top: 4.4rem; margin: 0; width: max-content; max-width: 17.5rem; text-wrap: balance; font-size: .9375rem; line-height: 1.45; text-shadow: 0 0 8px #000, 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+  .read { position: absolute; z-index: 1; left: 1.1rem; bottom: 1rem; margin: 0; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000, 0 0 2px #000; transition: opacity .3s; }
+  [data-at='space'] .read { opacity: 0; }
+  .read dt { color: var(--ink); font-size: .9375rem; line-height: 1.3; }
+  .read dd { margin: 0; font-size: 1.75rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; white-space: nowrap; }
+  .tags { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+  .tags p { position: absolute; left: 0; top: 0; margin: 0; width: max-content; display: grid; justify-items: center; opacity: 0; transition: opacity .08s; text-shadow: 0 0 10px #000, 0 0 4px #000; }
+  [data-at='space'] .tags p { transition: opacity .35s; }
+  .tags b { color: var(--muted); transition: color .5s; font-size: 1.75rem; line-height: 1.15; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; }
+  .tags .is-full b { color: var(--gold); } /* the result stands there from the start and turns gold when the area is full */
+  .tags span { font-size: .9375rem; line-height: 1.3; }
+  .tags .plain { color: var(--muted); font-size: .875rem; text-align: center; text-wrap: balance; }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.25rem; align-items: center; margin-top: .9rem; }
+  .bar button { min-width: 5rem; padding: 0 1.1rem; background: transparent; }
+  .bar .zoom { min-width: 8.25rem; }
+  [data-at='space'] :is(.dial, .zoom) { visibility: hidden; }
+  .dial { position: relative; }
+  .dial input { appearance: none; width: 100%; height: 30px; margin: 0; background: transparent; cursor: ew-resize; touch-action: pan-y; display: block; }
+  .dial input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--gold) calc(var(--at, 0) * 100%), rgb(242 242 242 / .26) 0); }
+  .dial input::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--gold) calc(var(--at, 0) * 100%), rgb(242 242 242 / .26) 0); }
+  .dial input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; border: 3px solid #000; background: var(--ink); }
+  .dial input::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; border: 3px solid #000; background: var(--ink); }
+  .dial input:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+  .dial ol { list-style: none; margin: 0; padding: 0; display: flex; justify-content: space-between; color: var(--muted); font-size: .875rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .dial ol[hidden] { display: none; }
+  .dial li { margin: 0; padding: 0; width: 20px; text-align: center; white-space: nowrap; }
+  .dial li:first-child { text-align: left; }
+  .dial .mid { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .dial .mid li { width: auto; text-align: center; border-left: 1px solid rgb(242 242 242 / .26); }
+  .dial .mid li:first-child { text-align: center; }
+  .dial .mid li:last-child { border-right: 1px solid rgb(242 242 242 / .26); }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  @container (max-width: 52rem) {
+    .stage { aspect-ratio: 4 / 3; }
+    .stage :global(.poster) { object-position: 100% 50%; }
+    .steps, .now { position: static; }
+    .stage::after { background: radial-gradient(12rem 7rem at 0 100%, rgb(0 0 0 / .62), transparent 75%); }
+    .steps { margin-top: .8rem; gap: .35rem; }
+    .steps button { padding: 0 .8rem; background: transparent; }
+    .now { width: auto; margin-top: .7rem; min-height: 3em; max-width: 66ch; background: none; box-shadow: none; }
+  }
+  @container (max-width: 36rem) {
+    .stage { aspect-ratio: 1 / 1.02; }
+    .stage :global(.poster) { object-position: 72% 50%; }
+    .now { min-height: 4.4em; }
+    .read { left: .75rem; bottom: .6rem; }
+    .read dd { font-size: 1.375rem; }
+    .tags b { font-size: 1.1875rem; }
+    .tags span { font-size: .875rem; line-height: 1.25; }
+    .bar { grid-template-columns: auto auto; justify-content: space-between; gap: .6rem; }
+    .dial { grid-column: 1 / -1; grid-row: 1; }
+  }
+</style>

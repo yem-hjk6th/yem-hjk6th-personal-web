@@ -1,0 +1,71 @@
+---
+// One recorded print on one time axis, from seven minutes to one packet (`ros_replay:` in projects.yaml): camera pictures, width readings,
+// speed commands (recorded, and computed by the ROS 2 port) and robot packets, plus the calculated case of a silent controller.
+// Code: ../scripts/rosreplay/ (print.js: recording, bridge.js: rule of the robot link, figure.js: drawing). Without JavaScript: the clip (slot).
+import FigureText from './FigureText.astro';
+import Still from './Still.astro';
+import type { ImageMetadata } from 'astro';
+interface Props { data: { model: string; pictures: string; poster: string; narrow_poster?: string; label: string; caption: string; words: Record<string, any> }; poster: ImageMetadata; narrow?: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words } = data;
+const views = ['whole', 'ten', 'one', 'reply', 'stop'];
+---
+<figure class="ros-fig" data-ros-replay data-model={data.model} data-pictures={data.pictures} data-words={JSON.stringify(words)}>
+  <div class="views" data-keys="2d" role="group" aria-label={words.views_label}>
+    {views.map((v, i) => <button type="button" data-view={v} aria-pressed={i === 0 ? 'true' : 'false'}>{words.names[v]}</button>)}
+  </div>
+  <div class="scene" role="group" aria-label={data.label}>
+    <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 37rem)" />
+    <canvas aria-hidden="true"></canvas>
+  </div>
+  <div class="ctl" data-keys="2d">
+    <button type="button" data-act="play">{words.pause}</button>
+    <label><span><span data-out="name">{words.zoom}</span> <b data-out="value">7 min</b><i data-out="pace"></i></span><input type="range" min="0" max="3" step="0.05" value="0" /></label>
+  </div>
+  <p class="says" data-out="text">{words.texts.whole}</p>
+  <figcaption><FigureText caption={data.caption} /></figcaption>
+  <noscript><slot /></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountRosReplay } from '../scripts/rosreplay/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-ros-replay]')].map(mountRosReplay);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .ros-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .views, .ctl { visibility: hidden; } /* they keep their place while the recording loads */
+  .is-live :is(.views, .ctl) { visibility: visible; }
+  .views { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.1rem; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .scene { position: relative; height: 29rem; background: #000; }
+  .scene canvas, .scene :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .scene :global(.poster) { object-fit: contain; object-position: left top; }
+  .scene canvas { opacity: 0; transition: opacity .4s; cursor: ew-resize; touch-action: pan-y pinch-zoom; }
+  .is-live .scene canvas { opacity: 1; }
+  .is-live .scene :global(.poster) { opacity: 0; transition: opacity 0s .4s; } /* it leaves only when the live picture stands on it */
+  .ctl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; align-items: center; margin-top: 1rem; }
+  .ctl button { min-width: 5rem; }
+  .ctl label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .1rem; font-size: .9375rem; color: var(--ink); }
+  .ctl label > span { display: flex; gap: .5rem; align-items: baseline; white-space: nowrap; }
+  .ctl b { font-variant-numeric: tabular-nums; }
+  .ctl i { font-style: normal; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+  .ctl input { width: 100%; height: 34px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
+  .says { margin: .9rem 0 0; min-height: 6em; font-size: 1.0625rem; line-height: 1.5; max-width: 62ch; }
+  figcaption { margin-top: .5rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  .is-off :is(.views, .ctl, .says) { display: none; }
+  @media (scripting: none) { .ros-fig { display: none; } } /* the clip of the graph stands in its place */
+  @container (max-width: 40rem) {
+    .scene { height: 31rem; }
+    .views button { padding: 0 .85rem; font-size: .875rem; }
+    .says { min-height: 9em; font-size: 1rem; }
+    .ctl { gap: 1rem; } .ctl label { font-size: .875rem; }
+  }
+  @container (max-width: 22.25rem) { .ctl { grid-template-columns: minmax(0, 1fr); gap: .6rem; } .ctl button { justify-self: start; } } /* the smallest phones: the slider stands below the button, so that its words fit */
+</style>

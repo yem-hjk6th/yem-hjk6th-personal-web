@@ -22,18 +22,19 @@
   .has-strand[data-layout='list'] .is-above { --bead: var(--gold); }
   @media (prefers-reduced-motion: reduce) { .has-strand[data-layout='list'] :is(.layers, .layer) { transition: none; } }
   @media (min-width: 48rem) {
+    /* The stage's negative bottom margin lets it hang one viewport below the list; clip it at the section edge (clip, not hidden: sticky keeps working). */
+    .work.has-strand[data-layout='list'] { overflow: clip; }
     .has-strand .strand-stage { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; z-index: 0; }
     .has-strand[data-layout='list'] .layers { min-height: 100svh; background-size: 56.5% 3px, 56.5% 3px; }
     .has-strand[data-layout='list'] .layer { background-size: 56.5% 3px, 56.5% 3px; }
     .has-strand[data-layout='list'] .layer-link { width: 56.5%; grid-template-columns: 88px minmax(0, 1fr); gap: .3rem 1.5rem; }
-    .has-strand[data-layout='list'] .layer-tags { grid-column: 2; text-align: left; }
   }
   @media (min-width: 60rem) { .has-strand[data-layout='list'] .layer-link { grid-template-columns: 132px minmax(0, 1fr); } }
   @media (max-width: 47.99rem) {
-    .has-strand .strand-stage { position: sticky; top: 0; height: 33vh; height: 33svh; z-index: 3; background: var(--bg); margin: 0 calc(-1 * var(--pad)); }
+    .has-strand .strand-stage { position: sticky; top: 0; height: 22vh; height: 22svh; z-index: 3; background: var(--bg); margin: 0 calc(-1 * var(--pad)); }
     .has-strand .strand-stage::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 1.25rem; background: linear-gradient(var(--bg), transparent); }
     .has-strand[data-layout='list'] .layers { background: none; }
-    .has-strand[data-layout='list'] .layer-link { scroll-margin-top: calc(33svh + 1rem); }
+    .has-strand[data-layout='list'] .layer-link { scroll-margin-top: calc(22svh + 1rem); }
   }
   .has-strand[data-layout='list'] .layer-title { transition: color .2s; }
   .has-strand[data-layout='list'] .layer.is-strand .layer-title { color: var(--gold); }

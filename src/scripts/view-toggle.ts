@@ -1,25 +1,10 @@
-// Work index layout: list (default) or grid. Buttons with [data-view] set
-// [data-layout] on the section; the choice is remembered in this browser only.
-// Without JS the toggle stays hidden and the list shows.
-const KEY = 'yem-work-layout';
+// Work index layout: list (default) or grid. The choice is remembered in this browser only (read by arrange.ts, which also lays the page out
+// before this script runs). Without JavaScript the buttons stay hidden and the list shows.
+import { arrange } from './arrange';
 
 export function initViewToggle(section: HTMLElement | null) {
-  if (!section) return;
-  const group = section.querySelector<HTMLElement>('[data-view-toggle]');
-  const buttons = Array.from(section.querySelectorAll<HTMLButtonElement>('button[data-view]'));
-  if (!group || !buttons.length) return;
-
-  const apply = (layout: string) => {
-    if (layout !== 'grid') layout = 'list';
-    section.dataset.layout = layout;
-    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === layout)));
-  };
-  let saved: string | null = null;
-  try { saved = localStorage.getItem(KEY); } catch { /* storage blocked: use the default */ }
-  apply(saved ?? 'list');
-  group.hidden = false;
-  buttons.forEach((b) => b.addEventListener('click', () => {
-    apply(b.dataset.view!);
-    try { localStorage.setItem(KEY, b.dataset.view!); } catch { /* not remembered */ }
+  section?.querySelectorAll<HTMLButtonElement>('button[data-view]').forEach((b) => b.addEventListener('click', () => {
+    arrange(document, undefined, b.dataset.view);
+    try { localStorage.setItem('yem-work-layout', b.dataset.view!); } catch { /* not remembered */ }
   }));
 }

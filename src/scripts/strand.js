@@ -1,7 +1,7 @@
 // The strand beside the Work list.
 // One thick gold strand (the printed bead) runs out of the rule above the project in view and, beside the list,
 // takes the shape of that project: print path, Hilbert path, column, clay coil, bending wood strip, robot arm,
-// curved layers, station roof, Ply Tenon beam, point-cloud chair, bellows lying down. Neighbouring projects share a shape, so each change is one quick morph.
+// station roof, Ply Tenon beam, point-cloud chair, bellows lying down. Neighbouring projects share a shape, so each change is one quick morph.
 // Ink (white) = the object around it, blue = what is being measured, gold = the strand. Plain canvas 2D.
 
 const N = 720;            // points of the strand inside the drawing
@@ -11,9 +11,12 @@ const GOLD = '#F2C14E', TURN = Array.from({ length: 9 }, (_, i) => `rgb(${[[111,
 const INK = '#F2F2F2', BLUE = '#A3C8FF', BG = '#000000';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+// Desktop fade: the canvas is opaque while the Work list's bottom edge is below FADE_START of the viewport height and transparent once it is above FADE_END.
+const FADE_START = 0.22, FADE_END = 0.04;
 const lerp = (a, b, u) => a + (b - a) * u;
 const ease = (u) => { u = clamp(u); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
-const backOut = (u) => { u = clamp(u); const c = 1.3; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+const soft = (u) => u * u * (3 - 2 * u); // calmer than ease: half its top speed
+const drop = (u) => { u = clamp(u); if (u < 0.6) return (u / 0.6) ** 2; const w = (u - 0.6) / 0.4; return 1 - 0.28 * w * (1 - w); }; // falls, then settles with one small bounce
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 // smooth 1-D value noise in [-1, 1]
 const noise = (x, seed) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(hash(i + seed * 57.3), hash(i + 1 + seed * 57.3), u) * 2 - 1; };
@@ -173,7 +176,7 @@ const SHAPES = {
     return { s: resample(p, N), w: 0.86, ctx, zcut: 0.0 };
   },
   // clay: a fat coil laid by a cartridge extruder.
-  // PROVISIONAL (round 3, QUESTIONS_for_Ye Q2): the laid coil stays still and the extruder goes round laying the top lap (7 s a lap, the old turning
+  // the laid coil stays still and the extruder goes round laying the top lap (7 s a lap, the old turning
   // speed); then the top lap fades while the extruder steps down one layer to where the lap began, and lays it again. Before: the whole coil turned
   'clay-paste-extruder'(t) {
     const V = view(0.2, 0.42, 0.02, 0.4), K = 7, n = 900, NC = N - 6, LAP = TAU / 0.9, FADE = 0.5, A0 = 0.6, u0 = (K - 1) / K;
@@ -187,7 +190,7 @@ const SHAPES = {
     // the bead rises into the nozzle (hidden by it); it takes the head's side, so a head behind the coil draws it with the far layers
     for (let i = 0; i < 6; i++) { const j = (NC + i) * 3; if (fd) { s[j] = lay[NC * 3 - 3]; s[j + 1] = lay[NC * 3 - 2]; } else { s[j] = h[0]; s[j + 1] = h[1] - (i + 1) * 0.02; } s[j + 2] = h[2]; m[NC + i] = lay.m[NC - 1] + (i + 1) * 0.02; }
     s.m = m;
-    const q = (a) => a.map(([u, v]) => [h[0] + u, h[1] + v]), f = 0.02 + 0.22 * ((t * 0.12) % 1), side = h[2] < 0 ? { mid: true } : { front: true };
+    const q = (a) => a.map(([u, v]) => [h[0] + u, h[1] + v]), f = 0.02 + 0.22 * (fd ? 1 - fd : Math.min(1, ph / LAP)) /* the plunger goes down with the lap and back up while the head returns */, side = h[2] < 0 ? { mid: true } : { front: true };
     // ext: the drawing's height in box units, extruder included (phone: the band's top cut it, round 3)
     return { s, w: 2.35, zcut: 0.0, ext: [-1.16, 1.33], fade: fd ? { i: Math.ceil(iAt(u0)), a: 1 - fd } : null, ctx: [
       ink(ellipse(V, 0.95, -0.5), { w: 0.8, a: 0.6 }), ink(ellipse(V, 0.95, -0.56, Math.PI + 0.2, TAU - 0.2 + 0.3), { w: 0.8, a: 0.6 }),
@@ -198,7 +201,7 @@ const SHAPES = {
   // wood: a clamped strip curls as moisture changes; the camera follows points on it
   'wood-hygroscopic-ml'(t) {
     const bx = -0.34, by = 0.78, L = 1.72, KM = 1.88, arc = (k, n = 120) => { let x = bx, y = by; const p = [[x, y]]; for (let i = 1; i <= n; i++) { const a = -Math.PI / 2 - 0.12 + k * ((i - 0.5) / n) * L; x += (Math.cos(a) * L) / n; y += (Math.sin(a) * L) / n; p.push([x, y]); } return p; };
-    const m = 0.5 - 0.5 * Math.cos(t * 0.9), k = lerp(0.35, KM, ease(m)), p = arc(k), ctx = [];
+    const m = 0.5 - 0.5 * Math.cos(t * 0.9), k = lerp(0.35, KM, soft(m)), p = arc(k), ctx = [];
     for (let g = 0; g < 6; g++) { const kg = lerp(0.35, KM, g / 5); ctx.push(ink(arc(kg, 40), { w: 0.55, a: 0.2 + 0.5 * clamp(1 - Math.abs(kg - k) * 0.9) })); }
     ctx.push(...[[-0.24, 0.66, 0.02, 0.94], [0.02, 0.66, 0.24, 0.94]].map(([x0, y0, x1, y1]) => poly([[bx + x0, y0], [bx + x1, y0], [bx + x1, y1], [bx + x0, y1]], { front: true })), ink(ring(bx + 0.13, 0.8, 0.035), { front: true }), ink([[bx - 0.5, 0.94], [0.95, 0.94]], { w: 1 }));
     for (let d = 0; d < 9; d++) { const u = (t * 0.22 + hash(d)) % 1, x = -0.98 + hash(d + 20) * 0.55, y = -0.75 + u * 1.2, s = 0.035, a = Math.sin(u * Math.PI) * (0.35 + 0.65 * m);
@@ -224,32 +227,6 @@ const SHAPES = {
     ctx.push(poly(q([[-0.05, -0.14], [0.05, -0.14], [0.018, 0.02], [-0.018, 0.02]]), { front: true, h: N - 1 }));
     return { s: S, w: 2.1, ctx };
   },
-  // non-planar slicing: a stem in flat layers grows into a capital whose layers rise and fall; the nozzle leans with the wall
-  'non-planar-slicing'(t) {
-    const V = view(0.5, 0.34, -0.03, 0.17), K = 9, n = 1320, U = K + 1, sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
-    // g = 0 at the bed, 1 at the rim: the wall flares, and two lobes lift the layers out of the plane
-    const at = (g, a) => { const f = sm(0.34, 1, g), lobe = Math.cos(2 * (a - 0.35)), r = 0.31 - 0.05 * sm(0, 0.4, g) + f * (0.41 + 0.15 * lobe); return V(r * Math.cos(a), r * Math.sin(a), lerp(-0.62, 0.36, g) + f * 0.28 * lobe); };
-    // material: u laps from the start, at the left; the first lap lies on the bed, then each lap rises one layer (g = 1/K) up to the rim at u = K + 1.
-    // PROVISIONAL (round 3, QUESTIONS_for_Ye Q2): the laid layers stay still; the nozzle lays the top lap (6.7 s, the old speed), then the top lap fades
-    // while the nozzle steps down one layer to where the lap began, and lays it again. Before: every layer was placed from the head, so all of them sank
-    const a0 = Math.PI, P = (u) => at(Math.max(0, (u - 1) / K), a0 + u * TAU), LAP = 1 / 0.15, FADE = 0.5;
-    const full = memo.np || (memo.np = (() => { // the whole part with its lead, sampled once (samples stay on the material)
-      const p = Array.from({ length: n + 1 }, (_, i) => P((i / n) * U));
-      // front of the wall: 1; back: below 0, close to 0 where the strand turns round the edge
-      for (let i = 0; i <= n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n, i + 1)], k = (b[0] - a[0]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1); p[i][2] = k > 0 ? 1 : Math.min(-0.02, k / 0.75); }
-      const q = p[0], e = Math.hypot(p[4][0] - q[0], p[4][1] - q[1]), lead = Array.from({ length: 30 }, (_, i) => { const u = i / 30, v = 1 - u, k = (j, a, b) => v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * (q[j] - ((p[4][j] - q[j]) / e) * 0.22) + u * u * u * q[j]; return [k(0, -1, -0.72), k(1, 0.5, 0.5), 1]; });
-      return resample([...lead, ...p], N); })());
-    const ph = (t + 0.4 * LAP) % (LAP + FADE), fd = ph > LAP ? ease((ph - LAP) / FADE) : 0, uh = K + Math.min(1, ph / LAP);
-    const iAt = (u) => { const k = (u / U) * n, k0 = Math.min(n - 1, Math.floor(k)); return lerp(full.vi[30 + k0], full.vi[31 + k0], k - k0); };
-    const s = laid(full, iAt(uh)), ih = iAt(uh), behind = lerp(full[Math.floor(ih) * 3 + 2], full[Math.min(N - 1, Math.ceil(ih)) * 3 + 2], ih % 1) < 0;
-    const h = fd ? P(U).map((v, i) => lerp(v, P(K)[i], fd)) : P(uh), o = at(0.84, a0 + uh * TAU), tip = [h[0], h[1] - 0.015], lean = clamp(Math.atan2(h[0] - o[0], o[1] - h[1]) * 0.8, -0.8, 0.8), c = Math.cos(lean), d = Math.sin(lean);
-    // h: rides on the tip sample; behind the wall the nozzle goes between the far and the near layers (mid), in front of it over everything
-    const tilt = (it) => ({ ...it, ...(behind ? { mid: true } : { front: true }), h: N - 1, p: it.p.map(([x, y]) => [tip[0] + (x - tip[0]) * c - (y - tip[1]) * d, tip[1] + (x - tip[0]) * d + (y - tip[1]) * c]) });
-    // ext: the drawing's height in box units, nozzle included (phone: the band's top cut it, round 3)
-    return { s, w: 1.12, soft: true, ext: [-1.35, 1.17], fade: fd ? { i: Math.ceil(iAt(K)), a: 1 - fd } : null, ctx: [
-      ink(ellipse(V, 0.86, -0.67), { w: 0.8, a: 0.6 }), ink(ellipse(V, 0.86, -0.73, Math.PI + 0.1, TAU - 0.1), { w: 0.8, a: 0.6 }),
-      ...nozzle(tip[0], tip[1], 0.66).map(tilt)] };
-  },
   // practice work: the strand is the station roof; a train passes under it
   'hsr-station-competitions'(t) {
     const n = 5, p = [], cols = [], pr = (u) => Math.pow(u, 0.8), X = (u) => lerp(-1.0, 1.0, pr(u)), S = (u) => lerp(1, 0.46, u), base = (u) => lerp(0.02, 0.1, u);
@@ -259,10 +236,10 @@ const SHAPES = {
     for (const off of [0.2, 0.1]) ctx.push(ink(p.filter((_, i) => i % 3 === 0).map(([x, y], i, a) => [x * (1 - off * 0.35) + off * 0.5, y - off * 0.55 * S(i / a.length)]), { w: 0.6, a: 0.75 - off * 1.5, hv: p.filter((_, i) => i % 3 === 0).map((_, i) => sr.vi[3 * i]) }));
     const gl = (d, o) => ink([[X(0), gy(0) + d], [X(1), gy(1) + d * 0.46]], o);
     // seed: fixed per item (the train's windows come and go, so the item index would re-seed the outlines after them)
-    const tr = (u) => { const uu = clamp(u); return [X(uu), gy(uu)]; }, q = (t * 0.16) % 1.7, a = q - 0.75, b = q;
-    if (b > 0.02 && a < 0.98) { const A = tr(a), C = tr(b), sa = S(clamp(a)), sb = S(clamp(b)), nose = b < 1 ? 0.1 * sb : 0;
+    const tr = (u) => { const uu = clamp(u); return [X(uu), gy(uu)]; }, q = (t * 0.16) % 1.85, a = q - 0.75, b = q;
+    if (b > 0.004 && a < 1) { const A = tr(a), C = tr(b), sa = S(clamp(a)), sb = S(clamp(b)), nose = 0.1 * sb * clamp(b / 0.08) * clamp((1 - b) / 0.06); // comes in and leaves behind the end columns
       ctx.push(poly([[A[0], A[1] - 0.33 * sa], [C[0] - nose, C[1] - 0.33 * sb], [C[0] + nose * 0.6, C[1] - 0.12 * sb], [C[0], C[1] - 0.04 * sb], [A[0], A[1] - 0.04 * sa]], { seed: 200 }));
-      for (let k = 0; k < 11; k++) { const u0 = a + ((k + 0.25) / 11) * (b - a), u1 = u0 + 0.035; if (u0 < 0 || u1 > 0.97) continue; const P0 = tr(u0), P1 = tr(u1), s0 = S(u0), s1 = S(u1); ctx.push(poly([[P0[0], P0[1] - 0.26 * s0], [P1[0], P1[1] - 0.26 * s1], [P1[0], P1[1] - 0.18 * s1], [P0[0], P0[1] - 0.18 * s0]], { w: 0.6, fill: null, seed: 210 + k })); } }
+      for (let k = 0; k < 11; k++) { const v = a + ((k + 0.25) / 11) * (b - a), u0 = Math.max(0.01, v), u1 = Math.min(0.975, v + 0.035); if (u1 - u0 < 0.002) continue; const P0 = tr(u0), P1 = tr(u1), s0 = S(u0), s1 = S(u1); ctx.push(poly([[P0[0], P0[1] - 0.26 * s0], [P1[0], P1[1] - 0.26 * s1], [P1[0], P1[1] - 0.18 * s1], [P0[0], P0[1] - 0.18 * s0]], { w: 0.6, a: clamp((u1 - u0) / 0.02), fill: null, seed: 210 + k })); } }
     for (let k = 0; k <= n; k++) { const u = k / n, x = X(u), s = S(u), e = sr.vi[Math.min(p.length - 1, k * 31)]; cols.push(poly([[x - 0.022 * s, base(u)], [x + 0.022 * s, base(u)], [x + 0.03 * s, gy(u) + 0.1 * s], [x - 0.03 * s, gy(u) + 0.1 * s]], { hv: [e, e, null, null], seed: 300 + k })); }
     ctx.push(...cols, gl(0.1, { w: 1.1, seed: 320 }), gl(0.16, { w: 0.7, a: 0.6, seed: 321 }), gl(0.34, { w: 0.7, a: 0.35, seed: 322 }));
     return { s: sr, w: 1.5, ctx };
@@ -271,7 +248,7 @@ const SHAPES = {
   // (glue-less, assembled by hand). The strand is the beam: its front face, stepping down to the tenon, and its top face
   'student-work'(t) {
     const V = view(0.5, 0.42, 0.05, 0), c = 0.17, xc = 0.2, z0 = -0.92, z1 = 0.78, bw = 0.09, zb0 = -0.16, zb1 = 0.14, zt0 = -0.1, zt1 = 0.08, xp = xc + c + 0.1, pw = 0.03, pd = 0.06;
-    const f = t % 6.5, inn = f < 5.6 ? ease((f - 0.3) / 0.75) : 1 - ease((f - 5.6) / 0.7), o = -0.45 * (1 - inn), key = f < 5.2 ? backOut(clamp((f - 1.1) / 0.45)) : 1 - ease((f - 5.2) / 0.4);
+    const f = t % 6.5, inn = f < 5.6 ? ease((f - 0.3) / 0.75) : 1 - ease((f - 5.6) / 0.7), o = -0.45 * (1 - inn), key = f < 5.2 ? drop((f - 1.1) / 0.6) : 1 - ease((f - 5.2) / 0.4);
     const xL = -0.78 + o, xs = xc - c + o, xe = xc + c + 0.42 + o, kz0 = zt0 - 0.1 + 0.5 * (1 - key), kz1 = zt1 + 0.14 + 0.5 * (1 - key);
     const p = [[xL, -bw, zb0], [xs, -bw, zb0], [xs, -bw, zt0], [xe, -bw, zt0], [xe, -bw, zt1], [xs, -bw, zt1], [xs, -bw, zb1], [xL, -bw, zb1], [xL, bw, zb1], [xs, bw, zb1]].map((q) => V(...q));
     const S = resample(p, N), vi = S.vi, on = (f) => lerp(vi[4], vi[5], clamp((xe - f) / (xe - xs))); // hv / h: the beam's other faces ride on the strand's samples
@@ -319,7 +296,7 @@ const SHAPES = {
   // bellows, lying on its side: the strand runs along the upper pleated side, down the end plate and back along the lower side; the fold opens and closes.
   // Built upright as before (base plate at the bottom), then turned a quarter turn so the base plate stands on the left and the bellows lies along the floor
   'tachi-miura-bellows'(t) {
-    const n = 7, l = 0.2, c = 0.5 - 0.5 * Math.cos(t * 1.15 + 2.1), h = lerp(0.035, 0.115, ease(c)), o = Math.sqrt(l * l - h * h), b = 0.86, w = 0.42, z = (i) => b - 0.06 - i * h * 2, L = [], R = [];
+    const n = 7, l = 0.2, c = 0.5 - 0.5 * Math.cos(t * 1.15 + 2.1), h = lerp(0.035, 0.115, soft(c)), o = Math.sqrt(l * l - h * h), b = 0.86, w = 0.42, z = (i) => b - 0.06 - i * h * 2, L = [], R = [];
     const lay = ([x, y]) => [-y, x + 0.02], layItem = (it) => ({ ...it, p: it.p.map(lay) });
     for (let i = 0; i <= n; i++) { L.push([-w, z(i)]); R.push([w, z(i)]); if (i < n) { L.push([-w - o, z(i) - h]); R.push([w + o, z(i) - h]); } }
     // pass 2: the strand starts past the base plate's end and comes round it to the first pleat corner; before, the lead from the rule ran through the plate
@@ -379,9 +356,7 @@ function morphPts(from, sh, t, still, pts, del, o = {}) {
 export function mountStrand({ section, list }) {
   const rows = [...list.children].map((el) => ({ el, link: el.querySelector('a'), title: el.querySelector('.layer-title'), slug: el.querySelector('a').getAttribute('href').split('/').filter(Boolean).pop() })).filter((r) => SHAPES[r.slug]);
   if (!rows.length) return () => {};
-  const stage = document.createElement('div'); stage.className = 'strand-stage'; stage.setAttribute('aria-hidden', 'true');
-  const cv = document.createElement('canvas'); stage.appendChild(cv);
-  list.before(stage); section.classList.add('has-strand');
+  const stage = section.querySelector('.strand-stage'), cv = stage.querySelector('canvas'); // made with the layout of the list (arrange.ts)
   const g = cv.getContext('2d'), rm = matchMedia('(prefers-reduced-motion: reduce)');
   const ac = new AbortController(), on = (el, ev, fn) => el.addEventListener(ev, fn, { signal: ac.signal, passive: true });
   let W = 0, H = 0, LW = 0, dpr = 1, box = null, phone = false, raf = 0, vis = false, active = -1, mouse = -1, focus = -1, tShape = 0, t0 = 0, dirty = true;
@@ -392,6 +367,7 @@ export function mountStrand({ section, list }) {
 
   function size() {
     const r = stage.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); phone = innerWidth < 768; LW = r.width; W = phone ? LW : LW + Math.min(40, parseFloat(getComputedStyle(section).paddingRight) * 0.7); H = r.height;
+    if (phone) cv.style.opacity = ''; // the fade is desktop only; the next desktop frame sets it again
     if (!H) hidden = true; else if (hidden) { hidden = false; quick = true; } // Grid view: back in List view the strand returns as it was
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
     // s0: the box's full size; s: this frame's (smaller only when the drawing must fit a tight space, see fit())
@@ -411,10 +387,13 @@ export function mountStrand({ section, list }) {
     rows.forEach((r, i) => { if (r.el.offsetParent === null) return; const b = r.el.getBoundingClientRect(), d = ref < b.top ? b.top - ref : ref > b.bottom ? ref - b.bottom : 0; if (d < bd) { bd = d; best = i; } });
     return best;
   };
-  rows.forEach((r, i) => {
-    on(r.el, 'pointerenter', (e) => { if (e.pointerType === 'mouse') { mouse = i; kick(); } }); on(r.el, 'pointerleave', () => { if (mouse === i) { mouse = -1; kick(); } });
-    on(r.link, 'focus', () => { if (r.link.matches(':focus-visible')) { focus = i; kick(); } }); on(r.link, 'blur', () => { if (focus === i) { focus = -1; kick(); } });
+  rows.forEach((r) => {
+    const i = () => rows.indexOf(r);
+    on(r.el, 'pointerenter', (e) => { if (e.pointerType === 'mouse') { mouse = i(); kick(); } }); on(r.el, 'pointerleave', () => { if (mouse === i()) { mouse = -1; kick(); } });
+    on(r.link, 'focus', () => { if (r.link.matches(':focus-visible')) { focus = i(); kick(); } }); on(r.link, 'blur', () => { if (focus === i()) { focus = -1; kick(); } });
   });
+  // a filter can set the list in another order
+  on(document, 'audiencechange', () => { const a = rows[active], all = [...list.children]; rows.sort((p, q) => all.indexOf(p.el) - all.indexOf(q.el)); active = a ? rows.indexOf(a) : -1; mouse = focus = cand = -1; dirty = true; kick(); });
   // a wheel, a finger or a real mouse move takes over from the keyboard
   const free = () => { if (focus >= 0) { focus = -1; kick(); } };
   on(window, 'wheel', free); on(window, 'touchmove', free); on(window, 'pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) free(); });
@@ -484,6 +463,8 @@ export function mountStrand({ section, list }) {
     if (phone && !still && active >= 0 && cand === active && now - t0 > 1200 && now - tg0 > 1600 && now - lastScroll > 300 && (skip = !skip)) { raf = requestAnimationFrame(frame); return; }
     // all reads first, then the writes (band transform, classes), so the browser lays out once per frame
     const sr = stage.getBoundingClientRect(), band = sr.bottom - push, lr = phone ? null : list.getBoundingClientRect();
+    // desktop: fade the canvas out as the list ends, so no sketch hangs over the next section (1 while the list bottom is below 47 % of the viewport, 0 above 22 %)
+    if (!phone) { const o = clamp((lr.bottom - FADE_END * innerHeight) / ((FADE_START - FADE_END) * innerHeight)), s = o >= 1 ? '' : o.toFixed(3); if (cv.style.opacity !== s) cv.style.opacity = s; }
     box.s = box.s0; if (!phone) box.cy = Math.min(clamp(innerHeight * 0.5 - sr.top, box.s * 1.06, H - box.s * 1.06), lr.bottom - sr.top - box.s * 1.04); // first guess, for the in-view test below
     let p = 0; // phone: the last project pushes the band off the screen, so the band never covers its text
     if (phone) { const end = rows.filter((r) => r.el.offsetParent !== null).pop(); p = end ? Math.round(clamp(end.el.getBoundingClientRect().top - band, -H, 0)) : 0; }
@@ -556,7 +537,7 @@ export function mountStrand({ section, list }) {
     if (!still) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf && vis) raf = requestAnimationFrame(frame); };
-  const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting; kick(); }); io.observe(section);
+  const io = new IntersectionObserver((l) => { const e = l[l.length - 1]; vis = e.isIntersecting; kick(); }); io.observe(section);
   const ro = new ResizeObserver(() => { size(); kick(); }); ro.observe(stage);
   on(window, 'scroll', () => { lastScroll = performance.now(); kick(); }); on(document, 'visibilitychange', kick); size();
   on(rm, 'change', kick); // reduced motion switched on or off: redraw at once (a still, or the loop again)

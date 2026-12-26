@@ -1,0 +1,55 @@
+---
+// A full-screen button for the figures that show an object to turn around and have no button of their own (list: OBJECTS). The script makes the
+// buttons, so a page without JavaScript shows none. Figures that are mostly chart or text stay without one.
+// Without the Fullscreen API the figure covers the window instead (class is-full).
+// Print cell, four pairs and layer print have a button of their own ([data-act="full"]). What follows after it is here for all of them: the
+// page returns to the place where the visitor left it (a figure that fills the screen stands outside the page, which gets shorter by its height
+// and moves), Escape leaves, and the page does not scroll behind a figure that covers the window.
+---
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  const ICON = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path class="in" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" /><path class="out" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" /></svg>';
+  const OBJECTS = ['section-x', 'skyline-station', 'tower-skin', 'lanling-cups', 'ply-tenon', 'parallel', 'stair-build', 'roof', 'heat-box', 'tilt-plan', 'clay-column', 'panel', 'rail-print', 'wood-bend', 'strip-states', 'stereo-print', 'hand-eye', 'uneven-bed', 'orbit-scan', 'scan-fit', 'axis-limits', 'one-line', 'bellows', 'cage-fig', 'head-tour', 'clash-review', 'unit-view', 'setting', 'three-scans'].map((n) => `figure[data-${n}] :is(.stage, .scene)`).join();
+  onPageLoad(() => {
+    const end = new AbortController(), on = { signal: end.signal };
+    const all = [...document.querySelectorAll<HTMLElement>(OBJECTS)].filter((s) => s.querySelector('canvas')).map((stage) => {
+      const fig = stage.closest('figure')!, b = document.createElement('button'); for (let e = stage.parentElement!; e !== fig; e = e.parentElement!) e.classList.add('fs-way');
+      b.type = 'button'; b.className = 'fs-btn'; b.innerHTML = ICON; fig.classList.add('fs-ok'); stage.classList.add('fs-stage'); (stage.closest<HTMLElement>('.top') ?? stage).append(b); // next to the stage, whose edges may be faded
+      const say = () => { const over = fig.classList.contains('is-full'), big = over || document.fullscreenElement === fig; b.setAttribute('aria-pressed', String(big)); b.setAttribute('aria-label', big ? 'Leave full screen' : 'Full screen'); return over; };
+      const fill = () => { fig.classList.toggle('is-full'); say(); };
+      b.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else if (fig.requestFullscreen && !say()) fig.requestFullscreen().catch(fill); else fill(); }, on);
+      say(); return say;
+    });
+    let was: { fig: HTMLElement; top: number } | null = null; // the figure and its place in the window before it filled the screen
+    const back = () => {
+      const w = was, t0 = performance.now(); was = null; if (!w) return;
+      const put = () => { const d = w.fig.getBoundingClientRect().top - w.top; if (Math.abs(d) >= 1) scrollBy({ top: d, behavior: 'instant' }); if (performance.now() - t0 < 400) requestAnimationFrame(put); }; put(); // the window takes a few frames to its old size
+    };
+    document.addEventListener('click', (e) => {
+      const fig = (e.target as Element).closest('.fs-btn, figure [data-act="full"]')?.closest('figure'); if (!fig || document.fullscreenElement) return;
+      if (!fig.classList.contains('is-full')) was = { fig, top: fig.getBoundingClientRect().top }; else setTimeout(back);
+    }, { ...on, capture: true });
+    document.addEventListener('fullscreenchange', () => { all.forEach((say) => say()); if (!document.fullscreenElement) back(); }, on);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll<HTMLElement>('figure.is-full :is(.fs-btn, [data-act="full"])').forEach((b) => b.click()); }, on);
+    document.addEventListener('astro:before-swap', () => { end.abort(); if (document.fullscreenElement) document.exitFullscreen(); }, { once: true });
+  });
+</script>
+<style is:global>
+  .fs-btn { position: absolute; top: .9rem; right: .9rem; z-index: 4; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; visibility: hidden; }
+  .fs-ok:is(.is-live, .is-ready) .fs-btn { visibility: visible; }
+  .fs-btn:hover { border-color: var(--ink); }
+  .fs-btn svg { width: 20px; height: 20px; }
+  .fs-btn .out, .fs-btn[aria-pressed='true'] .in { display: none; }
+  .fs-btn[aria-pressed='true'] .out { display: inline; }
+  figure.fs-ok:is(:fullscreen, .is-full), figure.fs-ok:is(:fullscreen, .is-full) .fs-way { display: flex; flex-direction: column; }
+  figure.fs-ok:is(:fullscreen, .is-full) .fs-way { flex: 1 1 0; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; }
+  figure.fs-ok:is(:fullscreen, .is-full) { width: 100%; max-width: none; margin: 0; padding: 0 1.25rem 1rem; background: #000; overflow: hidden auto; }
+  figure.fs-ok.is-full { position: fixed; inset: 0; z-index: 100; }
+  html:has(figure.is-full) { overflow: hidden; }
+  .lead:has(figure.is-full) { z-index: 100; } /* its view-transition-name makes a layer of its own, and the next figure would lie on top of it */
+  figure.fs-ok:is(:fullscreen, .is-full) .fs-stage { flex: 1 1 0; min-height: 14rem; max-height: none; aspect-ratio: auto; width: auto; margin-inline: -1.25rem; border-radius: 0; position: relative; order: 0; }
+  figure.fs-ok:is(:fullscreen, .is-full) figcaption { display: none; }
+  figure:is([data-rail-print], [data-clay-column]) .fs-btn { right: auto; left: .9rem; } /* their note stands at the top right */
+  figure:is([data-tilt-plan], [data-cage-fig]).fs-ok:is(:fullscreen, .is-full) :is(.views, .status) { margin-left: 1.25rem; }
+  @media (max-width: 47.99rem) { .fs-btn { display: none; } } /* a phone shows these figures over its full width already */
+</style>

@@ -1,0 +1,91 @@
+---
+// A real print as the points that a stereo camera on the robot measured (`stereo_print:` in projects.yaml). Three views that play in turn: the pictures of the whole print
+// without and with the robot's position, the print that grows layer by layer, and one picture that becomes points. The still picture is the first live picture. Code: ../scripts/stereo/.
+// `picture: false` in projects.yaml takes the second view away (it shows a picture of the lab camera, made of its pixels).
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+type Step = { name: string; from: string; way: string; to: string; slider: string; text: string };
+interface Props {
+  data: { file: string; picture: boolean; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { views: string; play: string; pause: string; layer: string; camera: string; tool: string; path: string; picture: string; steps: Record<'print' | 'shot' | 'robot', Step> } };
+  poster: ImageMetadata;
+  narrow: ImageMetadata;
+}
+const { data, poster, narrow } = Astro.props, { words } = data, views = (['robot', 'print', 'shot'] as const).filter((v) => v !== 'shot' || data.picture), first = words.steps[views[0]];
+---
+<figure class="ste-fig" data-stereo-print data-now={views[0]} data-file={data.file} data-words={JSON.stringify(words)}>
+  <div class="frame">
+    <div class="views" data-keys role="group" aria-label={words.views}>
+      {views.map((v, i) => <button type="button" data-view={v} aria-pressed={i ? 'false' : 'true'}>{words.steps[v].name}</button>)}
+    </div>
+    <div class="stage" data-needs-ready role="group" aria-label={data.label}>
+      <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 32rem)" />
+      <canvas aria-hidden="true"></canvas>
+      <div class="tags" aria-hidden="true"><span class="blue" data-tag="camera">{words.camera}</span><span data-tag="tool">{words.tool}</span><span class="gold" data-tag="path">{words.path}</span><span class="blue" data-tag="picture">{words.picture}</span></div>
+    </div>
+    <div class="time">
+      <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
+      <div class="bar" data-keys>
+        <input type="range" data-act="time" min="0" max="100" step="1" value="100" aria-label={first.slider} />
+        <div class="ends" aria-hidden="true"><span>{first.from}</span><b data-out="now"></b><span>{first.to}</span></div>
+      </div>
+    </div>
+    <p class="note" data-out="note">{first.text}</p>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <noscript><style is:inline>.ste-fig :is(.views, .time) { display: none !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountStereoPrint } from '../scripts/stereo/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-stereo-print]')].map(mountStereoPrint);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .ste-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .frame { position: relative; }
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage canvas, .stage :global(.poster) { --side: linear-gradient(90deg, transparent, rgb(0 0 0 / .35) 5%, #000 13%); --foot: linear-gradient(#000 80%, rgb(0 0 0 / .4) 92%, transparent); -webkit-mask: var(--side), var(--foot); -webkit-mask-composite: source-in; mask: var(--side), var(--foot); mask-composite: intersect; } /* the measured floor ends softly, not at the edge of the picture */
+  .stage :global(.poster) { object-fit: cover; }
+  .stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .6s; }
+  .stage canvas:active { cursor: grabbing; }
+  .is-ready .stage canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
+  .tags { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .4s; }
+  .is-ready .tags { opacity: 1; }
+  .tags span { position: absolute; left: 0; top: 0; width: max-content; padding: 0 5px; font-size: .9375rem; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' 90; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; will-change: transform; }
+  .tags .blue { color: var(--blue); }
+  .tags .gold { color: var(--gold, #ffc861); }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .views { display: flex; gap: .4rem; margin-bottom: .7rem; }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; margin-top: .9rem; }
+  .play { min-width: 5rem; background: transparent; }
+  .bar { min-width: 0; }
+  .bar input { display: block; width: 100%; height: 30px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
+  .ends { display: grid; grid-template-columns: 1fr auto 1fr; gap: .8rem; color: var(--muted); font-size: .875rem; line-height: 1.35; }
+  .ends span:last-child { text-align: right; }
+  .ends b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .note { margin: .7rem 0 0; max-width: 66ch; }
+  .views, .play, .bar { transition: opacity .4s; opacity: 0; visibility: hidden; }
+  .is-ready :is(.views, .play, .bar) { opacity: 1; visibility: visible; }
+  .is-off :is(.views, .time, .tags) { display: none; }
+  figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  @container (max-width: 47rem) {
+    .frame { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: .55rem; }
+    .views { grid-row: 1; gap: .3rem; margin: 0; }
+    .views button { padding: 0 .75rem; font-size: .875rem; }
+    .time { margin-top: 0; gap: .8rem; }
+    .play { min-width: 4.4rem; padding: 0 .75rem; font-size: .875rem; }
+    .note { margin-top: 0; font-size: .9375rem; }
+  }
+  @container (max-width: 40rem) { .stage { aspect-ratio: 1; } }
+  @container (max-width: 30rem) { .stage { aspect-ratio: 5 / 6; } .tags span { font-size: .875rem; } .views button { padding: 0 .6rem; font-variation-settings: 'wdth' 82; } }
+  @media (min-width: 64rem) { .ste-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
+</style>

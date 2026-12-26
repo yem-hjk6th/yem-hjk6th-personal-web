@@ -1,0 +1,135 @@
+---
+// The KR 120 on its rail prints a chair (`rail_print:` in projects.yaml): whole cell, at the nozzle, from above, the finished chair turned upright.
+// Code: ../scripts/railprint/ (three.js, loaded when the figure comes near). cell.bin: robot mesh from KUKA's public description (Apache-2.0),
+// reduced (license next to the file), and own drawings; path.bin: the layers of the robot program. The slot holds a clip for visitors without JavaScript or WebGL.
+// Under prefers-reduced-motion the figure starts paused.
+import FigureText from './FigureText.astro';
+import { Image, getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { RailPrintData } from '../lib/media';
+interface Props { data: RailPrintData; poster: ImageMetadata; narrow?: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words } = data;
+const tall = narrow ? await getImage({ src: narrow, width: 960, format: 'webp', quality: 80 }) : null;
+const fallback = await Astro.slots.render('default'); // the clip: in <noscript>, and in a <template> for browsers without WebGL, so that nobody else loads it
+---
+<figure class="rail-fig" data-rail-print data-cell={data.cell} data-path={data.path} data-words={JSON.stringify(words)} data-at="whole">
+  <div class="live3d">
+    <div class="top">
+      <div class="stage" role="group" aria-label={data.label}>
+        <picture class="poster">{tall && <source media="(max-width: 39.99rem)" srcset={tall.src} type="image/webp" />}<Image src={poster} alt={data.label} widths={[640, 1024, 1600]} sizes="(min-width: 64rem) 75rem, 100vw" loading="eager" /></picture>
+        <canvas aria-hidden="true"></canvas>
+      </div>
+      <p class="note" data-out="note">{words.note_whole}</p>
+      <div class="panel">
+        <p>{words.axes}</p>
+        <ol class="axes">
+          {['A1', 'A2', 'A3', 'A4', 'A5', 'A6'].map((n) => <li><span>{n}</span><i></i><em>–</em></li>)}
+          <li class="fix" style="--q: 54.5%"><span>{words.rail}</span><i></i><em>{words.rail_at}</em></li>
+        </ol>
+      </div>
+      <dl class="read">
+        <div><dt>{words.layer}</dt><dd data-out="layer">–</dd></div>
+        <div><dt>{words.height}</dt><dd data-out="height">–</dd></div>
+        <div><dt>{words.time}</dt><dd data-out="time">–</dd></div>
+        <div><dt>{words.lean}</dt><dd data-out="lean">–</dd></div>
+      </dl>
+    </div>
+    <div class="bar" data-keys>
+      <button type="button" data-act="play">{words.pause}</button>
+      <div class="line">
+        <input type="range" min="1" max="211" step="1" value="88" aria-label={words.slider_layer} />
+        <p class="ends" aria-hidden="true"><span class="l">{words.layer_from}</span><span class="l">{words.layer_to}</span><span class="w">{words.turn_from}</span><span class="w">{words.turn_to}</span></p>
+      </div>
+      <div class="views" role="group" aria-label={words.views}>
+        <button type="button" data-view="whole" aria-pressed="true">{words.whole}</button>
+        <button type="button" data-view="nozzle" aria-pressed="false">{words.nozzle}</button>
+        <button type="button" data-view="top" aria-pressed="false">{words.top}</button>
+        <button type="button" data-view="piece" aria-pressed="false">{words.piece}</button>
+      </div>
+    </div>
+    <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  </div>
+  <div class="clip"></div>
+  <template set:html={fallback} />
+  <noscript><style is:inline>.rail-fig .live3d { display: none; }</style><Fragment set:html={fallback} /></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountRail } from '../scripts/railprint/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-rail-print]')].map(mountRail);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .rail-fig { margin: 0; min-width: 0; container-type: inline-size; --at: 41.4%; }
+  .top { position: relative; --panel: clamp(15rem, 27cqw, 20rem); }
+  .is-still .live3d { display: none; }
+  .stage { position: relative; aspect-ratio: 4 / 3; max-height: 46rem; width: 100%; overflow: hidden; background: #000; -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 94%, transparent), linear-gradient(#000 90%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 7%, #000 94%, transparent) intersect, linear-gradient(#000 90%, transparent); } /* the picture runs out into the page */
+  .stage > canvas, .poster, .poster :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .poster :global(img) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-ready .stage > canvas { opacity: 1; }
+  .is-ready.is-cut .stage > canvas { opacity: 0; transition: opacity .28s; }
+  .is-ready .poster { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .top::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 50%; background: linear-gradient(90deg, transparent, rgb(0 0 0 / .07) 8%, rgb(0 0 0 / .26) 19%, rgb(0 0 0 / .5) 30%, rgb(0 0 0 / .68) 42%, rgb(0 0 0 / .78) 60%, rgb(0 0 0 / .8)); pointer-events: none; } /* dark ground behind the words */
+  .note, .panel, .read, .bar { visibility: hidden; }
+  .is-live :is(.note, .panel, .read, .bar) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; white-space: nowrap; }
+  button:hover { border-color: var(--ink); }
+  .note { position: absolute; z-index: 1; right: 1rem; top: 1rem; width: var(--panel); margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--ink); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+  .panel { position: absolute; z-index: 1; right: 1rem; bottom: 9.6rem; transition: opacity .3s; width: var(--panel); pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+  .panel p { margin: 0 0 .35rem; font-size: .875rem; color: var(--muted); }
+  .axes { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+  .axes li { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr) 4.4rem; gap: .6rem; align-items: center; font-size: .875rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  .axes i { position: relative; height: 3px; border-radius: 2px; background: rgb(242 242 242 / .26); }
+  .axes i::after { content: ''; position: absolute; left: var(--q, 50%); top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--blue); }
+  .axes em { font-style: normal; text-align: right; color: var(--ink); white-space: nowrap; }
+  .axes .fix i::after { background: var(--muted); }
+  .read { position: absolute; z-index: 1; right: 1rem; bottom: 1rem; width: var(--panel); margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 1rem; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
+  .read dt { color: var(--muted); font-size: .8125rem; line-height: 1.3; }
+  .read dd { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; white-space: nowrap; color: var(--ink); }
+  [data-at='piece'] .panel { opacity: 0; } /* the robot stands still there */
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.1rem; align-items: start; margin-top: 1rem; }
+  .bar > button { min-width: 5rem; padding: 0 1.1rem; }
+  .views { display: flex; gap: .4rem; }
+  .views button { padding: 0 1rem; }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  input[type='range'] { display: block; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; }
+  input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 0; }
+  input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); border: 0; }
+  .ends { display: flex; justify-content: space-between; margin: -.45rem 0 0; font-size: .8125rem; color: var(--muted); }
+  .ends .w, [data-at='piece'] .ends .l { display: none; }
+  [data-at='piece'] .ends .w { display: inline; }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  @container (max-width: 52rem) {
+    .stage { aspect-ratio: 1 / 1; max-height: none; }
+    .live3d { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .9rem 1.5rem; align-items: start; position: relative; } /* relative: holds the full-screen button, because .top has no box here */
+    .top { display: contents; }
+    .top::after { display: none; }
+    .stage, .note, .bar, figcaption { grid-column: 1 / -1; }
+    .bar { grid-row: 2; margin: 0; grid-template-columns: auto minmax(0, 1fr); }
+    .note { position: static; grid-row: 3; width: auto; max-width: 66ch; min-height: 4.35em; }
+    .panel, [data-at='piece'] .panel { position: static; width: auto; grid-area: 4 / 1; opacity: 1; }
+    .read { position: static; width: auto; grid-area: 4 / 2; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+    figcaption { grid-row: 5; margin: 0; }
+    .views { grid-column: 1 / -1; grid-row: 1; }
+  }
+  @container (max-width: 30rem) {
+    .stage { aspect-ratio: 8 / 9; }
+    .views { display: grid; grid-template-columns: repeat(4, auto); gap: .3rem; }
+    .views button { padding: 0 .3rem; font-size: .8125rem; }
+    .bar { gap: .5rem 1rem; }
+    .live3d { column-gap: 1.1rem; }
+    .axes li { grid-template-columns: 1.7rem minmax(0, 1fr) 3.8rem; gap: .35rem; font-size: .8125rem; }
+    .note { min-height: 5.8em; }
+  }
+  @container (max-width: 21.5rem) { .note { min-height: 7.25em; } }
+  @container (max-width: 19.5rem) { .views { gap: .2rem; } .views button { padding: 0 .1rem; font-variation-settings: 'wdth' 80; } } /* all four views inside the picture's width */
+</style>

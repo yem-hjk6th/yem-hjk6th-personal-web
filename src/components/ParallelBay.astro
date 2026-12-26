@@ -1,0 +1,93 @@
+---
+// One corner bay of the Parallel project in 3D, pulled apart as in the detail drawing and put together part by part (`parallel_bay:` in
+// projects.yaml). The still picture is its first live picture. Code: ../scripts/parallel/.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+import PartsList from './PartsList.astro';
+import { GROUPS } from '../scripts/parallel/groups.js';
+import { BY } from '../scripts/parallel/parts.js';
+interface Props {
+  poster: ImageMetadata;
+  narrow: ImageMetadata;
+  data: { label: string; caption: string; legend?: string; list: string; words: { play: string; pause: string; slider: string; apart: string; together: string; empty: string; groups: Record<string, { name: string; text?: string }>; steps: Record<string, string>; parts: string[] } };
+}
+const { data, poster, narrow } = Astro.props;
+const { words } = data;
+const named = Object.values(GROUPS).map(({ names }) => Object.keys(names).map((id) => (BY as Record<string, { num: number }>)[id].num)); // the parts with a name in the picture, group by group: the list below a small figure keeps the height of the longest one
+---
+<figure class="parallel" data-parallel data-words={JSON.stringify(words)} data-named={JSON.stringify(named)}>
+  <div class="stage" role="group" aria-label={data.label}>
+    <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 40rem)" />
+    <canvas aria-hidden="true"></canvas>
+    <div class="tags" aria-hidden="true"><svg></svg></div>
+    <p class="tip" aria-hidden="true" hidden><b></b><span></span></p>
+  </div>
+  <div class="ctl" data-keys>
+    <div class="time">
+      <button type="button" class="play" data-act="play">{words.pause}</button>
+      <div class="track"><input type="range" min="0" max="1000" step="1" value="0" aria-label={words.slider} /><p aria-hidden="true"><span>{words.apart}</span><span>{words.together}</span></p></div>
+    </div>
+    <div class="groups" role="group" aria-label={data.label}>
+      {Object.entries(words.groups).map(([k, v], i) => <button type="button" data-group={k} aria-pressed={i === 0 ? 'true' : 'false'}>{v.name}</button>)}
+    </div>
+    <p class="now" data-out="note">{words.steps.apart}</p>
+    <ol class="key" data-empty={words.empty}></ol>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <PartsList title={data.list} parts={words.parts.map((t, i) => [String(i + 1).padStart(2, '0'), t])} buttons />
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountParallel } from '../scripts/parallel/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-parallel]')].map(mountParallel);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .parallel { margin: 0; min-width: 0; container-type: inline-size; }
+  .ctl { visibility: hidden; } /* the controls keep their place while the 3D part loads */
+  .is-live .ctl { visibility: visible; }
+  .is-off .ctl { display: none; }
+  @media (scripting: none) { .ctl { display: none; } }
+  .stage { position: relative; aspect-ratio: 25 / 27; max-height: min(94svh, 62rem); width: 100%; overflow: hidden; background: #000; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .5s; }
+  .is-ready .stage canvas { opacity: 1; }
+  .stage :global(.poster) { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(-50%); display: block; transition: opacity 0s .5s; } /* the height rules, in the still as in the live picture */
+  .is-ready .stage :global(.poster) { opacity: 0; }
+  .stage canvas:active { cursor: grabbing; }
+  .tags { position: absolute; inset: 0; pointer-events: none; }
+  .tags svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px rgb(0 0 0 / .7)); }
+  .is-small .tags svg { filter: none; }
+  .tags :global(polyline) { fill: none; stroke: var(--muted); stroke-width: 1; }
+  .tags :global(circle) { fill: var(--ink); }
+  .tags :global(span) { position: absolute; left: 0; top: 0; width: max-content; padding: 1px 6px; border-radius: 4px; background: rgb(0 0 0 / .5); font-size: .9375rem; line-height: 1.25; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000, 0 0 2px #000; text-wrap: balance; }
+  .tags :global(.on) { color: var(--gold); }
+  .tags :global(i) { display: none; }
+  .tip { position: absolute; left: 0; top: 0; margin: 0; padding: 3px 10px; max-width: 100%; border-radius: 5px; background: rgb(0 0 0 / .84); color: var(--ink); font-size: .9375rem; line-height: 1.5; pointer-events: none; white-space: nowrap; }
+  .tip b { color: var(--gold); margin-right: .5rem; font-variant-numeric: tabular-nums; }
+  .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: center; margin-top: .8rem; }
+  .track input { display: block; width: 100%; height: 30px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
+  .track p { margin: 0; display: flex; justify-content: space-between; font-size: .875rem; line-height: 1.2; color: var(--muted); }
+  .groups { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; }
+  .ctl button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  .ctl button:hover { border-color: var(--ink); }
+  .groups button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .play { min-width: 5rem; }
+  .now { margin: .7rem 0 0; min-height: 3.2em; max-width: 60ch; }
+  .key { display: none; }
+  figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  .is-small .ctl button { padding: 0 .8rem; font-size: .875rem; }
+  .is-small .tags :global(span) { width: 24px; height: 24px; padding: 0; overflow: hidden; border-radius: 50%; background: rgb(0 0 0 / .72); border: 1.5px solid var(--ink); display: grid; place-items: center; font-size: 0; }
+  .is-small .tags :global(.on) { border-color: var(--gold); }
+  .is-small .tip { white-space: normal; max-width: min(100% - 8px, 17rem); line-height: 1.3; }
+  .is-small .tags :global(i) { display: block; font-style: normal; font-size: .875rem; font-weight: 700; line-height: 1; }
+  .is-small .key { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem 1rem; margin: .4rem 0 0; padding: 0; list-style: none; font-size: .9375rem; line-height: 1.4; align-content: start; }
+  .is-small .key:empty::before { content: attr(data-empty); grid-column: 1 / -1; color: var(--muted); }
+  .is-small .key :global(li) { padding-left: 1.5rem; text-indent: -1.5rem; }
+  .is-small .key :global(li)::before { content: attr(data-n); display: inline-block; width: 1.5rem; text-indent: 0; font-weight: 700; }
+  @container (max-width: 32.5rem) { .stage { aspect-ratio: 3 / 4; max-height: 88svh; } }
+</style>

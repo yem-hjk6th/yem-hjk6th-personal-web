@@ -1,11 +1,31 @@
 ---
+import { getImage } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import MediaFrame from '../../components/MediaFrame.astro';
 import StoryFigure from '../../components/StoryFigure.astro';
-import Video from '../../components/Video.astro';
-import PointLoss from '../../components/PointLoss.astro';
-import { projects, publicationsFor, tagLabel, type Project } from '../../lib/content';
-import { resolveAudio, resolveImage, resolveVideo } from '../../lib/media';
+import ClipFigure from '../../components/ClipFigure.astro';
+import { inline } from '../../lib/media';
+import LiveFigure from '../../components/LiveFigure.astro';
+import PrintCell from '../../components/PrintCell.astro';
+import HeadTour from '../../components/HeadTour.astro';
+import StairBuild from '../../components/StairBuild.astro';
+import PlyTenon from '../../components/PlyTenon.astro';
+import PairChart from '../../components/PairChart.astro';
+import ParallelBay from '../../components/ParallelBay.astro';
+import WoodBend from '../../components/WoodBend.astro';
+import BellowsFold from '../../components/BellowsFold.astro';
+import CloudTest from '../../components/CloudTest.astro';
+import TiltPlan from '../../components/TiltPlan.astro';
+import RosReplay from '../../components/RosReplay.astro';
+import ClayColumn from '../../components/ClayColumn.astro';
+import MycoPanel from '../../components/MycoPanel.astro';
+import RailPrint from '../../components/RailPrint.astro';
+import HeatBox from '../../components/HeatBox.astro';
+import SoundLoop from '../../components/SoundLoop.astro';
+import FullView from '../../components/FullView.astro';
+import { profile, projects, publicationsFor, tagLabel, placesOf, type Project, firstSentence } from '../../lib/content';
+import { rasterAsset, resolveAudio, resolveImage, resolveVideo } from '../../lib/media';
+import { projectData } from '../../lib/structured';
 import '../../styles/theme.css';
 
 export function getStaticPaths() {
@@ -14,19 +34,21 @@ export function getStaticPaths() {
 const { project: p } = Astro.props as { project: Project };
 const i = projects.findIndex((x) => x.slug === p.slug);
 const next = projects[(i + 1) % projects.length];
+// Portfolio pages hold several small projects: Problem and Approach read as one block with no labels.
+const portfolio = ['hsr-station-competitions', 'student-work', 'cs-projects'].includes(p.slug);
 // TODO labels show on the dev server only (not for Result); the public build skips empty sections.
 const sections = [
   { id: 'problem', h: 'Problem', body: p.problem },
   { id: 'approach', h: 'Approach', body: p.what_i_did },
   { id: 'result', h: 'Result', body: p.result },
-].filter((s) => s.body || (import.meta.env.DEV && s.id !== 'result')); // Ye 11-22: no result to write -> no Result section, dev included
+].filter((s) => s.body || (import.meta.env.DEV && s.id !== 'result')); // no result written: no Result section, on the dev server too
 // Illustrated sections (`story:`) go between "Approach" and "Result".
 const story = (p.story ?? []).map((s) => ({
   ...s,
   videos: (s.videos ?? []).map((v) => {
     const r = resolveVideo(v, p.slug)!;
     if (!r.url) throw new Error(`${p.slug}: story video ${r.path} is not in the repo`);
-    return r;
+    return { ...r, manual: v.play === 'manual' };
   }),
   audios: (s.audios ?? []).map((a) => resolveAudio(a, p.slug)),
 }));
@@ -34,90 +56,151 @@ const before = sections.filter((s) => s.id !== 'result');
 const after = sections.filter((s) => s.id === 'result');
 const papers = publicationsFor(p);
 const paperLink = (x: (typeof papers)[number]) => x.url ?? (x.doi ? `https://doi.org/${x.doi}` : null);
+// On this page: the story sections plus Result and Publication. Role, Credits and Links stay out; fewer than 4 entries: no TOC.
 const toc = [
-  ...before, ...story.map((s) => ({ id: s.id, h: s.heading })), ...after,
-  { id: 'role', h: 'Role' }, { id: 'credits', h: 'Credits' },
+  ...story.map((s) => ({ id: s.id, h: s.heading })),
+  ...after,
   ...(papers.length ? [{ id: 'publication', h: papers.length > 1 ? 'Publications' : 'Publication' }] : []),
-  { id: 'links', h: 'Links' },
 ];
+const showToc = toc.length >= 4;
+// A link whose URL the Publication block already shows is not repeated.
+const shown = new Set(papers.map(paperLink).filter(Boolean));
+const links = p.links.filter((l) => !shown.has(l.url));
+const isInternal = (u: string) => u.startsWith('/');
+const evidence = p.key_result ?? p.card_summary, mail = `mailto:${profile.contact.email}`;
+// What a shared link and a search result show: the project's `share` text, else what I did, then the problem if there is room for it.
+const opening = firstSentence(p.problem), both = `${evidence} ${opening}`;
+const shared = p.share?.text ?? (!evidence ? p.problem : evidence.length < 110 && both.length <= 200 && !opening.endsWith('?') ? both : evidence);
+// Back / Next follow the audience chosen on the home page (sessionStorage 'yem.for'; script below).
+const order = JSON.stringify(projects.map((x) => ({ slug: x.slug, title: x.title, a: placesOf(x) })));
 const images = (p.media.images ?? []).map((m) => resolveImage(m, p.slug)!);
 const [lead, ...rest] = images;
 const video = resolveVideo(p.media.video, p.slug);
-// With no lead image, a project's video takes the lead slot instead of the gallery.
-const leadVideo = !lead && video?.url ? video : null;
+// The interactive print cell takes the lead slot when there is one; with no lead image, a project's video does, instead of the gallery.
+const cell = p.media.print_cell ?? null;
+const posterOf = (src: string) => { const a = rasterAsset(src); if (!a) throw new Error(`${p.slug}: poster ${src} is not in the repo`); return a; };
+const cellPosterOf = (c: { poster: string }) => posterOf(c.poster);
+const cellPoster = cell && cellPosterOf(cell);
+// Figures kept under `media` itself: the project's video stands in for them without JavaScript or WebGL.
+// The project's own live figure for the lead slot: the first of these that its media lists.
+const OWN = { stair_build: StairBuild, wood_bend: WoodBend, bellows_fold: BellowsFold, cloud_test: CloudTest, clay_column: ClayColumn, myco_panel: MycoPanel, rail_print: RailPrint };
+const ownKey = (Object.keys(OWN) as (keyof typeof OWN)[]).find((k) => p.media[k]);
+const own: { poster: string; label: string; narrow_poster?: string } | null = ownKey ? p.media[ownKey]! : null;
+const OwnFigure = OWN[ownKey ?? 'wood_bend'] as any;
+// `media.lead_section`: the live figure of that story section stands in the lead slot; the section keeps its text.
+const leadSection = p.media.lead_section ? story.find((s) => s.id === p.media.lead_section) : undefined;
+const leadFigure = leadSection && (leadSection.skyline_station ?? leadSection.clay_bench ?? leadSection.four_pairs ?? leadSection.cage_fig ?? leadSection.print_cell ?? leadSection.section_x ?? leadSection.tower_skin);
+if (p.media.lead_section && !leadFigure) throw new Error(`${p.slug}: lead_section ${p.media.lead_section} has no live figure`);
+const leadVideo = !leadFigure && !cell && !lead && video?.url ? video : null;
 const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.credit].filter(Boolean).join(' ');
+// Link-preview image: the picture named in `share`, else the one on the home card, cut to the 1200 x 630 that LinkedIn and others show.
+const ogPick = p.share?.picture ?? p.media.thumbnail, ogAsset = ogPick ? rasterAsset(ogPick.src) : null;
+if (p.share?.picture && !ogAsset) throw new Error(`${p.slug}: share picture ${p.share.picture.src} is not in the repo`);
+const ogJpg = ogAsset ? await getImage({ src: ogAsset, width: 1200, height: 630, fit: 'cover', format: 'jpg', quality: 82 }) : null;
+const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefined;
 ---
-<Base title={p.title} description={p.problem}>
+<Base title={p.title} description={shared} image={ogImage} data={projectData(p, shared, ogImage?.src, Astro.site!)}>
   <main id="main" class="wrap project">
     <aside class="side" aria-label="Project summary">
       <div class="side-inner">
-        <a class="back" href="/#work">Back to all projects</a>
-        <h1 transition:name={`title-${p.slug}`}>{p.title} {p.status === 'draft' && <span class="draft-label">In progress</span>}</h1>
-        {p.key_result && <p class="key-result">{p.key_result}</p>}
+        <p class="who"><a class="who-name" href="/">{profile.name}</a> <a class="back" href="/#work" data-back>Back to all projects</a></p>
+        <header class="head">
+          <h1 transition:name={`title-${p.slug}`}>{p.title}</h1>
+          {evidence && <p class="evidence">{evidence}</p>}
+          <p class="meta"><span class="years">{p.years}</span> · {p.meta.role}{p.status === 'draft' && <> <span class="draft-label">In progress</span></>}</p>
+          {p.status === 'draft' && p.draft_note && <p class="draft-note">{p.draft_note}</p>}
+        </header>
         <dl class="facts">
-          <div><dt>Years</dt><dd>{p.years}</dd></div>
           {p.meta.place && <div><dt>Place</dt><dd>{p.meta.place}</dd></div>}
-          <div><dt>Role</dt><dd>{p.meta.role}</dd></div>
-          <div><dt>Areas</dt><dd>{p.tags.map((t) => tagLabel[t] ?? t).join(', ')}</dd></div>
+          <div><dt>Areas</dt><dd>{p.areas ?? p.tags.map((t) => tagLabel[t] ?? t).join(', ')}</dd></div>
         </dl>
-        <nav class="toc" aria-label="On this page">
-          <ul>{toc.map((s) => <li><a href={`#${s.id}`}>{s.h}</a></li>)}</ul>
-        </nav>
+        {showToc && (
+          <nav class="toc toc-side" aria-label="On this page">
+            <ul>{toc.map((s) => <li><a href={`#${s.id}`}>{s.h}</a></li>)}</ul>
+          </nav>
+        )}
       </div>
     </aside>
 
-    <div class="content">
-      <div class="lead" transition:name={`media-${p.slug}`}>
-        {lead ? <MediaFrame image={lead} slug={p.slug} size="large" />
-          : leadVideo ? (
-            <figure class="video">
-              <Video src={leadVideo.url!} poster={leadVideo.poster} width={leadVideo.poster?.width ?? 1280} height={leadVideo.poster?.height ?? 720}
-                label={leadVideo.caption ?? `Video for ${p.title}`} />
-              {caption(leadVideo) && <figcaption>{caption(leadVideo)}</figcaption>}
-            </figure>
-          )
-          : !video && <MediaFrame image={null} slug={p.slug} size="large" />}
-      </div>
+    <div class:list={["lead", (leadFigure || cell || own) && "lead-wide"]} transition:name={`media-${p.slug}`}>
+      {leadSection ? <LiveFigure s={leadSection} slug={p.slug} lead />
+        : cell && cellPoster ? <PrintCell data={cell} poster={cellPoster} narrow={cell.narrow_poster ? posterOf(cell.narrow_poster) : undefined} />
+        : own ? <OwnFigure data={own} poster={cellPosterOf(own)} narrow={own.narrow_poster ? posterOf(own.narrow_poster) : undefined}>{video?.url && <ClipFigure v={video} title={p.title} manual />}</OwnFigure>
+        : lead ? <MediaFrame image={lead} slug={p.slug} size="large" />
+        : leadVideo ? (
+          <ClipFigure v={leadVideo} title={p.title} manual={(p.media.video as { play?: string } | undefined)?.play === 'manual'} />
+        )
+        : !video && <MediaFrame image={null} slug={p.slug} size="large" />}
+    </div>
 
-      {before.map((s) => (
+    {showToc && (
+      <details class="toc toc-m">
+        <summary>On this page</summary>
+        <nav aria-label="On this page, list">
+          <ul>{toc.map((s) => <li><a href={`#${s.id}`}>{s.h}</a></li>)}</ul>
+        </nav>
+      </details>
+    )}
+
+    <div class="content">
+      {portfolio ? (
+        <section id="problem">
+          {p.problem && <p>{p.problem}</p>}
+          {p.what_i_did && <p id="approach">{p.what_i_did}</p>}
+        </section>
+      ) : before.map((s) => (
         <section id={s.id}>
           <h2>{s.h}</h2>
           {s.body ? <p>{s.body}</p> : <p><span class="todo">TODO: {s.h.toLowerCase()} not yet written in projects.yaml</span></p>}
         </section>
       ))}
-      {story.map((s) => (
+      {story.map((s, k) => (
         <section id={s.id} class="story">
+          {s.group && s.group !== story[k - 1]?.group && <p class="group-label">{s.group}</p>}
           <h2>{s.heading}</h2>
           {s.body.split('\n\n').map((t) => <p>{t}</p>)}
-          {s.images && s.images.length > 0 && (
+          {s.list && !s.list_when && (s.list_style === 'bullets'
+            ? <ul class="steps">{s.list.map((t) => <li set:html={inline(t)} />)}</ul>
+            : <ol class="steps">{s.list.map((t) => <li set:html={inline(t)} />)}</ol>)}
+          {s.list && s.list_when && <noscript><ol class="steps">{s.list.map((t) => <li set:html={inline(t)} />)}</ol></noscript>}
+          {s.list_after && <p set:html={inline(s.list_after)} />}
+          {s.head_tour && <HeadTour data={s.head_tour} poster={cellPosterOf(s.head_tour)} narrow={s.head_tour.narrow_poster ? posterOf(s.head_tour.narrow_poster) : undefined}>{(s.images ?? []).map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}</HeadTour>}
+          {s.stair_build && <StairBuild data={s.stair_build} poster={cellPosterOf(s.stair_build)} narrow={posterOf(s.stair_build.narrow_poster)}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</StairBuild>}
+          {s.pair_chart && <PairChart data={s.pair_chart} />}
+          {s.parallel_bay && <ParallelBay data={s.parallel_bay} poster={cellPosterOf(s.parallel_bay)} narrow={posterOf(s.parallel_bay.narrow_poster)} />}
+          {(s.tower_skin || s.lanling_cups) && s !== leadSection && <LiveFigure s={s} slug={p.slug} />}
+          {!s.head_tour && s.images && s.images.length > 0 && (
             <div class:list={['figs', s.images_layout === 'pair' && 'figs-pair']}>
-              {s.images.map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} />)}
+              {s.images.map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}
             </div>
           )}
-          {s.point_loss && <PointLoss data={s.point_loss} />}
-          {s.videos.length > 0 && (
-            <div class:list={['clips', s.videos.length > 1 && 'clips-multi']}>
+          {s.ply_tenon && <PlyTenon data={s.ply_tenon} poster={posterOf(s.ply_tenon.poster)} narrow={posterOf(s.ply_tenon.narrow_poster)} />}
+          {s.videos_when && <noscript><div class="clips">{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</div></noscript>}
+          {s !== leadSection && !s.tower_skin && !s.lanling_cups && <LiveFigure s={s} slug={p.slug}>{s.four_pairs && s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</LiveFigure>}
+          {s.ros_replay && <RosReplay data={s.ros_replay} poster={cellPosterOf(s.ros_replay)} narrow={s.ros_replay.narrow_poster ? posterOf(s.ros_replay.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</RosReplay>}
+          {s.tilt_plan && <TiltPlan data={s.tilt_plan} poster={cellPosterOf(s.tilt_plan)} narrow={s.tilt_plan.narrow_poster ? posterOf(s.tilt_plan.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</TiltPlan>}
+          {s.heat_box && <HeatBox data={s.heat_box} poster={cellPosterOf(s.heat_box)} narrow={posterOf(s.heat_box.narrow_poster)} />}
+          {!s.tilt_plan && !s.ros_replay && !s.stair_build && !s.skyline_station && !s.four_pairs && !s.videos_when && s.videos.length > 0 && (
+            <div class="clips">
               {s.videos.map((v) => (
-                <figure class="video">
-                  <Video src={v.url!} poster={v.poster} width={v.poster?.width ?? 1280} height={v.poster?.height ?? 720}
-                    label={v.caption ?? `Video for ${p.title}`} />
-                  {caption(v) && <figcaption>{caption(v)}</figcaption>}
-                </figure>
+                <ClipFigure v={v} title={p.title} manual={v.manual} />
               ))}
             </div>
           )}
-          {s.audios.length > 0 && (
-            <div class="audios">
-              {s.audios.map((a) => (
-                <figure class="audio">
-                  <figcaption>{a.label}</figcaption>
-                  <audio controls preload="none" src={a.url}></audio>
-                  {a.caption && <p class="audio-note">{a.caption}</p>}
-                </figure>
-              ))}
-            </div>
-          )}
-          {s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}
+          {(() => {
+            const files = s.audios.length > 0 && (
+              <div class="audios">
+                {s.audios.map((a) => (
+                  <figure class="audio">
+                    <figcaption>{a.label}</figcaption>
+                    <audio controls preload="none" src={a.url}></audio>
+                    {a.caption && <p class="audio-note">{a.caption}</p>}
+                  </figure>
+                ))}
+              </div>
+            );
+            return s.sound_loop ? <SoundLoop data={s.sound_loop} poster={cellPosterOf(s.sound_loop)} narrow={posterOf(s.sound_loop.narrow_poster)}>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</SoundLoop> : <>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</>;
+          })()}
         </section>
       ))}
       {after.map((s) => (
@@ -145,64 +228,119 @@ const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.cred
           </ul>
         </section>
       )}
-      <section id="links">
-        <h2>Links</h2>
-        {p.links.length ? (
-          <ul>{p.links.map((l) => <li><a href={l.url} rel="noopener">{l.label}</a></li>)}</ul>
-        ) : <p class="none">No public links yet.</p>}
-      </section>
+      {links.length > 0 && (
+        <section id="links">
+          <h2>Links</h2>
+          <ul>{links.map((l) => <li>{isInternal(l.url) ? <a href={l.url}>{l.label}</a> : <a href={l.url} rel="noopener">{l.label}</a>}</li>)}</ul>
+        </section>
+      )}
 
       {(rest.length > 0 || (video && !leadVideo)) && (
         <div class="gallery">
           {rest.map((img) => <MediaFrame image={img} slug={p.slug} size="large" />)}
           {video && !leadVideo && (
             video.url ? (
-              <figure class="video">
-                <Video src={video.url} poster={video.poster} width={video.poster?.width ?? 1280} height={video.poster?.height ?? 720}
-                  label={video.caption ?? `Video for ${p.title}`} />
-                {(video.caption || video.credit) && <figcaption>{video.caption} {video.credit}</figcaption>}
-              </figure>
+              <ClipFigure v={video} title={p.title} manual={(p.media.video as { play?: string } | undefined)?.play === 'manual'} />
             ) : import.meta.env.DEV && <p><span class="todo">TODO: add the file {video.path} (listed in projects.yaml, not in the repo yet)</span></p>
           )}
         </div>
       )}
 
-      <nav class="next" aria-label="Next project">
+      <nav class="next" aria-label="Next project" data-order={order} data-slug={p.slug}>
         <span>Next project</span>
-        <a href={`/projects/${next.slug}/`}>{next.title}</a>
+        <a href={`/projects/${next.slug}/`} data-next>{next.title}</a>
       </nav>
+      <footer class="end">
+        <p><a class="who-name" href="/">{profile.name}</a> <span>{profile.affiliation}</span></p>
+        <p class="end-links"><a href={mail}>{profile.contact.email}</a> <a href={profile.contact.linkedin} rel="noopener">LinkedIn</a> <a href={`${mail}?subject=${encodeURIComponent('Résumé request')}`}>Request a résumé</a></p>
+      </footer>
     </div>
+    <FullView />
   </main>
 </Base>
+<script>
+  import '../../scripts/waiting';
+  import '../../scripts/side-list';
+  import '../../scripts/finger';
+  import '../../scripts/speak';
+  import { onPageLoad } from '../../scripts/lifecycle';
+  import '../../scripts/clips'; // the clips' buttons, also where the first clip of the page sits in a <template> or <noscript>
+  import '../../scripts/clip-steps';
+  // With an audience chosen on the home page (sessionStorage 'yem.for'): Back returns to that filtered list, Next stays inside it.
+  onPageLoad(() => {
+    let f: string | null = null;
+    try { f = sessionStorage.getItem('yem.for'); } catch { /* storage blocked */ }
+    const nav = document.querySelector<HTMLElement>('nav.next[data-order]');
+    if (!f || !nav) return;
+    const all = JSON.parse(nav.dataset.order!) as { slug: string; title: string; a: Record<string, number> }[];
+    const list = all.filter((x) => f! in x.a).sort((x, y) => x.a[f!] - y.a[f!]);
+    if (!list.length) return; // unknown value: leave the default links
+    document.querySelector<HTMLAnchorElement>('a[data-back]')?.setAttribute('href', `/?for=${encodeURIComponent(f)}#work`);
+    const x = list[(list.findIndex((y) => y.slug === nav.dataset.slug) + 1) % list.length]; // a project outside this list: its first one
+    const a = nav.querySelector<HTMLAnchorElement>('a[data-next]')!;
+    a.href = `/projects/${x.slug}/`; a.textContent = x.title;
+  });
+</script>
 <style>
-  .project { padding-block: 1.25rem 5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-  /* Sidebar: stacked above the content on phones and tablets, sticky beside it from 1024 px. */
+  /* A large monitor (2560 x 1440 without scaling): the whole page grows, or the figure stays small in the middle of the window. */
+  @media (min-width: 137.5rem) and (min-height: 68rem) { :global(:root:has(main.project)) { font-size: 125%; } }
+  .project { padding-block: 1.25rem 5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  /* Below 64rem the sidebar's parts join the page grid and are ordered: back, title block, lead media, facts, "On this page", body. */
+  .side, .side-inner { display: contents; }
+  .who { order: 1; margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1.25rem; }
+  .who-name { font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; font-variation-settings: 'wdth' 112; } /* as at the top of the home page */
+  .who-name:hover { color: var(--gold); text-decoration: underline; text-decoration-thickness: 3px; }
+  .head { order: 2; display: grid; gap: .6rem; }
+  .lead { order: 3; }
+  .facts { order: 4; }
+  .toc-m { order: 5; }
+  .content { order: 6; }
+  .toc-side { display: none; }
+  /* Sidebar: sticky beside the content from 1024 px; the lead media sits above the body in the right column. */
   @media (min-width: 64rem) {
-    .project { grid-template-columns: 19rem minmax(0, 1fr); column-gap: clamp(2.5rem, 5vw, 4.5rem); padding-top: 2.5rem; }
-    .side-inner { position: sticky; top: 2rem; max-height: calc(100svh - 4rem); overflow-y: auto; padding-right: .25rem; }
+    .project { grid-template-columns: 19rem minmax(0, 1fr); column-gap: clamp(2.5rem, 5vw, 4.5rem); row-gap: 2.75rem; padding-top: 2.5rem; align-content: start; }
+    .side { display: block; grid-column: 1; grid-row: 1 / span 2; }
+    .side-inner { display: flex; flex-direction: column; gap: 1.5rem; position: sticky; top: 2rem; max-height: calc(100svh - 7rem); overflow-y: auto; padding-right: .25rem; scrollbar-width: none; }
+    .side-inner > * { flex: none; }
+    .side-inner > .toc-side { flex: 0 1 auto; min-height: 8rem; overflow-y: auto; scrollbar-width: none; } /* a long list scrolls by itself: name, way back and title stay */
+    .side-inner::-webkit-scrollbar, .toc-side::-webkit-scrollbar { display: none; }
+    .side-inner:global(.has-more), .toc-side:global(.has-more) { -webkit-mask-image: linear-gradient(#000 calc(100% - 4rem), transparent); mask-image: linear-gradient(#000 calc(100% - 4rem), transparent); } /* more of the list below: scripts/side-list.ts */
+    .who, .head, .facts { order: 0; }
+    .who { justify-content: flex-start; }
+    .lead, .content { grid-column: 2; order: 0; }
+    /* the print cell runs on to the right edge of the window (at most 75rem wide) */
+    .lead-wide { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); }
+    .lead-wide > :global(figure) { width: 100% !important; } /* the slot is wide already; in a section these figures widen themselves */
+    .toc-m { display: none; }
+    .toc-side { display: block; }
   }
-  .side-inner { display: grid; gap: 1.5rem; align-content: start; }
-  .back { justify-self: start; }
   h1 { font-variation-settings: 'wdth' 110; font-weight: 750; font-size: clamp(2rem, 5.5vw, 3.6rem); line-height: 1.04; letter-spacing: -.012em; margin: 0; max-width: 22ch; }
   @media (min-width: 64rem) { h1 { font-size: clamp(2rem, 2.6vw, 2.6rem); } }
-  .key-result { margin: 0; max-width: 40ch; font-size: 1.1875rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' 96; }
-  .facts { margin: 0; display: grid; gap: .6rem; }
+  .evidence { margin: 0; max-width: 40ch; font-size: 1.1875rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' 96; font-variant-numeric: tabular-nums; }
+  .draft-note { margin: 0; color: var(--gold); font-size: .9375rem; line-height: 1.4; }
+  .meta { margin: 0; color: var(--muted); font-weight: 550; font-variant-numeric: tabular-nums; }
+  .facts { margin: 0; display: grid; gap: .6rem; font-variant-numeric: tabular-nums; }
   .facts div { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; }
   .facts dt { color: var(--muted); font-size: .875rem; font-weight: 600; font-variation-settings: 'wdth' 82; }
   .facts dd { margin: 0; font-weight: 550; }
   .toc { border-top: 1px solid var(--rule); padding-top: 1rem; }
   .toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
-  @media (min-width: 64rem) { .toc ul { display: grid; gap: .1rem; } }
+  .toc-side ul { display: grid; gap: .1rem; }
   .toc a { display: inline-block; padding: .3rem 0; text-decoration: none; color: var(--blue); }
+  .toc-side a[aria-current] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .3em; }
   .toc a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+  .toc-m { padding-top: .5rem; }
+  .toc-m summary { cursor: pointer; font-weight: 650; padding: .4rem 0; }
+  .toc-m[open] summary { margin-bottom: .25rem; }
 
-  .content { display: grid; gap: 2.25rem; align-content: start; min-width: 0; }
+  .content { display: grid; gap: 2.75rem; align-content: start; min-width: 0; }
+  .lead { min-width: 0; }
   .lead:empty { display: none; }
   section { scroll-margin-top: 1.5rem; }
   section p { margin: 0; max-width: 66ch; }
-  h2 { font-size: 1rem; font-weight: 700; margin: 0 0 .4rem; font-variation-settings: 'wdth' 100; }
+  section > p + p { margin-top: .75rem; }
+  h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 700; margin: 0 0 .5rem; font-variation-settings: 'wdth' 100; }
   section ul { margin: 0; padding-left: 1.1rem; }
-  .none { color: var(--muted); }
   section .papers { list-style: none; padding: 0; display: grid; gap: .75rem; max-width: 66ch; }
   .paper-title { font-weight: 650; }
   .paper-cite { display: block; color: var(--muted); }
@@ -210,24 +348,45 @@ const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.cred
   .video { margin: 0; }
   .video :global(video) { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--surface); }
   .video figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; }
-  /* Illustrated sections: text first, then figures and clips. Two clips sit side by
-     side from 40rem; with an odd count the first one spans the row. */
+  /* Illustrated sections: text first, then figures and clips. Clips are one per row at every width; image pairs sit side by side from 40rem. */
   .story { display: grid; gap: 1.25rem; }
-  .story > h2 { margin-bottom: -.85rem; }
+  .story > h2 { margin-bottom: -.6rem; }
+  .group-label { margin: 0 0 -.9rem; color: var(--muted); font-size: .9375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
   .figs, .clips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   @media (min-width: 40rem) {
     .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .figs > :global(.landscape) { grid-column: 1 / -1; }
     .figs-pair > :global(.landscape) { grid-column: auto; }
-    .clips-multi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .clips-multi > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
   }
   .story-link { font-weight: 600; }
+  .steps { margin: 0; padding-left: 1.4rem; max-width: 66ch; display: grid; gap: .35rem; }
+  .steps :global(strong) { color: var(--ink); }
   .audios { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1.5rem; }
   .audio figcaption { font-size: .9375rem; margin-bottom: .4rem; }
   .audio audio { width: 100%; color-scheme: dark; }
-  .audio-note { margin-top: .4rem; color: var(--muted); font-size: .875rem; }
+  .audio-note { margin-top: .4rem; color: var(--muted); font-size: .9375rem; }
   .next { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); display: grid; gap: .25rem; }
   .next span { color: var(--muted); font-size: .9375rem; }
   .next a { font-size: 1.375rem; font-weight: 650; }
+  .end { padding-top: 1.5rem; border-top: 1px solid var(--rule); display: grid; gap: .5rem; }
+  .end p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1.25rem; }
+  .end span { color: var(--muted); }
+  .end-links a { padding: .3rem 0; font-weight: 600; }
+  /* Fingers: on a touch screen what can be tapped is at least 40 px high and stands 8 px from the next. A link alone in its line gets the height as
+     padding, which does not move the line. */
+  @media (pointer: coarse), (max-width: 40rem) {
+    .project :global(figure [role='group']:not(.stage, .scene, .bench)), .project :global(figure .acts) { gap: 8px; }
+    .project :global(a.full) { padding-block: 12px; }
+    .project :global(.story-fig details) { margin-top: 1.1rem; }
+    #links a, .papers a, .story-link a { padding-block: 11px; }
+    #links li + li { margin-top: 1.4rem; }
+    .story .story-link { margin-top: .75rem; }
+    .who a, .end .who-name { padding-block: .4rem; margin-block: -.4rem; }
+    .next a { padding-block: .15rem; margin-block: -.15rem; }
+    .end { gap: .9rem; }
+    .end p { row-gap: 8px; }
+    .end-links a, .toc-m a { padding-block: .4rem; }
+    .toc-m ul { row-gap: 8px; }
+    .toc-m[open] summary { margin-bottom: 8px; }
+  }
 </style>

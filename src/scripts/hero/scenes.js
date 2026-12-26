@@ -8,7 +8,6 @@
 //                        to a large arm on a rail printing it, a person for scale; the hull
 //                        holds at 10-11 s, then the view steps in on the nozzle (11.0 s) and match-cuts (11.5 s) to the
 //                        close-up of scene 1 with its sensors dark; they switch on at 0 s, so the seam itself is seamless.
-// Started as a port of website_261031/anim_compare/animate/piece/src/scenes.js; round changes in W20_hero/ROUNDS.md.
 // Layout: the key action is authored in a KW x KH box (pixel coords) that the player places in the free zone next to
 // the name; everything outside that box is "world" (dot grid, bed, room, floor) and stretches to whatever aspect the
 // hero has. L = { W, H, kx, ky } (buffer size and key-box origin, in pixels).

@@ -1,0 +1,128 @@
+---
+// A real machine as a 3D scan, the free space around its nozzle, and the camera mount that was fitted into it version by version
+// (`scan_fit:` in projects.yaml). It opens on the finished mount; the still picture is this first live picture. Code: ../scripts/scanfit/.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+interface Step { name: string; what: string; text: string }
+interface Props {
+  data: { scan: string; mount: string; label: string; caption: string; legend?: string; words: { views: string; play: string; pause: string; version: string; ball: string; turn: string; scan: Step & { tab: string; slider: string }; free: { tab: string }; robot: Step & { tab: string }; versions: { name: string; text: string }[]; versions_tab: string; places: { tab: string; mm: string; name: string; text: string }[]; places_tab: string } };
+  poster: ImageMetadata;
+  narrow: ImageMetadata;
+}
+const { data, poster, narrow } = Astro.props;
+const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).replace(/(\d) (mm|million)\b/g, '$1\u00a0$2')), tabs = [['scan', words.scan.tab], ['free', words.free.tab], ['versions', words.versions_tab], ['robot', words.robot.tab]];
+---
+<figure class="fit-fig" data-scan-fit data-now="robot" data-scan={data.scan} data-mount={data.mount} data-words={JSON.stringify(words)}>
+  <div class="frame">
+    <div class="views" data-keys role="group" aria-label={words.views}>
+      {tabs.map(([id, name], i) => <button type="button" data-view={id} aria-pressed={id === 'robot' ? 'true' : 'false'}>{name}</button>)}
+    </div>
+    <div class="stage" role="group" aria-label={data.label} data-needs-ready>
+      <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 32rem)" />
+      <canvas aria-hidden="true"></canvas>
+      <svg class="lead" aria-hidden="true"><polyline /><polyline /></svg>
+      <span class="tag" aria-hidden="true"></span><span class="tag" aria-hidden="true"></span>
+      <button type="button" class="grip" role="slider" aria-label={words.ball} aria-valuemin="0" aria-valuemax="90" aria-valuenow="0"></button>
+    </div>
+    <div class="facts"><p class="name" data-out="name">{words.robot.name}</p><p class="what" data-out="what">{words.robot.what}</p></div>
+    <div class="time">
+      <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
+      <div class="panels" data-keys>
+        <label data-panel="scan"><span>{words.scan.slider}</span><input type="range" data-act="sweep" min="0" max="100" step="0.1" value="100" /></label>
+        <label data-panel="free"><span>{words.turn}</span><input type="range" data-act="turn" min="-180" max="180" step="1" value="0" /></label>
+        <div data-panel="versions" class="picks" role="group" aria-label={words.versions_tab}>{words.versions.map((v, i) => <button type="button" data-ver={i} aria-pressed="false"><b>{i + 1}</b> <span>{v.name}</span></button>)}</div>
+        <div data-panel="robot" class="picks" role="group" aria-label={words.places_tab}>{words.places.map((v, i) => <button type="button" data-place={i} aria-pressed="false"><span>{v.tab}</span> <b>{v.mm}</b></button>)}</div>
+      </div>
+    </div>
+    <p class="note" data-out="note">{words.robot.text}</p>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <div class="all">{/* the story in words, for pages without JavaScript or WebGL */}
+    <p>{words.versions_tab}</p>
+    <ol>{words.versions.map((v) => <li>{v.text}</li>)}</ol>
+  </div>
+  <noscript><style is:inline>.fit-fig :is(.views, .time, .grip) { display: none !important; } .fit-fig .all { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountScanFit } from '../scripts/scanfit/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-scan-fit]')].map(mountScanFit);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .fit-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .frame { position: relative; }
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .6s; }
+  .stage canvas:active { cursor: grabbing; }
+  .is-ready .stage canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
+  .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 auto auto 0; width: 62%; height: 40%; pointer-events: none; background: radial-gradient(100% 100% at 0 0, rgb(0 0 0 / .8), rgb(0 0 0 / .45) 45%, transparent 78%); }
+  .lead { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+  .lead polyline { fill: none; stroke: var(--blue); stroke-width: 1.25; opacity: 0; }
+  .tag { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; padding: .05rem .45rem; text-shadow: 0 0 2px #000, 0 0 5px #000, 0 0 9px #000, 0 0 14px #000; color: var(--blue); font-size: 1.125rem; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; will-change: transform; transition: color .25s; }
+  .tag:global(.tight) { color: var(--ink); }
+  .tag:global(.lim) { font-size: .9375rem; font-weight: 400; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { transition: background-color .25s, border-color .25s, color .25s; }
+  button:hover { border-color: var(--ink); }
+  .grip { position: absolute; z-index: 3; left: 0; top: 0; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; visibility: hidden; }
+  .grip:active { cursor: grabbing; }
+  .views { position: absolute; z-index: 3; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
+  .views button[aria-pressed='true'], .picks button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .facts { position: absolute; z-index: 2; left: 1.1rem; top: 4.3rem; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+  .facts p { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--muted); }
+  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' 92; }
+  .facts .name:global(.blue) { color: var(--blue); }
+  .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; margin-top: .9rem; }
+  .play { min-width: 5rem; background: transparent; }
+  .panels { display: grid; min-width: 0; align-items: center; }
+  .panels > * { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
+  [data-now='scan'] [data-panel='scan'], [data-now='free'] [data-panel='free'], [data-now='versions'] [data-panel='versions'], [data-now='robot'] [data-panel='robot'] { visibility: inherit; opacity: 1; }
+  label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: center; color: var(--muted); font-size: .9375rem; }
+  input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
+  .picks { display: flex; gap: .4rem; }
+  .picks button { background: transparent; }
+  .picks b { font-variant-numeric: tabular-nums; }
+  [data-panel='versions'] b { margin-right: .15rem; }
+  [data-panel='versions'] span { font-weight: 400; }
+  [data-panel='robot'] span { font-weight: 400; margin-right: .3rem; }
+  .note { margin: .7rem 0 0; max-width: 66ch; text-wrap: pretty; }
+  .views, .play, .panels { transition: opacity .4s; opacity: 0; visibility: hidden; }
+  .is-ready :is(.views, .play, .panels) { opacity: 1; visibility: visible; }
+  .is-off :is(.views, .time, .tag, .lead, .grip) { display: none; }
+  .all { display: none; margin-top: .8rem; max-width: 66ch; color: var(--muted); font-size: .9375rem; }
+  .is-off .all { display: block; }
+  .all ol { margin: 0 0 .5rem; padding-left: 1.3rem; list-style: decimal; }
+  .all p { margin: 0; }
+  figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+
+  @container (max-width: 47rem) { /* the words below the picture */
+    .frame { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: .55rem; }
+    .time { display: contents; }
+    .views, .stage, .facts, .play, .panels, .note { grid-column: 1; }
+    .views { position: static; grid-row: 1; gap: .3rem; }
+    .views button { flex: 1 1 auto; padding: 0 .5rem; font-size: .875rem; }
+    .stage { grid-row: 2; }
+    .stage::before { content: none; }
+    .facts { grid-row: 3; position: static; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .7rem; min-height: 2.9rem; padding-right: 5.4rem; }
+    .facts .name { font-size: 1.0625rem; }
+    .play { grid-row: 3; justify-self: end; align-self: start; padding: 0 .75rem; font-size: .875rem; min-width: 4.6rem; }
+    .panels { grid-row: 4; }
+    .picks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; }
+    .picks button { padding: .3rem .1rem; border-radius: 12px; line-height: 1.2; font-size: .875rem; }
+    .picks :is(b, span) { display: block; margin: 0 !important; }
+    .note { grid-row: 5; margin-top: 0; font-size: .9375rem; }
+  }
+  @container (max-width: 40rem) { .stage { aspect-ratio: 1; } }
+  @container (max-width: 30rem) { .stage { aspect-ratio: 4 / 5; } .tag { font-size: 1rem; } .views button, .picks button { font-variation-settings: 'wdth' 80; } }
+  @container (max-width: 21rem) { .views button { padding: 0 .3rem; } .views button, .picks button { font-variation-settings: 'wdth' 75; } }
+  @media (min-width: 64rem) { .fit-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
+</style>

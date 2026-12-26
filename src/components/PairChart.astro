@@ -1,0 +1,55 @@
+---
+// Two medians per setup on one axis (`pair_chart:` in projects.yaml), in HTML so that the words keep the site's font and size on every screen. No script.
+interface Props { data: { title: string; min: number; max: number; ticks: number[]; first: string; second: string; rows: { name: string; first: number; second: number }[]; caption: string } }
+const { data: d } = Astro.props;
+const at = (v: number) => ((v - d.min) / (d.max - d.min)) * 100;
+const n = (v: number) => v.toFixed(2);
+---
+<figure class="pair-fig">
+  <p class="title">{d.title}</p>
+  <p class="key"><span><i class="ring"></i>{d.first}</span><span><i class="dot"></i>{d.second}</span></p>
+  <dl>
+    {d.rows.map((r) => (
+      <div class="row">
+        <dt>{r.name}</dt>
+        <dd>
+          <span class="axis" aria-hidden="true"></span>
+          <span class="span" aria-hidden="true" style={`left:${Math.min(at(r.first), at(r.second))}%;width:${Math.abs(at(r.first) - at(r.second))}%`}></span>
+          {[{ c: 'ring', w: d.first, v: r.first, o: r.second }, { c: 'dot', w: d.second, v: r.second, o: r.first }].map((x) => (
+            <span class="pt" style={`left:${at(x.v)}%`}><i class={x.c}></i><span class="sr">{x.w}: </span><b class:list={[x.v < x.o ? 'left' : 'right', x.c]}>{n(x.v)}</b></span>
+          ))}
+        </dd>
+      </div>
+    ))}
+  </dl>
+  <div class="ticks" aria-hidden="true"><p>{d.ticks.map((t) => <span style={`left:${at(t)}%`}>{t}</span>)}</p></div>
+  <figcaption>{d.caption}</figcaption>
+</figure>
+<style>
+  .pair-fig { margin: 1rem 0 0; container-type: inline-size; font-variant-numeric: tabular-nums; max-width: 60rem; }
+  .title { margin: 0; font-weight: 600; }
+  .key { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: .35rem 0 0; font-size: .9375rem; }
+  .key i { margin-right: .5rem; }
+  i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; }
+  i.ring { border: 2.5px solid var(--blue); background: #000; } i.dot { background: var(--gold); }
+  dl { margin: 1rem 0 0; }
+  .row { display: grid; grid-template-columns: 13rem minmax(0, 1fr); align-items: center; }
+  dt { font-size: .9375rem; }
+  dd { position: relative; margin: 0 3.4rem; height: 46px; }
+  .axis { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--rule); }
+  .span { position: absolute; top: calc(50% - 1px); height: 3px; background: var(--muted); }
+  .pt { position: absolute; top: 50%; width: 0; height: 0; }
+  .pt i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; }
+  .pt b { position: absolute; top: 0; translate: 0 -50%; padding: 2px 7px; background: var(--bg); font-size: .9375rem; font-weight: 600; line-height: 1; white-space: nowrap; } /* the axis stops at the number */
+  .pt b.left { right: 7px; } .pt b.right { left: 7px; } b.ring { color: var(--blue); } b.dot { color: var(--gold); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ticks { display: grid; grid-template-columns: 13rem minmax(0, 1fr); }
+  .ticks p { grid-column: 2; position: relative; height: 1.6rem; margin: 0 3.4rem; font-size: .875rem; color: var(--muted); }
+  .ticks span { position: absolute; top: .3rem; translate: -50% 0; }
+  .ticks span::before { content: ''; position: absolute; left: 50%; top: -.3rem; height: .3rem; width: 1px; background: var(--rule); }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; line-height: 1.5; max-width: 66ch; text-wrap: pretty; }
+  @container (max-width: 38rem) {
+    .row, .ticks { grid-template-columns: minmax(0, 1fr); } .ticks p { grid-column: 1; }
+    .row + .row { margin-top: .5rem; } dd { height: 34px; }
+  }
+</style>

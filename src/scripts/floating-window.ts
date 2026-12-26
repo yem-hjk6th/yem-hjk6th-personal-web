@@ -1,7 +1,7 @@
-// Floating window opened from the hero name.
+// Floating window opened from the hero name and from the button about depth.
 //
-// Native <dialog> with showModal(): focus moves into the window, the rest of
-// the page is inert, and Esc closes it. On close, focus returns to the name.
+// Native <dialog> with showModal(): the picture gets the focus, so the arrow keys work at once, the rest of
+// the page is inert, and Esc closes it. On close, focus returns to the element that opened it.
 // While open, page scrolling (and Lenis) is stopped. On desktop (wide screen,
 // fine pointer) the window can be dragged by its title bar; on phones it stays
 // centred. The body holds the spotlight reveal (components/SpotlightReveal.astro),
@@ -10,20 +10,23 @@ import { setScrollLocked } from './motion';
 
 const canDrag = () => window.matchMedia('(min-width: 48rem) and (pointer: fine)').matches;
 
-export function initFloatingWindow(trigger: HTMLElement | null, dialog: HTMLDialogElement | null) {
-  if (!trigger || !dialog || typeof dialog.showModal !== 'function') return;
+export function initFloatingWindow(triggers: HTMLElement[], dialog: HTMLDialogElement | null) {
+  if (!triggers.length || !dialog || typeof dialog.showModal !== 'function') return;
+  let opener = triggers[0];
   const bar = dialog.querySelector<HTMLElement>('[data-drag]');
 
-  const open = () => {
+  const open = (from: HTMLElement) => {
+    opener = from;
     // Re-centre each time it opens.
     dialog.style.left = ''; dialog.style.top = ''; dialog.removeAttribute('data-moved');
     dialog.showModal();
+    dialog.querySelector<HTMLElement>('[data-spotlight]')?.focus({ preventScroll: true });
     setScrollLocked(true);
   };
 
   dialog.addEventListener('close', () => {
     setScrollLocked(false);
-    trigger.focus();
+    opener.focus({ preventScroll: true });
   });
   dialog.querySelectorAll<HTMLElement>('[data-close]').forEach((b) => b.addEventListener('click', () => dialog.close()));
   // A click on the backdrop (outside the window box) closes it.
@@ -33,7 +36,7 @@ export function initFloatingWindow(trigger: HTMLElement | null, dialog: HTMLDial
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     if (!inside) dialog.close();
   });
-  trigger.addEventListener('click', open);
+  triggers.forEach((t) => t.addEventListener('click', () => open(t)));
 
   // Drag by the title bar (desktop only).
   if (bar) {

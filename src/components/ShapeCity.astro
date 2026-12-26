@@ -1,0 +1,95 @@
+---
+// Every test shape of ModelNet40 as one bar, for two trainings side by side (`shape_city:` in projects.yaml). The answers behind the bars are stored
+// results of the ten trained networks (public/media/cs-projects/shape_city.bin). Code: ../scripts/shapecity/ (three.js, loaded when the figure comes near).
+// Without JavaScript or WebGL the still picture and its two numbers stay.
+import FigureText from './FigureText.astro';
+import { getImage, Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+interface Props { data: { data: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; first: number[]; words: { play: string; pause: string; ways: string[]; ways_label: string; nets: string[]; levels: string[][]; slider: string; often: string; list: string; all: string } }; poster: ImageMetadata; narrow: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words } = data;
+const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', quality: 82 });
+---
+<figure class="city-fig" data-shape-city data-src={data.data} data-words={JSON.stringify(words)}>
+  <div class="stage" role="group" aria-label={data.label}>
+    <picture>
+      <source media="(max-width: 40rem)" srcset={portrait.src} />
+      <Image src={poster} alt={data.label} widths={[1024, 1600]} sizes="(min-width: 64rem) 60rem, 100vw" loading="lazy" class="poster" />
+    </picture>
+    <canvas aria-hidden="true"></canvas>
+    {words.nets.map((n, i) => <p class="head"><span>{n}</span><output aria-live="off">{data.first[i].toFixed(1)}%</output></p>)}
+    {words.nets.map(() => <p class="tag" aria-hidden="true" hidden><span></span><b></b><em></em></p>)}
+  </div>
+  <div class="tools" data-keys>
+    <div class="ways" role="group" aria-label={words.ways_label}>{words.ways.map((n, i) => <button type="button" data-way={i} aria-pressed={i === 0 ? 'true' : 'false'}>{n}</button>)}</div>
+    <button type="button" data-act="play">{words.pause}</button>
+    <label class="much"><span data-out="level">{words.levels[0][5]}</span><input type="range" min="0" max="5" step="1" value="5" aria-label={words.slider} style="--at:100%" /></label>
+    <label class="which"><span>{words.list}</span><select><option value="-1">{words.all}</option></select></label>
+  </div>
+  <p class="read" aria-live="polite"></p>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <noscript><style is:inline>.city-fig .tools { display: none !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountShapeCity } from '../scripts/shapecity/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-shape-city]')].map(mountShapeCity);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .city-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-ready .stage > canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; }
+  .head, .tag { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; }
+  .head { width: 50%; display: grid; justify-items: center; font-size: .9375rem; line-height: 1.35; color: var(--muted); text-align: center; }
+  .head:nth-of-type(2) { left: 50%; }
+  .is-live .head:nth-of-type(2) { left: 0; }
+  .head output { color: var(--ink); font-size: 1.875rem; font-weight: 700; line-height: 1.15; font-variation-settings: 'wdth' 92; font-variant-numeric: tabular-nums; }
+  .tag { display: none; grid-template-columns: auto auto; gap: 0 .45rem; justify-content: center; padding: .1rem .5rem .16rem; border-radius: 8px; background: rgb(0 0 0 / .72); color: var(--ink); font-size: .9375rem; line-height: 1.25; white-space: nowrap; }
+  .is-live .tag:not([hidden]) { display: grid; }
+  .tag b { font-variant-numeric: tabular-nums; }
+  .tag em { grid-column: 1 / -1; font-style: normal; font-size: .875rem; color: var(--muted); }
+  .tools { visibility: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .8rem 1.5rem; align-items: end; margin-top: .9rem; }
+  .is-live .tools { visibility: visible; }
+  .is-still .tools { display: none; }
+  .ways { display: flex; flex-wrap: wrap; gap: .4rem; }
+  button, select { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: #000; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover, select:hover { border-color: var(--ink); }
+  .ways button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  [data-act='play'] { min-width: 5rem; justify-self: end; }
+  label { display: grid; font-size: .9375rem; color: var(--muted); }
+  .much { gap: .2rem; }
+  .much span { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .which { gap: .2rem; }
+  select { min-width: 9.5rem; }
+  input[type='range'] { display: block; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; }
+  input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 0; }
+  input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); border: 0; }
+  .read { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  figcaption { margin-top: 1rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  @container (max-width: 36rem) {
+    .stage { aspect-ratio: 358 / 560; }
+    .head { width: 100%; display: flex; justify-content: space-between; align-items: baseline; }
+    .head:nth-of-type(2) { left: 0; top: 50%; }
+    .is-live .head:nth-of-type(2) { top: 0; }
+    .head output { font-size: 1.625rem; }
+    .tag { font-size: .875rem; }
+    .ways { grid-column: 1 / -1; }
+    .ways button { flex: 1 1 auto; padding: 0 .8rem; }
+    .tools { gap: .7rem 1rem; }
+    [data-act='play'] { grid-area: 2 / 2; }
+    .which { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .8rem; }
+    .much { grid-area: 2 / 1; }
+  }
+</style>

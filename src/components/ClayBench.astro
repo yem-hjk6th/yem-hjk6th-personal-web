@@ -1,0 +1,173 @@
+---
+// Timed extrusion runs as an instrument (`clay_bench:` in projects.yaml): a map of air pressure and motor setting, the speed that a
+// model fitted to the runs predicts, and a nozzle that lays a bead as wide as extrusion speed divided by robot speed.
+// Code: ../scripts/claybench/ (canvas 2D for the map; three.js for the bead, loaded when the figure comes near).
+// The YAML holds only the timings. The model is fitted here, at build time. Under prefers-reduced-motion the figure starts still.
+import FigureText from './FigureText.astro';
+import Still from './Still.astro';
+import { fit } from '../scripts/claybench/model.js';
+interface Run { bar: number; motor: number; seconds: number[] }
+interface Props { data: { label: string; caption: string; legend?: string; runs: Run[]; words: Record<string, string> }; poster: any; narrow?: any }
+const { data, poster, narrow } = Astro.props;
+const { words: w, runs } = data;
+const sorted = (a: number[]) => [...new Set(a)].sort((x, y) => x - y);
+const bars = sorted(runs.map((r) => r.bar)), motors = sorted(runs.map((r) => r.motor));
+const top = 20; // mm/s at the right end of the speed bars: the fastest timed run
+const share = (x: number, a: number[]) => `${((x - a[0]) / (a[a.length - 1] - a[0])) * 100}%`;
+const robot = [2.5, 13.4]; // robot speeds offered: the range of predicted speeds
+---
+<figure class="bench-fig" data-clay-bench={JSON.stringify({ runs, k: fit(runs), bars, motors, top, words: w })}>
+  <div class="bench" role="group" aria-label={data.label}>
+    <div class="map">
+      <p class="name y-name">{w.motor}</p>
+      <div class="field" data-field>
+        <canvas aria-hidden="true"></canvas>
+        <span class="line-name" data-line aria-hidden="true"></span>
+        {motors.map((m) => <span class="tick ty" style={`bottom:${share(m, motors)}`} aria-hidden="true">{m}</span>)}
+        {bars.map((b) => <span class="tick tx" style={`left:${share(b, bars)}`} aria-hidden="true">{b.toFixed(1)}</span>)}
+        <input type="range" data-axis="bar" min={bars[0]} max={bars[bars.length - 1]} step="0.05" value="4.5" aria-label={w.pressure} />
+        <input type="range" data-axis="motor" min={motors[0]} max={motors[motors.length - 1]} step="5" value="400" aria-label={w.motor} />
+        <span class="ring" data-ring></span>
+      </div>
+      <p class="name x-name">{w.pressure}</p>
+    </div>
+    <div class="stage">
+      <div class="pic"><Still poster={poster} narrow={narrow} alt="" loading="eager" sizes="(min-width: 64rem) 34rem, 100vw" media="(min-width: 51rem) and (max-width: 60rem), (min-width: 76rem) and (max-width: 100rem)" /><canvas aria-hidden="true"></canvas></div>
+      <span class="lane" data-lane aria-hidden="true">{w.lane}</span>
+      <div class="read"><span class="k">{w.x}</span><b data-out="x">1.00×</b><span class="state" data-out="state">{w.even}</span></div>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <span class="k">{w.v}</span>
+        <div class="axis"><i class="spread" data-spread></i><i class="bar gold" data-bar="v"></i><i class="meet" data-meet></i>{[0, 1, 2].map(() => <i class="run" data-run></i>)}</div>
+        <output data-out="v" aria-live="off"></output>
+      </div>
+      <div class="row">
+        <span class="k">{w.r}</span>
+        <div class="axis"><i class="bar white" data-bar="r"></i>
+          <input type="range" data-robot min={robot[0]} max={robot[1]} step="0.1" value="8" aria-label={w.r} style={`--a:${robot[0] / top};--b:${robot[1] / top}`} /></div>
+        <output data-out="r" aria-live="off"></output>
+      </div>
+      <div class="row scale" aria-hidden="true"><span class="k"></span><div class="axis">{[0, 5, 10, 15, 20].map((t) => <span style={`left:${(t / top) * 100}%`}>{t}</span>)}</div><span class="u">mm/s</span></div>
+    </div>
+    <div class="foot">
+      <p class="status"><b data-out="at"></b> <span data-out="runs"></span></p>
+      <div class="acts"><button type="button" class="go" data-act="match">{w.match}</button><button type="button" data-act="play">{w.pause}</button></div>
+    </div>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountClayBench } from '../scripts/claybench/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-clay-bench]')].map(mountClayBench);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .bench-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  /* wide windows: the figure runs on to the right edge, like the 3D replay on the pellet page */
+  @media (min-width: 64rem) { .bench-fig { width: min(68rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } }
+  .bench { display: grid; grid-template-columns: minmax(0, 20.5rem) minmax(0, 1fr); gap: 1.25rem 1.75rem; }
+  .bench :is(.map, .rows, .foot, .read) { visibility: hidden; }
+  .is-ready .bench :is(.map, .rows, .foot, .read) { visibility: visible; }
+  p { margin: 0; }
+
+  /* map */
+  .map { display: grid; grid-template-rows: auto minmax(13rem, 1fr) auto; }
+  .name { color: var(--muted); font-size: .9375rem; line-height: 1.4; }
+  .x-name { margin: 2.5rem 0 0 3rem; }
+  .field { position: relative; margin: 2.35rem .9rem 0 3rem; cursor: crosshair; user-select: none; -webkit-user-select: none; touch-action: pan-y pinch-zoom; }
+  .field canvas { position: absolute; left: -14px; top: -14px; width: calc(100% + 28px); max-width: none; height: calc(100% + 28px); pointer-events: none; }
+  .tick, .line-name { position: absolute; font-size: .875rem; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .tick { color: var(--muted); }
+  .ty { right: calc(100% + 1.3rem); transform: translateY(50%); }
+  .tx { top: calc(100% + 1.3rem); transform: translateX(-50%); }
+  .line-name { bottom: calc(100% + 1.2rem); transform: translateX(-50%); color: var(--ink); font-size: .9375rem; font-weight: 700; font-variation-settings: 'wdth' 92; }
+  .field input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+  .ring { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--gold); box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1.5px #000; cursor: grab; touch-action: none; will-change: transform; }
+  .ring::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; }
+  .is-held .ring, .is-held .field { cursor: grabbing; }
+  .field:has(input:focus-visible) .ring { outline: 3px solid var(--gold); outline-offset: 5px; }
+
+  /* nozzle and bead */
+  .stage { position: relative; min-height: 24rem; overflow: hidden; border-radius: 10px; background: #000; }
+  .pic, .pic canvas, .pic :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .pic canvas { opacity: 0; transition: opacity .5s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .pic canvas:active { cursor: grabbing; }
+  .pic { --ease: transparent, rgb(0 0 0 / .1) 4%, rgb(0 0 0 / .34) 8%, rgb(0 0 0 / .66) 12.5%, rgb(0 0 0 / .9) 17%, #000 22%; mask: linear-gradient(90deg, var(--ease)), linear-gradient(-90deg, var(--ease)), linear-gradient(var(--ease)), linear-gradient(0deg, var(--ease)); mask-composite: intersect; } /* no hard frame on the black page */
+  .is-live .pic canvas { opacity: 1; }
+  .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .5s; } /* it leaves only when the live picture stands on it */
+  .read { position: absolute; left: .25rem; top: .1rem; display: grid; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
+  .read b { font-size: 2.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; }
+  .lane { position: absolute; left: 0; top: 0; color: var(--ink); font-size: .875rem; line-height: 1; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .3s; text-shadow: 0 0 6px #000, 0 0 3px #000; }
+  .is-live .lane:global(.is-on) { opacity: 1; }
+  .k, .state { color: var(--muted); font-size: .9375rem; line-height: 1.3; }
+  .state { color: var(--ink); }
+
+  /* speeds on one axis */
+  .rows, .foot { grid-column: 1 / -1; }
+  .rows { display: grid; }
+  .row { display: grid; grid-template-columns: 11.25rem minmax(0, 1fr) 6rem; column-gap: 1rem; align-items: center; }
+  .row output { font-size: 1.1875rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; }
+  .axis { position: relative; height: 44px; }
+  .axis::before { content: ''; position: absolute; inset: calc(50% - .5px) 0 auto; height: 1px; background: var(--rule); }
+  .bar { position: absolute; left: 0; top: calc(50% - 6px); height: 12px; border-radius: 1px; }
+  .gold { background: var(--gold); }
+  .white { background: var(--ink); }
+  .meet { position: absolute; top: calc(50% + 6px); height: 44px; width: 0; border-left: 2px dashed var(--gold); margin-left: -2px; opacity: .8; }
+  .spread { position: absolute; top: calc(50% - 18.5px); height: 37px; margin-inline: -5.5px; box-sizing: content-box; padding-inline: 5.5px; border-radius: 6px; background: rgb(163 200 255 / .2); opacity: 0; transition: opacity .25s; }
+  .is-tested .spread { opacity: 1; }
+  .run { position: absolute; top: calc(50% - 5.5px); width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 1.5px #000; opacity: 0; transform: scale(.2); transition: opacity .2s, transform .25s; }
+  .run:nth-of-type(4) { translate: 0 -12px; }
+  .run:nth-of-type(6) { translate: 0 12px; }
+  .is-tested .run { opacity: 1; transform: none; }
+  .row input { --t: 26px; position: absolute; top: 0; height: 44px; margin: 0; left: calc(var(--a) * 100% - var(--t) / 2); width: calc((var(--b) - var(--a)) * 100% + var(--t)); appearance: none; -webkit-appearance: none; background: none; cursor: ew-resize; touch-action: pan-y; }
+  .row input::-webkit-slider-runnable-track { height: 44px; background: none; }
+  .row input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: 9px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px #000; }
+  .row input::-moz-range-track { height: 44px; background: none; }
+  .row input::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px #000; }
+  .scale .axis { height: 1.4rem; }
+  .scale .axis::before { content: none; }
+  .scale span { color: var(--muted); font-size: .875rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  .scale .axis span { position: absolute; transform: translateX(-50%); }
+
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; }
+  .status { flex: 1 1 18rem; min-height: 1.5em; font-size: .9375rem; line-height: 1.5; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status b { color: var(--ink); font-weight: 650; }
+  .acts { display: flex; gap: .5rem; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; min-width: 5rem; padding: 0 1.1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .go { background: var(--ink); border-color: var(--ink); color: #000; }
+  .go:hover { background: var(--gold); border-color: var(--gold); }
+  figcaption { margin-top: 1rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+
+  .is-flat .stage { min-height: 0; } /* no WebGL: the map and the bars work, the ratio stays as a number */
+  .is-flat .stage > canvas, .is-flat .stage :global(.poster) { display: none; }
+  .is-flat .read { position: static; }
+
+  @container (max-width: 47rem) {
+    .bench { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .stage { order: -1; position: sticky; top: 0; z-index: 2; min-height: 0; aspect-ratio: 2 / 1; border-radius: 0; box-shadow: 1rem 0 #000, -1rem 0 #000; } /* the picture stays while the page moves: out to both edges, or numbers look out beside it */
+    .read b { font-size: 2rem; }
+    .field { min-height: 12.5rem; }
+    .row { grid-template-columns: minmax(0, 1fr) auto; }
+    .row .axis { grid-column: 1 / -1; grid-row: 2; }
+    .row.scale { grid-template-columns: minmax(0, 1fr); }
+    .scale .axis { grid-row: 1; }
+    .scale .k, .scale .u { display: none; }
+    .axis { margin-inline: .35rem; }
+    .meet { height: 72px; }
+  }
+  @container (max-width: 30rem) {
+    .stage { aspect-ratio: 13 / 9; }
+    .status { min-height: 3em; } /* two lines from the start: the text changes with the ring, the page below keeps its place */
+    .acts { flex: 1 1 100%; }
+    .go { flex: 1; }
+  }
+  @media (scripting: none) { .map, .rows, .foot, .read { display: none; } }
+</style>

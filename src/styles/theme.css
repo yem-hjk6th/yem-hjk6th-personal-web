@@ -1,6 +1,6 @@
 /* Site theme: dark only.
  *
- * The page background is pure black, #000000 (Ye's choice). It stays a
+ * The page background is pure black, #000000. It stays a
  * single token, --bg, so it can change later: the derived tones are mixed
  * from --bg, and the text colours below were also checked on a lighter
  * candidate (#4D4D4D), where they still pass WCAG AA (4.5:1).
@@ -38,7 +38,24 @@ body { background: var(--bg); color: var(--ink); font: 400 1.0625rem/1.6 var(--f
 a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .18em; }
 a:hover { color: var(--gold); text-decoration-thickness: 3px; }
 a:active { color: var(--gold); }
-:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+:focus-visible, a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+
+/* Controls of a live figure that has not loaded yet (scripts/waiting.ts): the Tab key reaches them, and they show while one of them has the focus. */
+.is-wait:not(.is-live, .is-off, .is-still) [data-keys][data-keys]:not([data-keys='shown']) { visibility: visible; opacity: 0; pointer-events: none; }
+.is-wait:not(.is-live, .is-off, .is-still) [data-keys][data-keys]:not([data-keys='shown']):focus-within { opacity: 1; }
+
+/* Sliders without a drawing of their own (accent-color only): Firefox paints the part that is still to come almost white, also on a dark page.
+ * It keeps its own look only while none of these three parts is styled, so all three are. --slide is set beside each accent-color.
+ * With its own look gone, the input shows a dark gray box, so the background goes too (Firefox only: Chrome and Safari keep their slider). */
+@supports selector(input::-moz-range-track) {
+  :where(input[type='range']) { background: none; }
+  :where(input[type='range'])::-moz-range-track { height: 4px; border-radius: 2px; background: var(--rule); }
+  :where(input[type='range'])::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--slide, transparent); }
+  :where(input[type='range'])::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--slide, var(--ink)); }
+}
+
+/* Words that stand on the picture of a live figure: a dark, soft plate in the page's black, without an edge. */
+.plate { background: rgb(0 0 0 / .56); box-shadow: 0 0 20px 10px rgb(0 0 0 / .56); border-radius: 3px; }
 
 .todo { display: inline-block; border: 1px dashed var(--todo-ink); background: var(--todo-bg); color: var(--todo-ink); padding: .05rem .5rem; border-radius: 4px; font-size: .875rem; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
 .draft-label { display: inline-block; background: var(--todo-bg); color: var(--todo-ink); font-size: .8125rem; font-weight: 650; padding: .05rem .55rem; border-radius: 999px; vertical-align: middle; font-variation-settings: 'wdth' 90; }

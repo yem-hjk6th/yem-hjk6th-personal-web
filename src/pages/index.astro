@@ -1,8 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
 import Home from '../components/Home.astro';
+import { homeData } from '../lib/structured';
 import '../styles/theme.css';
+const description = 'PhD candidate at the University of Virginia, trained as an architect. I build camera systems that guide robots as they print.';
 ---
-<Base title="Robotics, computer vision and digital fabrication">
+<Base title="Robotics, computer vision and digital fabrication" description={description} image={{ src: '/og/home.jpg', alt: 'The name Ye Ma beside a line drawing of a robot arm that prints a layered form.' }} data={homeData(Astro.site!)}>
   <Home />
 </Base>

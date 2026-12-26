@@ -1,0 +1,106 @@
+---
+// A sound and the loop that makes it (`sound_loop:` in projects.yaml): the Karplus-Strong string as a ring of samples, or four parallel comb
+// filters as four rings. Nothing sounds before a click; then the browser plays the array the picture is read from.
+// Code: ../scripts/sound/ (dsp.js computes, scene.js draws with three.js, mount.js has the controls). The slot holds the audio files for visitors without JavaScript or WebGL.
+import FigureText from './FigureText.astro';
+import { getImage, Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+interface Props { data: { mode: 'string' | 'combs'; src?: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> }; poster: ImageMetadata; narrow: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words, mode } = data;
+const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', quality: 82 });
+const acts = mode === 'string' ? ['pluck', 'phrase'] : ['dry', 'wet'];
+---
+<figure class:list={['sound-fig', `is-${mode}`]} data-sound={mode} data-src={data.src} data-words={JSON.stringify(words)}>
+  <div class="live3d">
+    <div class="bench">
+      <div class="view">
+        <div class="stage" role="group" aria-label={data.label}>
+          <picture>
+            <source media="(max-width: 40rem)" srcset={portrait.src} />
+            <Image src={poster} alt={data.label} widths={[1024, 1600]} sizes="(min-width: 64rem) 60rem, 100vw" loading="lazy" class="poster" />
+          </picture>
+          <canvas aria-hidden="true"></canvas>
+        </div>
+        <div class="say"><p class="state" data-out="state">{words.silent}</p><p class="big"><b data-out="big">&nbsp;</b>{mode === 'string' && <span data-out="small">&nbsp;</span>}</p></div>
+        <div class="plots" aria-hidden="true"><canvas></canvas></div>
+      </div>
+      <div class="bar" data-keys>
+        <div class="acts">
+          {acts.map((a) => <button type="button" data-act={a} aria-pressed="false">{words[a]}</button>)}
+          <button type="button" data-act="stop" disabled>{words.stop}</button>
+          <button type="button" data-act="slow" aria-pressed="true">{words.pause}</button>
+        </div>
+        {mode === 'string' && (
+          <div class="dials">
+            <label><span>{words.pitch}</span><output data-out="pitch">219 Hz</output><input type="range" data-in="pitch" min="0" max="24" step="1" value="12" aria-label={words.pitch} /></label>
+            <label><span>{words.loss}</span><output data-out="loss">0.4%</output><input type="range" data-in="loss" min="0" max="5" step="1" value="3" aria-label={words.loss} /></label>
+          </div>
+        )}
+      </div>
+    </div>
+    <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  </div>
+  <div class="clip"><slot /></div>
+  <noscript><style is:inline>.sound-fig .live3d { display: none; } .sound-fig .clip { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountSound } from '../scripts/sound/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-sound]')].map(mountSound);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .sound-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .clip { display: none; }
+  .is-still .live3d { display: none; }
+  .is-still .clip { display: block; }
+  .view { position: relative; }
+  .stage { --side: 1; position: relative; aspect-ratio: 848 / 404; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-ready .stage > canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .say, .plots { visibility: hidden; }
+  .is-live :is(.say, .plots) { visibility: visible; }
+  .bar { visibility: hidden; }
+  .is-live .bar { visibility: visible; }
+  .say { position: absolute; left: 1.1rem; top: .9rem; pointer-events: none; text-shadow: 0 0 10px #000, 0 0 3px #000; font-variant-numeric: tabular-nums; }
+  .say p { margin: 0; white-space: nowrap; }
+  .state, .big span { color: var(--muted); font-size: .9375rem; line-height: 1.4; }
+  .big { line-height: 1.2; }
+  .big b { font-size: 1.625rem; font-weight: 700; font-variation-settings: 'wdth' 92; margin-right: .6rem; }
+  .plots { position: absolute; right: 1.1rem; top: 1.1rem; bottom: 1.1rem; width: 35%; pointer-events: none; }
+  .plots canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .9rem 2rem; align-items: center; margin-top: .9rem; }
+  .acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  button[aria-pressed='true']:not([data-act='slow']) { background: var(--ink); border-color: var(--ink); color: #000; }
+  button[disabled] { color: var(--muted); opacity: .5; cursor: default; border-color: var(--rule); }
+  [data-act='slow'] { min-width: 7.4rem; }
+  .dials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+  label { display: grid; grid-template-columns: 1fr auto; column-gap: .75rem; font-size: .9375rem; line-height: 1.2; color: var(--muted); cursor: pointer; }
+  output { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  input { grid-column: 1 / -1; width: 100%; height: 28px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: pointer; }
+  figcaption { margin-top: 1rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  @container (max-width: 44rem) {
+    .bar { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 36rem) {
+    .stage { --side: 0; aspect-ratio: 358 / 270; border-radius: 0; }
+    .say { left: 0; top: .4rem; }
+    .plots { position: relative; inset: auto; width: 100%; height: 9rem; margin-top: .6rem; }
+    .is-combs .plots { height: 10.5rem; }
+    .acts { gap: .35rem; }
+    .acts button { flex: 1 1 auto; padding: 0 .6rem; white-space: nowrap; }
+    .dials { gap: 1.1rem; }
+    input { height: 36px; }
+  }
+</style>

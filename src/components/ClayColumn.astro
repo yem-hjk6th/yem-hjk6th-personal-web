@@ -1,0 +1,148 @@
+---
+// A clay column printed by the nozzle along the program's path (`clay_column:` in projects.yaml): whole column, close view at the nozzle, and the
+// finished piece in its case. Paths and rest positions of the loops come from column.bin; core, growth and case are drawn after photographs.
+// Code: ../scripts/claycolumn/ (three.js, loaded when the figure comes near). The slot holds a clip for visitors without JavaScript or WebGL.
+// Under prefers-reduced-motion the figure starts paused.
+import FigureText from './FigureText.astro';
+import Still from './Still.astro';
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { rasterAsset, type ClayColumnData } from '../lib/media';
+interface Props { data: ClayColumnData; poster: ImageMetadata; narrow?: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words, photo } = data;
+const shot = rasterAsset(photo.src);
+if (!shot) throw new Error(`clay_column: photo ${photo.src} is not in the repo`);
+---
+<figure class="column-fig" data-clay-column data-path={`/media/${data.path}`} data-words={JSON.stringify(words)} data-at="whole">
+  <div class="live3d">
+    <div class="top">
+      <div class="stage" role="group" aria-label={data.label}>
+        <Still poster={poster} narrow={narrow} alt={data.label} sizes="(min-width: 64rem) 75rem, 100vw" loading="eager" media="(max-width: 40rem)" />
+        <canvas aria-hidden="true"></canvas>
+      </div>
+      <p class="note" data-out="note">{words.note_whole}</p>
+      <div class="plan">
+        <canvas aria-hidden="true"></canvas>
+        <p class="key"><span class="c">{words.plan_now}</span><span class="g">{words.plan_next}</span></p>
+      </div>
+      <div class="photo">
+        <Image src={shot} alt={photo.alt} widths={[480, 960]} sizes="25rem" />
+        <p>{photo.credit}</p>
+      </div>
+      <dl class="read">
+        <div><dt>{words.layer}</dt><dd data-out="layer">–</dd></div>
+        <div><dt>{words.height}</dt><dd data-out="height">–</dd></div>
+        <div><dt>{words.path}</dt><dd data-out="path">–</dd></div>
+        <div><dt>{words.speed}</dt><dd data-out="speed">–</dd></div>
+      </dl>
+    </div>
+    <div class="bar" data-keys>
+      <button type="button" data-act="play">{words.pause}</button>
+      <div class="line">
+        <input type="range" min="1" max="151" step="1" value="138" aria-label={words.slider_layer} />
+        <p class="ends" aria-hidden="true"><span class="l">{words.layer_from}</span><span class="l">{words.layer_to}</span><span class="w">{words.growth_from}</span><span class="w">{words.growth_to}</span></p>
+      </div>
+      <div class="views" role="group" aria-label={words.views}>
+        <button type="button" data-view="whole" aria-pressed="true">{words.whole}</button>
+        <button type="button" data-view="nozzle" aria-pressed="false">{words.nozzle}</button>
+        <button type="button" data-view="piece" aria-pressed="false">{words.piece}</button>
+      </div>
+    </div>
+    <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  </div>
+  <div class="clip"><slot /></div>
+  <noscript><style is:inline>.column-fig .live3d { display: none; } .column-fig .clip { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountColumn } from '../scripts/claycolumn/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-clay-column]')].map(mountColumn);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .column-fig { margin: 0; min-width: 0; container-type: inline-size; --at: 91%; }
+  .top { --panel: clamp(17rem, 38cqw, 25rem); --plan: min(var(--panel), 75cqw - 13rem); }
+  .clip { display: none; }
+  .is-still .live3d { display: none; }
+  .is-still .clip { display: block; }
+  .top { position: relative; }
+  .stage { position: relative; aspect-ratio: 4 / 3; max-height: 46rem; width: 100%; overflow: hidden; background: #000; -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(#000 92%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent) intersect, linear-gradient(#000 92%, transparent); } /* the picture runs out into the page */
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-ready .stage > canvas { opacity: 1; }
+  .is-ready.is-cut .stage > canvas { opacity: 0; transition: opacity .28s; }
+  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .note, .plan, .photo, .read, .bar { visibility: hidden; }
+  .is-live :is(.note, .plan, .photo, .read, .bar) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; white-space: nowrap; }
+  button:hover { border-color: var(--ink); }
+  .note { position: absolute; right: 1rem; top: 1rem; width: var(--panel); margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--ink); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+  .plan { position: absolute; right: calc(1rem + (var(--panel) - var(--plan)) / 2); bottom: 5.6rem; width: var(--plan); pointer-events: none; transition: opacity .45s .25s; }
+  .plan canvas { display: block; width: 100%; aspect-ratio: 1 / 1; }
+  .key { display: flex; gap: 1.5rem; justify-content: center; margin: .5rem 0 0; font-size: .875rem; color: var(--muted); }
+  .key span::before { content: ''; display: inline-block; vertical-align: middle; margin-right: .5rem; border-radius: 6px; }
+  .key .c::before { width: 22px; height: 9px; background: #C9785A; }
+  .key .g::before { width: 22px; height: 2px; background: var(--gold); }
+  .photo { position: absolute; right: 1rem; bottom: 1rem; width: var(--panel); opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .photo :global(img) { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .photo p { margin: .45rem 0 0; font-size: .875rem; color: var(--muted); }
+  [data-at='piece'] .photo { opacity: 1; transition: opacity .5s .25s; }
+  [data-at='piece'] .plan { opacity: 0; transition: opacity .25s; }
+  .top::after { content: ''; position: absolute; inset: auto 0 0; height: 26%; pointer-events: none; opacity: 0; transition: opacity .5s; background: linear-gradient(transparent, rgb(0 0 0 / .82) 78%); }
+  .plan, .read, .note { z-index: 1; }
+  .read { position: absolute; right: 1rem; bottom: 1rem; width: var(--panel); margin: 0; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 1rem; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; transition: opacity .45s .25s; }
+  .read dt { color: var(--muted); font-size: .8125rem; line-height: 1.3; }
+  .read dd { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; white-space: nowrap; color: var(--ink); }
+  [data-at='piece'] .read { opacity: 0; transition: opacity .25s; }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.1rem; align-items: start; margin-top: 1rem; }
+  .bar > button { min-width: 5rem; padding: 0 1.1rem; }
+  .views { display: flex; gap: .4rem; }
+  .views button { padding: 0 1rem; }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  input[type='range'] { display: block; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; }
+  input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  [data-at='piece'] input[type='range']::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  [data-at='piece'] input[type='range']::-moz-range-track { background: linear-gradient(90deg, var(--gold) var(--at), var(--rule) var(--at)); }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 0; }
+  input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); border: 0; }
+  .ends { display: flex; justify-content: space-between; margin: -.45rem 0 0; font-size: .8125rem; color: var(--muted); }
+  .ends .w, [data-at='piece'] .ends .l { display: none; }
+  [data-at='piece'] .ends .w { display: inline; }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  @container (min-width: 38.01rem) {
+    [data-at='nozzle'] .plan { opacity: 0; }
+    [data-at='nozzle'] .top::after { opacity: 1; }
+  }
+  @container (max-width: 38rem) {
+    .top::after { display: none; }
+    .stage { aspect-ratio: 1 / 1; max-height: none; }
+    .live3d { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .9rem 1.1rem; align-items: center; position: relative; } /* relative: holds the full-screen button, because .top has no box here */
+    .top { display: contents; }
+    .stage, .note, .bar, figcaption { grid-column: 1 / -1; }
+    .bar { grid-row: 2; margin: 0; grid-template-columns: auto minmax(0, 1fr); }
+    .note { position: static; grid-row: 3; width: auto; max-width: 66ch; min-height: 4.35em; }
+    .plan, .photo { position: static; width: auto; grid-area: 4 / 1; }
+    .photo { grid-column: 1 / -1; } /* always the full width, so that the row keeps its height */
+    .read { position: static; width: auto; grid-area: 4 / 2; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+    figcaption { grid-row: 5; margin: 0; }
+    .views { grid-column: 1 / -1; grid-row: 1; }
+  }
+  @container (max-width: 30rem) {
+    .stage { aspect-ratio: 4 / 5; }
+    .key { flex-direction: column; gap: .1rem; align-items: center; font-size: .8125rem; }
+    .key span { white-space: nowrap; }
+    .views { gap: .3rem; }
+    .views button { padding: 0 .75rem; font-size: .875rem; flex: 1; }
+    .bar { gap: .5rem 1rem; }
+  }
+  @container (max-width: 21rem) { .views button { padding: 0 .3rem; font-size: .8125rem; } .note { min-height: 5.8em; } .ends { min-height: 2.6em; line-height: 1.3; } }
+  @container (min-width: 38.01rem) and (max-width: 45rem) { .ends { min-height: 2.6em; line-height: 1.3; } } /* the labels of the growth slider take two lines here */
+</style>

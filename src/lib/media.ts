@@ -28,8 +28,26 @@ export interface MediaImage {
   credit?: string;
   caption?: string;
 }
-export interface MediaVideo { src: string; poster?: string; caption?: string; credit?: string }
-export interface Media { thumbnail?: MediaImage; images?: MediaImage[]; video?: MediaVideo }
+export interface MediaVideo {
+  src: string; poster?: string; caption?: string; credit?: string;
+  legend?: string; terms?: { term: string; text: string }[];
+  narrow_src?: string; narrow_poster?: string; narrow_legend?: string;
+  list_intro?: string; list?: string[]; list_style?: 'bullets'; list_after?: string;
+}
+export interface PrintCellData { folder: string; poster: string; narrow_poster?: string; label: string; caption: string; legend?: string; words: Record<string, string> }
+export interface StairBuildData { poster: string; narrow_poster: string; label: string; caption: string; words: { play: string; pause: string; slider: string; steps: Record<string, { name: string; text: string }>; parts: Record<string, string> } }
+export interface FourPairsData extends PrintCellData { model: string; cages: string }
+export interface WoodBendData {
+  poster: string; middle_poster: string; narrow_poster: string; label: string; caption: string; legend?: string;
+  words: Record<'views' | 'play' | 'pause' | 'slider' | 'choose' | 'humidity' | 'mist' | 'on' | 'off' | 'mist_axis' | 'humidity_axis' | 'time' | 'radii' | 'curvature' | 'eye' | 'measured' | 'difference' | 'none' | 'none_text', string>
+    & { steps: Record<string, { name: string; text: string }>; parts: Record<string, string>; models: Record<string, string>; short: Record<string, string> };
+}
+export interface BellowsFoldData { poster: string; middle_poster: string; narrow_poster: string; label: string; caption: string; states: { fold: number; base: number; load: number }[]; words: Record<string, string> & { steps: Record<string, { name: string; text: string }> } }
+export interface CloudTestData { data: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> & { kinds: Record<string, { name: string; text: string }>; nets: string[]; plural: Record<string, string> } }
+export interface ClayColumnData { path: string; poster: string; narrow_poster?: string; label: string; caption: string; legend?: string; photo: { src: string; alt: string; credit: string }; words: Record<string, string> }
+export interface RailPrintData { cell: string; path: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> }
+export interface MycoPanelData { poster: string; model: string; label: string; caption: string; patterns: { name: string; plain: string; share: number }[]; words: Record<'play' | 'pause' | 'close' | 'whole' | 'steps_label' | 'layer' | 'of' | 'week', string> & { weeks: string[]; steps: Record<string, { name: string; text: string }> } }
+export interface Media { thumbnail?: MediaImage & { loop?: string }; images?: MediaImage[]; video?: MediaVideo; print_cell?: PrintCellData; stair_build?: StairBuildData; wood_bend?: WoodBendData; bellows_fold?: BellowsFoldData; cloud_test?: CloudTestData; clay_column?: ClayColumnData; myco_panel?: MycoPanelData; rail_print?: RailPrintData; lead_section?: string }
 
 /**
  * A media item resolved for rendering. `asset` is set for raster images, `svgUrl`
@@ -45,7 +63,12 @@ export interface ResolvedImage extends MediaImage {
 }
 
 const PREFIX = '../assets/media/';
-const raster = import.meta.glob<ImageMetadata>('../assets/media/**/*.{jpg,jpeg,png,webp,avif}', { eager: true, import: 'default' });
+// Eager imports can emit unused images. Keep these model and print-head photos local.
+const raster = import.meta.glob<ImageMetadata>([
+  '../assets/media/**/*.{jpg,jpeg,png,webp,avif}',
+  '!../assets/media/vision-guided-pellet-extrusion/photo_extruder_hopper_on_robot.jpg',
+  '!../assets/media/vision-guided-pellet-extrusion/photo_head_earlier_cage_on_robot.jpg',
+], { eager: true, import: 'default' });
 const svgs = import.meta.glob<string>('../assets/media/**/*.svg', { eager: true, query: '?url', import: 'default' });
 const videoRoot = path.resolve(process.cwd(), 'public/media');
 const FOCUS = /^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%$/;
@@ -53,6 +76,11 @@ const FOCUS = /^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%$/;
 /** Raster image (or video poster) by its path under src/assets/media/. */
 export const rasterAsset = (src: string): ImageMetadata | null => raster[PREFIX + src] ?? null;
 export const svgAsset = (src: string): string | null => svgs[PREFIX + src] ?? null;
+/** Width and height of a drawing from its viewBox: the page keeps the place while the file loads. */
+export function svgSize(src: string): { width: number; height: number } | null {
+  const box = /viewBox="([^"]+)"/.exec(fs.readFileSync(path.resolve(process.cwd(), 'src/assets/media', src), 'utf8').slice(0, 4000))?.[1].trim().split(/[\s,]+/).map(Number);
+  return box?.length === 4 && box[2] > 0 && box[3] > 0 ? { width: Math.round(box[2]), height: Math.round(box[3]) } : null;
+}
 
 export function resolveImage(img: MediaImage | undefined, slug: string): ResolvedImage | null {
   if (!img) return null;
@@ -71,8 +99,14 @@ export function resolveVideo(v: MediaVideo | undefined, slug: string) {
   if (!v) return null;
   if (!v.src) throw new Error(`${slug}: media video needs src`);
   const url = fs.existsSync(path.join(videoRoot, v.src)) ? `/media/${v.src}` : null;
-  return { ...v, url, poster: v.poster ? rasterAsset(v.poster) : null, path: `public/media/${v.src}` };
+  const narrowUrl = v.narrow_src && fs.existsSync(path.join(videoRoot, v.narrow_src)) ? `/media/${v.narrow_src}` : null;
+  if (v.narrow_src && !narrowUrl) throw new Error(`${slug}: narrow video public/media/${v.narrow_src} is not in the repo`);
+  return { ...v, url, poster: v.poster ? rasterAsset(v.poster) : null, narrowUrl, narrowPoster: v.narrow_poster ? rasterAsset(v.narrow_poster) : null, path: `public/media/${v.src}` };
 }
+
+/** Small inline markup for site text: HTML is escaped, **bold** becomes <strong>. */
+export const inline = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
 /** Story audio: public/media/<path>, served unchanged. A missing file fails the build. */
 export interface MediaAudio { src: string; label: string; caption?: string }

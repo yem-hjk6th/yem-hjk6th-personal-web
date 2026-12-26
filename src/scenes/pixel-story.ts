@@ -323,8 +323,8 @@ export function mountPixelStory(canvas: HTMLCanvasElement) {
     if (now - last >= frameMs - 1) { last = now; draw(elapsed / 1000); }
     if (visible) raf = requestAnimationFrame(tick);
   };
-  const io = new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
+  const io = new IntersectionObserver((l) => { // several changes can arrive together: the last one counts
+    visible = l[l.length - 1].isIntersecting;
     if (visible && !raf) { prev = performance.now(); raf = requestAnimationFrame(tick); }
   });
   io.observe(canvas);

@@ -80,8 +80,8 @@ export function runScene(opts: RunOptions) {
     }
     if (visible && !reduced) raf = requestAnimationFrame(loop);
   };
-  const io = new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
+  const io = new IntersectionObserver((l) => { // several changes can arrive together: the last one counts
+    visible = l[l.length - 1].isIntersecting;
     if (visible && !raf && !reduced) raf = requestAnimationFrame(loop);
   });
   io.observe(canvas);

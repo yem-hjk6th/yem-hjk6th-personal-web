@@ -126,7 +126,7 @@ export function mountHero(canvas) {
   const ro = new ResizeObserver(() => layout());
   ro.observe(hero);
   const nb = hero.querySelector('.name-btn'); if (nb) ro.observe(nb);
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible ? play() : stop(); }, { threshold: 0 });
+  const io = new IntersectionObserver((l) => { const e = l[l.length - 1]; visible = e.isIntersecting; visible ? play() : stop(); }, { threshold: 0 });
   io.observe(hero);
   const onVis = () => (document.hidden ? stop() : play());
   document.addEventListener('visibilitychange', onVis);

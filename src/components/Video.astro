@@ -1,11 +1,18 @@
 ---
 // A silent looping clip: muted, loop, playsinline, preload="none" and a poster.
-// It plays only while on screen and pauses off screen. Autoplay is started by
-// the script below rather than the autoplay attribute, so readers who ask for
-// reduced motion (or have no JS) get the poster only and nothing is downloaded.
+// With scripting on it plays only while at least a quarter of it is on screen and pauses off screen;
+// a pause by the visitor holds. Autoplay is started by the script rather than the autoplay
+// attribute, so readers who ask for reduced motion (or save data, or whose clip is `play: manual`)
+// get the poster and a Play button, and nothing is downloaded until they press it.
+// Below the picture: Play/Pause, a progress line that can be dragged, the time (clips over 15 s) and Enlarge.
+// The same bar stands under the enlarged picture, so the browser's own bar never covers the clip.
+// Without scripting the native controls stay on; the bar's place is empty until the script takes over, so nothing moves.
+// The script is ../scripts/clips.ts. The page loads it as well ([slug].astro): a clip that is first drawn inside a
+// <template> or <noscript> would take the component's own script tag with it, and no clip of that page would get its buttons.
 // The video file is served as-is from public/; the poster goes through astro:assets.
 import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
+import { clock, videoSeconds } from '../lib/clip';
 interface Props {
   /** URL of the file under public/, e.g. /media/hero/clip.mp4 */
   src: string;
@@ -16,25 +23,73 @@ interface Props {
   height: number;
   /** what the clip shows; the video carries no sound */
   label: string;
+  /** `play: manual` in the content: no autoplay, the visitor presses Play */
+  manual?: boolean;
+  /** A portrait cut for narrow screens (script swaps the source before it plays); its poster sets the shape */
+  narrowSrc?: string | null;
+  narrowPoster?: ImageMetadata | null;
   id?: string;
   class?: string;
 }
-const { src, poster, posterFormat = 'webp', width, height, label, id, class: cls } = Astro.props;
+const { src, poster, posterFormat = 'webp', width, height, label, manual = false, narrowSrc = null, narrowPoster = null, id, class: cls } = Astro.props;
 const posterUrl = poster ? (await getImage({ src: poster, format: posterFormat, width: Math.min(poster.width, width) })).src : undefined;
+const narrowPosterUrl = narrowSrc && narrowPoster ? (await getImage({ src: narrowPoster, format: posterFormat, width: Math.min(narrowPoster.width, width) })).src : undefined;
+const seconds = videoSeconds(src);
+// Button texts (the script reads them from the data attributes).
+const T = { pause: 'Pause', play: 'Play', enlarge: 'Enlarge the video', close: 'Close', seek: 'Position in the video' };
 ---
-<video id={id} class={cls} src={src} poster={posterUrl} width={width} height={height}
-  muted loop playsinline preload="none" disablepictureinpicture aria-label={label} data-autoplay></video>
+<div class:list={['clip', cls]} data-clip data-manual={manual ? '' : undefined} data-seconds={seconds.toFixed(2)}
+  data-narrow-src={narrowSrc ?? undefined} data-narrow-poster={narrowPosterUrl} data-narrow-seconds={narrowSrc ? videoSeconds(narrowSrc).toFixed(2) : undefined}
+  data-narrow-w={narrowPoster?.width} data-narrow-h={narrowPoster?.height}
+  data-t-pause={T.pause} data-t-play={T.play} data-t-close={T.close}>
+  <video id={id} src={src} poster={posterUrl} width={width} height={height}
+    muted loop playsinline preload="none" disablepictureinpicture controls aria-label={label}></video>
+  <div class="clip-bar">
+    <button type="button" class="clip-btn" data-act="toggle">{T.play}</button>
+    <input type="range" class="clip-seek" data-act="seek" min="0" max={seconds.toFixed(2)} step="any" value="0" aria-label={T.seek} />
+    <span class="clip-time" data-out="time" hidden={seconds <= 15}>0:00 / {clock(seconds)}</span>
+    <button type="button" class="clip-btn clip-icon" data-act="enlarge" aria-label={T.enlarge} title={T.enlarge}>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+    </button>
+  </div>
+</div>
+
+<style is:global>
+  .clip-bar { display: flex; align-items: center; gap: .85rem; margin-top: .5rem; visibility: hidden; }
+  [data-clip][data-on] > .clip-bar, .clip-dialog .clip-bar { visibility: visible; }
+  @media (scripting: none) { .clip-bar { display: none; } }
+  /* The browser's own bar is for visitors without scripting. With scripting it stays away while the page loads,
+     and comes back only if the script has not taken over after six seconds (a file that did not arrive). */
+  @media (scripting: enabled) { [data-clip] > video::-webkit-media-controls { animation: clip-native 1ms 6s both; } }
+  @keyframes clip-native { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
+  [data-clip][data-on] > video { cursor: pointer; }
+  .clip-btn { flex: none; font: inherit; font-size: .875rem; font-weight: 600; font-variation-settings: 'wdth' 90; line-height: 1.2; color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 999px; min-width: 4.4rem; min-height: 36px; padding: 0 .9rem; cursor: pointer; }
+  .clip-btn:hover { border-color: var(--ink); }
+  .clip-icon { min-width: 0; width: 36px; padding: 0; display: grid; place-items: center; }
+  .clip-icon svg { width: 17px; height: 17px; }
+  .clip-seek { flex: 1 1 0; min-width: 0; appearance: none; display: block; height: 36px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; --at: 0%; }
+  .clip-seek::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--at), var(--rule) var(--at)); }
+  .clip-seek::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--at), var(--rule) var(--at)); }
+  .clip-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%; background: var(--ink); border: 0; }
+  .clip-seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 0; }
+  .clip-time { flex: none; font-size: .875rem; line-height: 1; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; }
+  @media (max-width: 40rem), (pointer: coarse) {
+    .clip-btn, .clip-seek { min-height: 44px; }
+    .clip-icon { width: 44px; }
+    .clip-icon svg { width: 20px; height: 20px; }
+    .clip-seek::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8.5px; }
+    .clip-seek::-moz-range-thumb { width: 20px; height: 20px; }
+  }
+  /* The enlarged clip: as large as the window allows (--ar is the clip's width / height), its bar below it. */
+  .clip-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); background: var(--bg); overflow: hidden; }
+  .clip-dialog::backdrop { background: none; }
+  .clip-big { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw - clamp(1.5rem, 6vw, 5rem), (100dvh - 6.5rem) * var(--ar, 1.7778)); min-width: min(100vw - 1.5rem, 19rem); }
+  .clip-big video { display: block; width: 100%; height: auto; aspect-ratio: var(--ar, 1.7778); background: var(--surface); border-radius: 8px; cursor: pointer; }
+  .clip-dialog .clip-seek { touch-action: none; }
+  /* a wide clip on an upright phone lies on its side and fills the screen */
+  .clip-dialog.is-turned .clip-big { width: min(100dvh - 1.5rem, (100vw - 4.5rem) * var(--ar, 1.7778)); min-width: 0; transform: translate(-50%, -50%) rotate(90deg); }
+</style>
 
 <script>
-  import { onPageLoad } from '../scripts/lifecycle';
-  const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  onPageLoad(() => {
-    if (reduce()) return;
-    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-      const v = e.target as HTMLVideoElement;
-      if (e.isIntersecting) v.play().catch(() => {}); else v.pause();
-    }), { threshold: 0.25 });
-    document.querySelectorAll<HTMLVideoElement>('video[data-autoplay]').forEach((v) => io.observe(v));
-    document.addEventListener('astro:before-swap', () => io.disconnect(), { once: true });
-  });
+  import '../scripts/clips';
 </script>

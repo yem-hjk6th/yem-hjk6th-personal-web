@@ -5,8 +5,8 @@ Personal website of Ye Ma, built with Astro and published with GitHub Pages at
 
 | Path | What it is |
 | --- | --- |
-| `/` | Homepage: name (click it to open a floating window), the two audience headlines, a pixel-art story animation, projects filterable by audience, about, publications, contact |
-| `/projects/<slug>/` | One page per entry in `content/projects.yaml` |
+| `/` | Homepage: name (click it to open a floating window), a line-drawing animation of a robot cell, the two audience headlines, projects filterable by audience (list or cards), about, publications, contact |
+| `/projects/<slug>/` | One page per entry in `content/projects.yaml`, most of them with live 3D figures (see below) |
 
 The homepage was chosen from three drafts (see [`docs/design-notes.md`](docs/design-notes.md)).
 
@@ -24,8 +24,30 @@ syntax error. Each project carries a short `meta` (`place`, `role`) for the
 listing's metadata line, and may link papers with
 `publications: [<id>]`, using the `id` of an entry in `publications.yaml`.
 
-The hero scene is procedural three.js code (`src/scenes/`). No stock images or
-third-party models are used.
+The hero and the figures are drawn by code. No stock images are used. One figure
+contains geometry of a third party: the KUKA KR 120 on the systems page (see
+the license table).
+
+## Live figures
+
+A figure is an Astro component (`src/components/<Name>.astro`) with its code in
+`src/scripts/<name>/`: `mount.js` (controls, text, clock), `scene.js` (three.js),
+and the data it needs in `public/media/<slug>/`. `src/scripts/printcell/stage.js`
+gives all of them the same lights, camera and renderer. In `content/projects.yaml`
+a figure stands under the project's `media` (it then opens the page) or in a story
+section; `media.lead_section: <section id>` lifts the figure of a section to the top.
+
+- **Still picture:** the first live picture, one for laptops (`poster`) and one for
+  phones (`narrow_poster`), so nothing jumps when the 3D view takes over. Without
+  WebGL the still or the project's clip stays; without JavaScript the clip is shown.
+- **Loading:** the code loads when the figure comes near the window. A figure draws
+  only while it is in view.
+- **Leaving a page:** three.js keeps a listener on every material and geometry, so none
+  may live at module level longer than the page. `stage.js` gives the graphics contexts
+  back after the page is left. To check: visit all projects twice in one tab; memory and
+  open contexts must not grow.
+- **Card films:** `public/media/cards/<slug>.mp4`, five seconds of the page's own
+  figure; the first picture is the card's thumbnail.
 
 ## Project media
 
@@ -90,6 +112,13 @@ Expected sizes:
 If a listed file is missing, the build still succeeds: the page shows the
 drawing plus a TODO naming the missing path.
 
+## Shared links
+
+Each project's `share` in `content/projects.yaml` is what LinkedIn, Slack, a message or a search result shows for the
+page. `text` says in at most 160 characters what the project is; the build stops if it is longer. Without a `picture`
+the home card's picture is used. Pictures are cut to 1200 x 630 around their middle, the size these services show.
+`src/lib/structured.ts` writes the structured data for search engines from the same files.
+
 ## Theme
 
 Dark only, on pure black. All colours are tokens at the top of
@@ -104,7 +133,10 @@ WCAG AA:
 | `--blue` | `#A3C8FF` | 12.26:1 | links and controls at rest |
 | `--gold` | `#F2C14E` | 12.51:1 | hover, focus, pressed |
 
-## Hero animation
+## Earlier hero animation
+
+The homepage now shows the line drawing in `src/scripts/hero/` (canvas 2D, label in
+`src/components/HeroCanvas.astro`). The pixel story below is kept for reference.
 
 `public/media/hero/rsi_pixel_story.mp4` is a 12 s silent loop of 320 x 180
 pixel art rendered at 1280 x 720 (H.264, about 165 KB), made with
@@ -190,6 +222,7 @@ contact form; contact is the links in `content/profile.yaml`.
 | [GSAP](https://gsap.com) + ScrollTrigger | GSAP Standard "No Charge" License (not MIT, not open source) | See below |
 | [React Bits](https://github.com/DavidHDev/react-bits) components | MIT + Commons Clause | See below |
 | [animate](https://github.com/cth9191/animate) | MIT | Used offline to render the hero video; no code from it ships with the site |
+| KUKA KR 120 meshes from [kroshu/kuka_robot_descriptions](https://github.com/kroshu/kuka_robot_descriptions) | Apache 2.0 | Reduced and repacked in `public/media/system-design/rail/cell.bin`; license text and changes in `LICENSE.txt` beside it |
 | Archivo | SIL Open Font License 1.1 | © 2020 The Archivo Project Authors, via `@fontsource-variable/archivo` |
 | Living Column photo (`src/assets/media/living-column/`) | Not an open licence; used on this site with Ye's approval | Credited on the page as "Photo: CT .lab, University of Virginia, 2025". Do not reuse it elsewhere without asking the lab |
 

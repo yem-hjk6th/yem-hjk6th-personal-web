@@ -20,7 +20,11 @@ export interface Profile {
   affiliation: string;
   location: string;
   headlines: { robotics_cv: string; aec_fabrication: string };
+  /** Films of the home page by audience id: files under public/media, narrow_src for upright phones. */
+  films?: Partial<Record<'robotics-cv' | 'aec-fabrication', { src: string; narrow_src?: string; length: string; title: string }>>;
   bio: string;
+  // Fab lab and shop examples for the About section.
+  shop?: { heading: string; intro: string; items: { machine: string; made: string; link?: string; note?: string }[]; after?: string };
   contact: { email: string; linkedin: string; github: string; orcid: string };
   education: { degree: string; school: string; years: string; detail?: string }[];
 }
@@ -63,6 +67,18 @@ export type AudienceId = (typeof audiences)[number]['id'];
 
 export const audiencesFor = (p: Project): AudienceId[] =>
   audiences.filter((a) => p.tags.some((t) => (a.tags as readonly string[]).includes(t))).map((a) => a.id);
+
+// With an audience chosen, the projects that say most to these readers come first; the others follow in the usual order.
+const first: Record<AudienceId, string[]> = {
+  'robotics-cv': ['vision-guided-pellet-extrusion', 'system-design', 'cs-projects', 'wood-hygroscopic-ml'],
+  'aec-fabrication': ['living-column', 'hsr-station-competitions', 'mycelium-mineral-panels', 'student-work'],
+};
+for (const s of Object.values(first).flat()) if (!projects.some((p) => p.slug === s)) throw new Error(`content.ts: no project ${s}`);
+/** Place of a project in the list of each audience it belongs to. */
+export const placesOf = (p: Project) => Object.fromEntries(audiencesFor(p).map((a) => {
+  const k = first[a].indexOf(p.slug);
+  return [a, k < 0 ? first[a].length + projects.indexOf(p) : k];
+})) as Partial<Record<AudienceId, number>>;
 
 export const tagLabel: Record<string, string> = {
   robotics: 'Robotics',

@@ -1,0 +1,129 @@
+---
+// One logged print, replayed in 3D (`print_cell:` in projects.yaml): the arm moves as its controller logged it, the bead has its
+// measured width, and the photo behind the nozzle is stitched from the camera frames. Code: ../scripts/printcell/ (three.js,
+// loaded when the figure comes near). Files in public/media/<slug>/<folder>/: model.bin, replay.bin, bed.webp, eye.mp4, eye.json.
+// Without WebGL or JavaScript the poster stays. Under prefers-reduced-motion it starts paused and the slider moves it.
+import FigureText from './FigureText.astro';
+import Still from './Still.astro';
+import type { ImageMetadata } from 'astro';
+import type { PrintCellData } from '../lib/media';
+interface Props { data: PrintCellData; poster: ImageMetadata; narrow?: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words } = data;
+---
+<figure class="cell-fig" data-print-cell data-now="cell" data-base={`/media/${data.folder}/`} data-words={JSON.stringify(words)}>
+  <div class="stage" role="group" aria-label={data.label}>
+    <Still poster={poster} narrow={narrow} alt={data.label} loading="eager" media="(max-width: 42.5rem), (min-width: 64rem) and (max-width: 66.4rem)" />
+    <canvas aria-hidden="true"></canvas>
+    <div class="views" data-keys role="group" aria-label={words.views}>
+      <button type="button" data-view="cell" aria-pressed="true">{words.view_cell}</button>
+      <button type="button" data-view="nozzle" aria-pressed="false">{words.view_nozzle}</button>
+      <button type="button" data-view="eye" aria-pressed="false">{words.view_eye}</button>
+    </div>
+    <p class="note plate" data-out="note">{words.note_cell}</p>
+    <button type="button" class="full" data-keys data-act="full" aria-label={words.full} aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path class="in" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" /><path class="out" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" /></svg>
+    </button>
+    <button type="button" class="live" aria-label={words.view_eye}>
+      <video muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+      <span data-out="cam"></span>
+    </button>
+    <dl class="read">
+      <div class="w"><dt>{words.width}</dt><dd data-out="w">–</dd></div>
+      <div><dt>{words.speed}</dt><dd data-out="v">–</dd></div>
+      <div><dt>{words.by}</dt><dd data-out="by">–</dd></div>
+    </dl>
+  </div>
+  <div class="bar" data-keys>
+    <button type="button" data-act="play">{words.pause}</button>
+    <div class="chart">
+      <canvas aria-hidden="true"></canvas>
+      <input type="range" min="0" max="1" step="0.1" value="0" aria-label={words.slider} />
+    </div>
+    <div class="side-ctl"><button type="button" data-act="rate" aria-label={words.rate.replace('%', '8')}>8×</button><span class="clock" data-out="clock"></span></div>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountPrintCell } from '../scripts/printcell/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-print-cell]')].map(mountPrintCell);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .cell-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  [data-now='eye'] .stage > canvas { cursor: ew-resize; }
+  .is-live .stage > canvas { opacity: 1; }
+  .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 34%; pointer-events: none; background: radial-gradient(120% 130% at 12% 108%, rgb(0 0 0 / .9), rgb(0 0 0 / .62) 38%, transparent 72%); }
+  .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 26%; pointer-events: none; background: linear-gradient(rgb(0 0 0 / .72), rgb(0 0 0 / .45) 55%, transparent); }
+  .stage > :is(.views, .full, .live, .read, .note) { z-index: 2; }
+  .note { position: absolute; left: 1.1rem; top: 4.25rem; margin: 0; max-width: 24rem; font-size: .9375rem; line-height: 1.4; color: var(--ink); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+  .views, .full, .live, .read, .bar, .note { visibility: hidden; }
+  .is-live :is(.views, .full, .read, .bar, .note) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .views { position: absolute; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
+  .views button { padding: 0 1rem; }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .full { position: absolute; top: .9rem; right: .9rem; width: 44px; padding: 0; display: grid; place-items: center; }
+  .full svg { width: 20px; height: 20px; }
+  .full .out, .full[aria-pressed='true'] .in { display: none; } .full[aria-pressed='true'] .out { display: inline; }
+  .read { position: absolute; left: 1.1rem; bottom: 1rem; margin: 0; display: flex; gap: 1.75rem; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
+  .read dt { color: var(--muted); font-size: .875rem; line-height: 1.3; }
+  .read dd { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; white-space: nowrap; min-width: 5.2ch; }
+  .read .w dd { color: var(--gold); } .read .w dd:global(.is-old) { color: var(--muted); }
+  .read dd:global(.is-cam) { color: var(--blue); }
+  .read dd:global(.is-old) { color: var(--muted); }
+  .live { position: absolute; right: .9rem; bottom: .9rem; width: clamp(8.5rem, 24%, 13.5rem); padding: 0; border-radius: 8px; overflow: hidden; border-color: rgb(163 200 255 / .55); background: #000; opacity: 0; transition: opacity .4s; }
+  .live video { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+  .live span { position: absolute; left: .55rem; bottom: .3rem; font-size: .8125rem; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000; }
+  .is-live .live:global(.is-on) { visibility: visible; opacity: 1; }
+  .is-live[data-now='eye'] .live { visibility: hidden; opacity: 0; }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; margin-top: 1rem; }
+  .bar button { min-width: 5rem; padding: 0 1.1rem; background: transparent; }
+  .chart { position: relative; height: 7.25rem; }
+  .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .chart input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .chart:focus-within { outline: 3px solid var(--gold); outline-offset: 5px; border-radius: 3px; }
+  .chart:not(:has(:focus-visible)) { outline: none; }
+  .side-ctl { display: grid; justify-items: center; gap: .35rem; }
+  .side-ctl button { min-width: 4rem; }
+  .clock { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  .is-off .bar { display: none; } @media (scripting: none) { .bar { display: none; } }
+  .cell-fig:fullscreen, .cell-fig:global(.is-full) { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #000; padding: 0 1.25rem 1rem; }
+  .cell-fig:global(.is-full) { position: fixed; inset: 0; z-index: 100; }
+  .cell-fig:is(:fullscreen, :global(.is-full)) .stage { aspect-ratio: auto; border-radius: 0; margin-inline: -1.25rem; }
+  .cell-fig:is(:fullscreen, :global(.is-full)) figcaption { display: none; }
+  @container (max-width: 40rem) {
+    .stage { aspect-ratio: 4 / 5; }
+    .views { left: .6rem; top: .6rem; gap: .3rem; }
+    .views button { padding: 0 .8rem; font-size: .875rem; }
+    .full { right: .6rem; top: .6rem; }
+    .note { left: .75rem; top: 3.9rem; font-size: .875rem; max-width: 80%; }
+    .read { left: .75rem; right: .75rem; bottom: .7rem; gap: .5rem 1.1rem; justify-content: space-between; }
+    .read dd { font-size: 1.0625rem; min-width: 0; }
+    .read dt { font-size: .8125rem; }
+    .live { bottom: 4.1rem; right: .75rem; width: 31%; }
+    .live span { font-size: .75rem; left: .4rem; bottom: .2rem; }
+    .stage::after { height: 26%; background: linear-gradient(transparent, rgb(0 0 0 / .8) 60%); }
+    .bar { grid-template-columns: auto 1fr; gap: .75rem 1rem; }
+    .chart { grid-column: 1 / -1; grid-row: 1; height: 7rem; }
+    .side-ctl { display: flex; justify-content: flex-end; align-items: center; gap: .9rem; }
+  }
+  @container (max-width: 22rem) { /* the smallest phones: the three views end before the full screen button, the three readings inside the picture */
+    .views { left: .4rem; gap: .2rem; } .views button { padding: 0 .5rem; font-variation-settings: 'wdth' 78; }
+    .full { right: .4rem; }
+    .read { left: .6rem; right: .6rem; gap: .5rem; } .read dd { font-size: 1rem; }
+  }
+</style>

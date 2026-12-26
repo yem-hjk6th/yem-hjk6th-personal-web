@@ -1,0 +1,58 @@
+---
+// A clip with its words: player, caption, legend, term list, numbered list (see listFields in content.config.ts).
+// A clip with a portrait cut (narrow_src) also carries narrow_legend; Video.astro sets data-narrow on this figure
+// when the portrait file is the one playing, and only then does the narrow legend show (and the wide legend hide).
+import Video from './Video.astro';
+import { inline } from '../lib/media';
+interface Props {
+  v: {
+    url: string | null; poster: any; caption?: string; credit?: string; legend?: string; terms?: { term: string; text: string }[];
+    narrowUrl?: string | null; narrowPoster?: any; narrow_legend?: string;
+    list_intro?: string; list?: string[]; list_style?: 'bullets'; list_after?: string;
+  };
+  title: string;
+  manual?: boolean;
+}
+const { v, title, manual = false } = Astro.props;
+const caption = [v.caption, v.credit].filter(Boolean).join(' ');
+const paras = (t?: string) => (t ? t.split('\n\n') : []);
+const Tag = v.list_style === 'bullets' ? 'ul' : 'ol';
+---
+<figure class="video clipfig">
+  <Video src={v.url!} poster={v.poster} width={v.poster?.width ?? 1280} height={v.poster?.height ?? 720}
+    label={v.caption ?? `Video for ${title}`} manual={manual} narrowSrc={v.narrowUrl} narrowPoster={v.narrowPoster} />
+  {v.narrow_legend && <div class="legend legend-narrow">{paras(v.narrow_legend).map((t) => <p set:html={inline(t)} />)}</div>}
+  {caption && <figcaption>{caption}</figcaption>}
+  {v.legend && <div class="legend legend-wide">{paras(v.legend).map((t) => <p set:html={inline(t)} />)}</div>}
+  {v.terms && (
+    <dl class="terms">
+      {v.terms.map((x) => <><dt>{x.term}</dt><dd>{x.text}</dd></>)}
+    </dl>
+  )}
+  {v.list_intro && <p class="list-intro" set:html={inline(v.list_intro)} />}
+  {v.list && <Tag class="steps">{v.list.map((t) => <li set:html={inline(t)} />)}</Tag>}
+  {v.list_after && <p class="list-after" set:html={inline(v.list_after)} />}
+</figure>
+<style>
+  .clipfig { margin: 0; }
+  .clipfig :global(video) { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--surface); }
+  .clipfig figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; }
+  .legend, .list-intro, .list-after { margin: .6rem 0 0; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  .legend p { margin: 0; }
+  .legend p + p { margin-top: .5rem; }
+  .legend-narrow { display: none; margin-top: .6rem; }
+  .clipfig[data-narrow] .legend-narrow { display: block; }
+  .clipfig[data-narrow] .legend-wide { display: none; }
+  .terms { margin: .6rem 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; max-width: 66ch; font-size: .9375rem; }
+  .terms dt { color: var(--ink); font-weight: 650; }
+  .terms dd { margin: 0; color: var(--muted); }
+  .steps { margin: .6rem 0 0; padding-left: 1.4rem; max-width: 66ch; font-size: .9375rem; }
+  .steps :global(li) { margin: .2rem 0; padding-left: .2rem; }
+  .steps :global(strong) { color: var(--ink); }
+  /* The step that a clip shows (scripts/clip-steps.ts), on phones and tablets: there the number in the clip itself is too small to read. */
+  @media (pointer: coarse), (max-width: 40rem) {
+    .steps li { transition: color .3s; }
+    .steps:has([aria-current]) li:not([aria-current]) { color: color-mix(in srgb, var(--bg), var(--ink) 55%); }
+    .steps [aria-current]::marker { font-weight: 700; }
+  }
+</style>

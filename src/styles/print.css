@@ -1,0 +1,53 @@
+/* Paper. People print a project page or save it as a PDF to pass it on: dark text on white, the still picture in place of the live view, no controls. */
+@media print {
+  @page { margin: 13mm 14mm 14mm; }
+  :root:root { --bg: #ffffff; --ink: #000000; --muted: #333333; --blue: #0a4a94; --gold: #6f4e00; --rule: #b5b5b5; --surface: #f3f3f3; color-scheme: light; }
+  html, body { background: #ffffff !important; }
+  body { font-size: 10.5pt; line-height: 1.45; }
+  *, *::before, *::after { text-shadow: none !important; box-shadow: none !important; animation: none !important; transition: none !important; }
+
+  /* what only works on a screen */
+  nav, button:not(.name-btn), input, canvas, dialog, .hero-art, .hero .hero-cap.hero-cap, .bar, .name .sr-only, .home-foot, .filters, .views, .filter-status, .clip-bar, .hint, [data-keys], .toc-side, details.toc, .side a[href='/#work'] { display: none !important; }
+
+  /* a live figure becomes its still picture and its words */
+  figure:has(.poster) :not(:has(.poster), .poster, picture, picture *, figcaption, figcaption *, .say, .say *, .about, .about *) { display: none !important; }
+  figure :has(.poster):not(figure) { display: block !important; position: static !important; aspect-ratio: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; visibility: visible !important; opacity: 1 !important; mask: none !important; background: none !important; }
+  figure picture.poster { display: block !important; position: static !important; width: auto !important; height: auto !important; visibility: visible !important; opacity: 1 !important; mask: none !important; transform: none !important; }
+  figure img.poster, figure .poster img { display: block !important; position: static !important; width: auto !important; max-width: 100% !important; height: auto !important; max-height: 76mm !important; margin: 0 !important; visibility: visible !important; opacity: 1 !important; mask: none !important; transform: none !important; border-radius: 2mm; }
+  .figs img, .lead img { max-height: 76mm !important; width: auto !important; max-width: 100% !important; height: auto !important; }
+
+  figure *::before, figure *::after { content: none !important; }
+  details.about:not([open]) { display: none !important; } /* a folded text cannot be opened on paper */
+
+  /* page breaks */
+  .content section { display: block !important; } /* a heading stays with its text only in plain blocks, not in grid rows */
+  .content section > * { margin-block: 0 .75rem !important; }
+  .content section > h2 { margin-bottom: .3rem !important; }
+  h1, h2, h3, .group-label { break-after: avoid; }
+  footer.end { break-inside: avoid; break-before: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  figure, .layers > li, .layers article, .cv li, .cv dd, .pub-list li, .contact-list { break-inside: avoid !important; }
+  .content section:not(.story, :has(figure)), .story:not(:has(figure, li)) { break-inside: avoid; } /* a short section stays with its heading */
+  figure:has(> ol.steps) { break-inside: auto !important; } /* a clip with a long list may run on */
+  figure:has(> ol.steps) > :not(ol) { break-after: avoid; }
+
+  /* one column, no fixed or sticky parts, no space kept for the screen */
+  .project, .side, .side-inner, .content, .lead, .hero, .hero-text { display: block !important; position: static !important; min-height: 0 !important; max-height: none !important; height: auto !important; overflow: visible !important; width: auto !important; max-width: none !important; margin-inline: 0 !important; padding-block: 0 !important; }
+  .side { margin-bottom: 1rem !important; }
+  section { margin-block: 1.1rem !important; padding-block: 0 !important; }
+  main { padding-block: 0 !important; margin-block: 0 !important; }
+  figure video { display: block !important; position: static !important; width: auto !important; max-width: 100% !important; height: 70mm !important; opacity: 1 !important; border-radius: 2mm; }
+  .lead > figure, .lead > figure > a, .lead picture { aspect-ratio: auto !important; height: auto !important; min-height: 0 !important; }
+  .hero .name, .hero .name :not(.sr-only) { position: static !important; transform: none !important; font-size: 25pt !important; line-height: 1.1 !important; }
+  .hero-text > * { display: block !important; margin: 0 0 .3rem !important; }
+  .work, .about-grid { display: block !important; overflow: visible !important; }
+  .strand-stage { display: none !important; }
+  .layers, .layer, .layer .v3-spot { min-height: 0 !important; overflow: visible !important; }
+  .layers, .layer, .layer > *, .layer .v3-spot { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: none !important; }
+  .layer-link { width: 100% !important; grid-template-columns: 30mm minmax(0, 1fr) !important; gap: 5mm !important; padding: 1.6mm 0 !important; }
+  .layer-main, .layer-problem, .bio .bio-reveal-text { max-width: none !important; }
+  .bio .bio-reveal-text { font-size: 10.5pt !important; }
+  a[data-film] { display: none !important; }
+  .print-url { display: block !important; margin-top: .8rem !important; font-weight: 600; color: var(--blue); }
+  a { text-decoration-color: #9db4d0; }
+}

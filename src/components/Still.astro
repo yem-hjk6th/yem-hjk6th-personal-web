@@ -1,0 +1,14 @@
+---
+// The still picture of a live figure: its first live frame, one for the laptop and one for the phone, so that nothing jumps when the 3D view takes over.
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+interface Props { poster: ImageMetadata; narrow?: ImageMetadata; alt: string; loading?: 'eager' | 'lazy'; media?: string; sizes?: string } // media: the window sizes that take the narrow one
+const { poster, narrow, alt, loading = 'lazy', media = '(max-width: 42.5rem), (min-width: 64rem) and (max-width: 69.4rem)', sizes = '(min-width: 64rem) 48rem, 100vw' } = Astro.props;
+const at = async (src: ImageMetadata, width: number) => (await getImage({ src, width: Math.min(width, src.width), format: 'webp', quality: 82 })).src;
+const set = async (src: ImageMetadata, widths: number[]) => (await Promise.all([...new Set(widths.map((w) => Math.min(w, src.width)))].map(async (w) => `${await at(src, w)} ${w}w`))).join(', ');
+const wide = await set(poster, [640, 1024, 1600]), slim = narrow && (await set(narrow, [480, 800, 1080])), first = await at(poster, 1024);
+---
+<picture>
+  {slim && <source media={media} srcset={slim} sizes="100vw" width={narrow!.width} height={narrow!.height} />}
+  <img class="poster" src={first} srcset={wide} sizes={sizes} width={poster.width} height={poster.height} alt={alt} loading={loading} decoding="async" fetchpriority={loading === 'eager' ? 'high' : undefined} />
+</picture>

@@ -4,7 +4,7 @@
 // mark the few spots where the scan departs from the plan. When a shell is done the sensor uploads its scan, a small
 // window compares the model (grey solid) with the scan (blue) as a deviation chart (white) and a correction (gold), the
 // correction travels to a chip on the robot ("received"), and the carriage moves one bay: finished shells recede into
-// a colonnade and the loop has no reset (Ye, 2026-11-22 21:15: callout, pop-up, data visualisation, message, no seam).
+// a colonnade and the loop has no reset (callout, pop-up, data visualisation, message, no seam).
 // Geometry is procedural (no robot meshes, no measured data). World units are millimetres, Z up.
 import { TAU, clamp, lerp, seg, smooth, E, RNG, Camera, fitCamera, hull, glow, rgba, COL } from './v3d.js';
 
@@ -270,7 +270,7 @@ export function render(g, t, L) {
   // arm links and joints
   const n = A.n;
   const jA = (P, r, hw) => [[P[0] - n[0] * hw, P[1] - n[1] * hw, P[2]], [P[0] + n[0] * hw, P[1] + n[1] * hw, P[2]], r];
-  // Arm order, decided per joint from the 3D geometry (Ye 2026-11-22, v3 -> v4). Each link meets its joint housing at the
+  // Arm order, decided per joint from the 3D geometry (v3 -> v4). Each link meets its joint housing at the
   // housing's curved surface (the link axis runs through the joint centre, perpendicular to the housing axis). Where that exit
   // patch faces the camera, the link stands in front of the housing; where it faces away, the housing covers the link end.
   // Every link is first drawn whole (the behind version, under the housing); then, after the housing body, the stretch of the
@@ -320,7 +320,7 @@ export function render(g, t, L) {
   const cur = shells[shells.length - 1];
   const sV = t < TP ? sNow : N + (t - TP) * 2.4;
   drawShell(g, cur, sNow, w, 'back', sV);
-  // the truss is in front of the arm, but drawn at full strength across the arm it reads as a collision (Ye 2026-11-22):
+  // the truss is in front of the arm, but drawn at full strength across the arm it reads as a collision:
   // draw it behind, let the arm's black fills cover it, then show it again over the arm at low alpha (a ghost that follows the arm)
   drawTruss(g, xc, w, gx0, gx1, gk);
   drawArm();

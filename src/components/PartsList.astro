@@ -1,0 +1,26 @@
+---
+// The legend of a drawing as a text list, closed at first: "All 41 parts by name" (ParallelBay, StoryFigure). `buttons`: each name shows its part in
+// the figure above (data-part = its number in the list).
+interface Props { title: string; first?: string; parts: [code: string, name: string][]; buttons?: boolean }
+const { title, first, parts, buttons } = Astro.props;
+---
+<details>
+  <summary>{title}</summary>
+  {first && <p>{first}</p>}
+  <ul>{parts.map(([code, name], i) => <li>{buttons ? <button type="button" data-part={i + 1}><b>{code}</b> {name}</button> : <span><b>{code}</b> {name}</span>}</li>)}</ul>
+</details>
+<style>
+  details { margin-top: .6rem; }
+  summary { cursor: pointer; width: fit-content; min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: .9375rem; }
+  summary::before { content: '+'; width: 1.2rem; color: var(--muted); }
+  [open] > summary::before { content: '–'; }
+  p { margin: .2rem 0 .5rem; max-width: 66ch; font-size: .9375rem; line-height: 1.5; }
+  ul { margin: .2rem 0 0; padding: 0; list-style: none; columns: 3 14rem; column-gap: 1.4rem; font-size: .9375rem; line-height: 1.35; }
+  li { break-inside: avoid; margin: 0; }
+  li > * { font: inherit; display: grid; grid-template-columns: 1.7rem 1fr; gap: .2rem; width: 100%; text-align: left; padding: .28rem 0; border: 0; background: none; color: var(--ink); }
+  li > span { grid-template-columns: 2.1rem 1fr; } /* letter and number */
+  button { cursor: pointer; }
+  b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+  button:is(:hover, :focus-visible) b { color: var(--gold); }
+  @media (pointer: coarse) { button { min-height: 44px; align-items: center; } }
+</style>

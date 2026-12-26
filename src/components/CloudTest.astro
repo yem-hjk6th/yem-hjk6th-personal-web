@@ -1,0 +1,168 @@
+---
+// Test shapes with points missing and what five networks answer (`cloud_test:` in projects.yaml). The shapes, the removed points and
+// the answers are stored results (public/media/cs-projects/cloud_test.json, written by the export script); nothing is computed on the page.
+// Code: ../scripts/cloudtest/ (three.js, loaded when the figure comes near). The slot holds a clip for visitors without JavaScript or WebGL.
+import FigureText from './FigureText.astro';
+import { getImage, Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { CloudTestData } from '../lib/media';
+interface Props { data: CloudTestData; poster: ImageMetadata; narrow: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+const { words } = data;
+const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', quality: 82 });
+---
+<figure class="cloud-fig" data-cloud data-src={data.data} data-words={JSON.stringify(words)}>
+  <div class="live3d">
+    <div class="bench">
+      <div class="top">
+        <div class="view">
+          <div class="stage" role="group" aria-label={data.label}>
+            <picture>
+              <source media="(max-width: 40rem)" srcset={portrait.src} />
+              <Image src={poster} alt={data.label} widths={[1024, 1600]} sizes="(min-width: 64rem) 60rem, 100vw" loading="eager" class="poster" />
+            </picture>
+            <canvas aria-hidden="true"></canvas>
+          </div>
+          <div class="answer">
+            <p class="left" data-out="left">&nbsp;</p>
+            <p class="says">{words.says}</p>
+            <p class="name" data-out="answer">–</p>
+            <p class="verdict" data-out="verdict">&nbsp;</p>
+          </div>
+          <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
+        </div>
+        <div class="kinds" data-keys role="group" aria-label={words.kinds_label}>
+          {Object.entries(words.kinds).map(([k, v]) => <button type="button" data-kind={k} aria-pressed="false">{v.name}</button>)}
+        </div>
+        <div class="stats">
+          <ol class="bars" aria-label={words.confidence}>{[0, 1, 2].map(() => <li><span class="n">–</span><span class="p">–</span></li>)}</ol>
+          <dl><dt data-out="class-name">–</dt><dd data-out="class">–</dd><dt>{words.all}</dt><dd data-out="all">–</dd></dl>
+        </div>
+      </div>
+      <p class="note" data-out="note">&nbsp;</p>
+      <div class="objects" data-keys role="group" aria-label={words.objects}>
+        {Object.keys(words.plural).map((n) => <button type="button" data-object aria-pressed="false"><canvas width="176" height="136"></canvas><span>{n}</span></button>)}
+      </div>
+      <div class="bar" data-keys>
+        <div class="chart"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="5" step="1" value="5" aria-label={words.slider} /></div>
+        <div class="nets" role="group" aria-label={words.nets_label}>
+          {words.nets.map((n, i) => <button type="button" data-net={i} aria-pressed="false"><span>{n}</span><b>–</b></button>)}
+        </div>
+      </div>
+      <p class="read" data-out="read" aria-live="polite"></p>
+    </div>
+    <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  </div>
+  <div class="clip"><slot /></div>
+  <noscript><style is:inline>.cloud-fig .live3d { display: none; } .cloud-fig .clip { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountCloud } from '../scripts/cloudtest/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-cloud]')].map(mountCloud);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .cloud-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .clip { display: none; }
+  .is-still .live3d { display: none; }
+  .is-still .clip { display: block; }
+  .top, .view { position: relative; }
+  .stage { --side: 1; position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-ready .stage > canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .6s; } /* it leaves only when the live picture stands on it */
+  .kinds, .answer, .stats, .play, .objects, .note, .bar { visibility: hidden; }
+  .is-live :is(.kinds, .answer, .stats, .play, .objects, .note, .bar) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .play { position: absolute; top: .9rem; right: .9rem; min-width: 5rem; padding: 0 1.1rem; }
+  .kinds { position: absolute; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
+  .kinds button { padding: 0 1rem; }
+  .kinds button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .answer, .stats { position: absolute; left: 1.1rem; width: 15.5rem; pointer-events: none; text-shadow: 0 0 10px #000, 0 0 3px #000; transition: opacity .3s; }
+  .answer { top: 5rem; }
+  .stats { top: 13rem; }
+  .answer p { margin: 0; white-space: nowrap; transition: opacity .3s, transform .3s; }
+  .is-wait :is(.name, .verdict), .stats.is-wait { opacity: 0; }
+  .answer.is-wait .name { transform: translateY(4px); }
+  .left { color: var(--gold); font-size: .9375rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  .says { color: var(--muted); font-size: .9375rem; line-height: 1.4; }
+  .answer .says { margin-top: .5rem; }
+  .answer .name { font-size: 2.375rem; font-weight: 700; line-height: 1.12; letter-spacing: -.01em; font-variation-settings: 'wdth' 92; }
+  .verdict { font-size: .9375rem; line-height: 1.4; }
+  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .bars li { display: grid; grid-template-columns: 1fr auto; column-gap: .75rem; font-size: .9375rem; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bars li::after { content: ''; grid-column: 1 / -1; height: 4px; margin-top: .22rem; border-radius: 2px; background: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat, rgb(242 242 242 / .16); transition: background-size .5s; }
+  .bars .is-first { color: var(--ink); }
+  .stats dl { margin: 1rem 0 0; display: grid; grid-template-columns: 1fr auto; gap: .1rem .75rem; font-size: .9375rem; line-height: 1.45; }
+  .stats dt { color: var(--muted); }
+  .stats dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .note { margin: .8rem 0 0; font-size: .9375rem; line-height: 1.45; min-height: 1.45em; }
+  .objects { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .4rem; margin-top: .7rem; }
+  .objects button { display: grid; justify-items: center; align-content: center; gap: .1rem; padding: .35rem .2rem .45rem; border-radius: 10px; background: transparent; color: var(--muted); }
+  .objects button[aria-pressed='true'] { border-color: var(--ink); background: rgb(242 242 242 / .1); color: var(--ink); }
+  .objects canvas { width: 100%; max-width: 4.6rem; height: auto; }
+  .objects span { font-size: .875rem; line-height: 1.2; }
+  .bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17.5rem); gap: 1.5rem; align-items: center; margin-top: 1rem; }
+  .chart { position: relative; height: 11.5rem; cursor: ew-resize; touch-action: pan-y; }
+  .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .chart input { position: absolute; inset: auto 0 0 0; height: 2.6rem; margin: 0; opacity: 0; pointer-events: none; }
+  .chart:focus-within { outline: 3px solid var(--gold); outline-offset: 5px; border-radius: 3px; }
+  .chart:not(:has(:focus-visible)) { outline: none; }
+  .nets { display: grid; gap: .2rem; }
+  .nets button { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 34px; padding: 0 .85rem; border-color: transparent; background: transparent; color: var(--muted); text-align: left; line-height: 1.2; }
+  .nets b { font-variant-numeric: tabular-nums; }
+  .nets button[aria-pressed='true'] { border-color: var(--ink); color: var(--ink); }
+  .nets button:hover { border-color: var(--rule); color: var(--ink); }
+  .read { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  figcaption { margin-top: 1rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  @media (pointer: coarse) { .nets button { min-height: 40px; } }
+  /* narrow: the picture with the answer stays at the top of the screen while the controls pass below it */
+  @container (max-width: 52rem) {
+    .bench { display: flex; flex-direction: column; }
+    .top { display: contents; }
+    .view { position: sticky; top: 0; z-index: 2; background: #000; }
+    .stage { border-radius: 0; }
+    .answer { top: 1rem; }
+    .kinds { position: static; margin-top: .8rem; gap: .35rem; }
+    .kinds button { background: transparent; }
+    .stats { position: static; order: 5; width: auto; margin-top: 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.75rem; align-items: center; }
+    .stats dl { margin: 0; }
+    .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem); }
+    .kinds button, .objects button, .nets button, .chart input { scroll-margin-top: 27rem; }
+  }
+  @container (max-width: 36rem) {
+    .stage { --side: 0; aspect-ratio: 358 / 306; }
+    .answer { left: 0; right: 0; top: .5rem; width: auto; display: grid; grid-template-columns: 1fr auto; column-gap: .75rem; }
+    .left { grid-area: 1 / 2; }
+    .answer .says { grid-area: 1 / 1; margin: 0; }
+    .answer .name { grid-column: 1 / -1; font-size: 1.75rem; }
+    .answer .verdict { grid-column: 1 / -1; }
+    .play { top: 2.1rem; right: 0; }
+    .kinds { display: grid; grid-template-columns: repeat(4, auto); }
+    .kinds button { padding: 0 .3rem; font-size: .875rem; font-variation-settings: 'wdth' 86; white-space: nowrap; }
+    .note { min-height: 2.9em; }
+    .objects { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+    .objects button { padding: .2rem .2rem .35rem; }
+    .objects canvas { max-width: 3.6rem; }
+    .bar { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+    .chart { height: 10.5rem; }
+    .nets button { min-height: 44px; }
+    .stats { column-gap: 1.25rem; }
+    .kinds button, .objects button, .nets button, .chart input { scroll-margin-top: 21rem; }
+  }
+  @container (max-width: 20rem) { /* the smallest phones: the line above the answer stays inside the picture */
+    .answer { column-gap: .5rem; }
+    .left, .answer .says { font-variation-settings: 'wdth' 82; }
+    .kinds button { padding: 0 .1rem; font-variation-settings: 'wdth' 80; }
+  }
+  @media (max-height: 34rem) { .view { position: relative !important; } }
+</style>

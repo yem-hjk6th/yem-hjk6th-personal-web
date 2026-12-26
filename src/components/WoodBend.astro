@@ -1,0 +1,192 @@
+---
+// The wood-bending experiment in 3D (`wood_bend:` in projects.yaml): humidity chamber, strips bending in front of the webcam, and the
+// held-out strip beside each model's prediction. Code: ../scripts/woodbend/ (three.js, loaded when the figure comes near).
+// The slot holds the clip shown without JavaScript or WebGL. Under prefers-reduced-motion the figure starts paused.
+import FigureText from './FigureText.astro';
+import { getImage, Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { rasterAsset, type WoodBendData } from '../lib/media';
+import { MEASURED, MODELS, PARTS } from '../scripts/woodbend/data.js';
+interface Props { data: WoodBendData; poster: ImageMetadata; narrow: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+// The stills are the first live picture: one for a wide stage, one for a wide stage under 500 px high (the camera stands further back, scene.js), one for the phone.
+const webp = (src: ImageMetadata, width: number) => getImage({ src, width: Math.min(src.width, width), format: 'webp', quality: 82 });
+const portrait = await webp(narrow, 1080), middle = await webp(rasterAsset(data.middle_poster)!, 1440);
+const { words } = data;
+const steps = Object.entries(words.steps);
+const models = Object.entries(MODELS) as [string, number | null][];
+const fallback = await Astro.slots.render('default'); // the clip: in <noscript>, and in a <template> for browsers without WebGL, so that nobody else loads it
+const share = (r: number) => `${((100 * Math.min(r, 480)) / 480).toFixed(1)}%`;
+---
+<figure class="wood-fig" data-wood-bend data-now="chamber" data-words={JSON.stringify(words)}>
+  <div class="live3d">
+    <div class="view">
+      <div class="stage" role="group" aria-label={data.label}>
+        <picture>
+          <source media="(max-width: 43.4rem), (min-width: 64rem) and (max-width: 66rem)" srcset={portrait.src} />
+          <source media="(max-width: 54.3rem), (min-width: 64rem) and (max-width: 83.3rem)" srcset={middle.src} />
+          <Image src={poster} alt={data.label} widths={[1024, 1696]} sizes="(min-width: 64rem) 60rem, 100vw" loading="eager" class="poster" />
+        </picture>
+        <canvas aria-hidden="true"></canvas>
+        <div class="tags" aria-hidden="true"><svg></svg></div>
+        <div class="views" data-keys role="group" aria-label={words.views}>
+          {steps.map(([k, s], i) => <button type="button" data-step={k} aria-pressed={i === 0 ? 'true' : 'false'}>{s.name}</button>)}
+        </div>
+        <p class="live">{words.eye}</p>
+        <p class="lens" aria-hidden="true"></p>
+        <dl class="read" data-for="chamber"><div class="blue"><dt>{words.humidity}</dt><dd data-out="rh">–</dd></div><div><dt>{words.mist}</dt><dd data-out="mist">–</dd></div></dl>
+        <dl class="read" data-for="bending"><div><dt>{words.time}</dt><dd data-out="time">–</dd></div><div class="blue"><dt>{words.radii}</dt><dd data-out="radii">–</dd></div></dl>
+        <dl class="read" data-for="prediction"><div class="blue"><dt>{words.measured}</dt><dd>{MEASURED} mm</dd></div><div class="gold"><dt data-out="model">–</dt><dd data-out="pred">–</dd></div><div><dt>{words.difference}</dt><dd data-out="diff">–</dd></div></dl>
+      </div>
+      <p class="note plate" data-out="note">{steps[0][1].text}</p>
+    </div>
+    <div class="bar" data-keys>
+      <button type="button" data-act="play">{words.pause}</button>
+      <div class="panels">
+        <div data-panel="chamber">
+          <ol class="key" aria-hidden="true">{PARTS.chamber.map((n) => <li>{words.parts[n]}</li>)}</ol>
+          <div class="chart"><canvas aria-hidden="true"></canvas></div>
+        </div>
+        <div data-panel="bending">
+          <ol class="key" aria-hidden="true">{PARTS.bending.map((n) => <li>{words.parts[n]}</li>)}</ol>
+          <div class="chart"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="3.6" step="0.02" value="0" aria-label={words.slider} /></div>
+        </div>
+        <div class="picks" data-panel="prediction" role="group" aria-label={words.choose}>
+          {models.map(([k, r]) => (
+            <button type="button" data-model={k} aria-pressed="false" aria-label={`${words.models[k]}: ${r === null ? words.none : `${r} mm`}`}>
+              <span>{words.short[k] ?? words.models[k]}</span><span class="mm">{r === null ? words.none : `${r} mm`}</span>
+              <span class="gauge" aria-hidden="true">{r !== null && <i style={`width:${share(r)}`}></i>}<em style={`left:${share(MEASURED)}`}></em></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+    <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  </div>
+  <div class="still"></div>
+  <template set:html={fallback} />
+  <noscript set:html={fallback} />
+</figure>
+<noscript><style is:inline>.wood-fig .live3d { display: none !important; }</style></noscript>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountWoodBend } from '../scripts/woodbend/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-wood-bend]')].map(mountWoodBend);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .wood-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .still, .is-off .live3d { display: none; }
+  .is-off .still { display: block; }
+  .view { position: relative; }
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; transition: opacity 0s .6s; } /* stays until the live picture covers it */
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-live .stage > canvas { opacity: 1; }
+  .is-live .stage :global(.poster) { opacity: 0; }
+  .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 30%; pointer-events: none; background: radial-gradient(110% 130% at 10% 110%, rgb(0 0 0 / .85), rgb(0 0 0 / .5) 38%, transparent 70%); }
+  .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 auto auto 0; width: 62%; height: 44%; pointer-events: none; background: radial-gradient(100% 100% at 0 0, rgb(0 0 0 / .85), rgb(0 0 0 / .55) 45%, transparent 78%); }
+  .stage > :is(.views, .read, .tags, .live, .lens), .note { z-index: 2; }
+  .note, .read { transition: opacity .2s; }
+  .is-turning :is(.note, .read) { opacity: 0; } /* text and numbers wait for the picture they belong to */
+  .note { position: absolute; left: 1.1rem; top: 4.25rem; margin: 0; max-width: 25rem; font-size: .9375rem; line-height: 1.4; color: var(--ink); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+  .views, .read, .bar { visibility: hidden; }
+  .is-live :is(.views, .bar) { visibility: visible; }
+  .is-live[data-now='chamber'] [data-for='chamber'], .is-live[data-now='bending'] [data-for='bending'], .is-live[data-now='prediction'] [data-for='prediction'] { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .views { position: absolute; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
+  .views button { padding: 0 1rem; }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .read { position: absolute; left: 1.1rem; bottom: 1rem; margin: 0; display: flex; gap: 1.75rem; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
+  .read dt { color: var(--muted); font-size: .875rem; line-height: 1.3; white-space: nowrap; }
+  .read dd { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; white-space: nowrap; min-width: 4.2ch; }
+  .read .blue dd { color: var(--blue); }
+  .read .gold dd { color: var(--gold); }
+  .read .gold dt { min-width: 10rem; }
+
+  .live { position: absolute; right: .9rem; bottom: .9rem; box-sizing: border-box; width: clamp(8.5rem, 25%, 17rem); aspect-ratio: 16 / 9; margin: 0; padding: .25rem .5rem; text-align: right; border: 1px solid rgb(163 200 255 / .6); border-radius: 8px; font-size: .8125rem; line-height: 1.3; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000; pointer-events: none; opacity: 0; }
+  .lens { position: absolute; right: 4.3rem; top: .9rem; /* the full-screen button stands to the right of it */ box-sizing: border-box; width: clamp(11rem, 27%, 18rem); aspect-ratio: 4 / 3; margin: 0; border: 1px solid rgb(242 242 242 / .5); border-radius: 8px; pointer-events: none; opacity: 0; } /* detail: the two layers of a strip */
+  .tags { position: absolute; inset: 0; pointer-events: none; }
+  .tags svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .tags :global(polyline) { fill: none; stroke: var(--muted); stroke-width: 1; }
+  .tags :global(circle) { fill: var(--ink); }
+  .tags :global(circle.mark) { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+  .tags :global(polyline.mark) { stroke: rgb(242 242 242 / .75); stroke-width: 1.2; }
+  .tags :global([data-part='measured']:is(polyline)) { stroke: var(--blue); }
+  .tags :global([data-part='predicted']:is(polyline)) { stroke: var(--gold); }
+  .tags :global(span) { position: absolute; left: 0; top: 0; width: max-content; padding: 1px 6px; border-radius: 4px; background: rgb(0 0 0 / .5); font-size: .9375rem; line-height: 1.25; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000, 0 0 2px #000; text-wrap: balance; opacity: 0; }
+  .tags :global(b) { position: absolute; left: 0; top: 0; font-size: 1rem; font-weight: 700; line-height: 1.1; color: var(--blue); white-space: nowrap; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; opacity: 0; }
+  .tags :global(i) { display: none; }
+  .key { display: none; }
+
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: center; margin-top: 1rem; }
+  .bar > button { min-width: 5rem; padding: 0 1.1rem; background: transparent; }
+  .panels { display: grid; min-width: 0; }
+  .panels > * { grid-area: 1 / 1; min-width: 0; visibility: hidden; align-self: center; opacity: 0; transition: opacity .25s; }
+  .is-live[data-now='chamber'] [data-panel='chamber'], .is-live[data-now='bending'] [data-panel='bending'], .is-live[data-now='prediction'] [data-panel='prediction'] { visibility: visible; opacity: 1; }
+  .chart { position: relative; height: 8.25rem; }
+  .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .chart input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .chart:focus-within { outline: 3px solid var(--gold); outline-offset: 5px; border-radius: 3px; }
+  .chart:not(:has(:focus-visible)) { outline: none; }
+  .picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+  .picks button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 0 .4rem; padding: .3rem .7rem .45rem; border-radius: 10px; background: transparent; text-align: left; font-size: .875rem; line-height: 1.3; min-height: 3.75rem; }
+  .picks button[aria-pressed='true'] { border-color: var(--gold); background: rgb(242 193 78 / .13); }
+  .picks button > span:first-child { font-variation-settings: 'wdth' 84; }
+  .picks .mm { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gauge { position: relative; grid-column: 1 / -1; height: 4px; border-radius: 2px; background: #2a2a2a; margin-top: .3rem; }
+  .gauge i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--gold); }
+  .gauge em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--blue); }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+
+  @container (max-width: 60rem) {
+    .note { max-width: 21rem; font-size: .875rem; }
+    .picks span:not(.gauge) { grid-column: 1 / -1; }
+    .picks button { padding-inline: .5rem; font-size: .8125rem; }
+    .picks button > span:first-child { font-variation-settings: 'wdth' 75; white-space: nowrap; }
+  }
+  @container (max-width: 43rem) {
+    .picks button { font-size: .75rem; }
+  }
+  @container (max-width: 40rem) {
+    .stage { aspect-ratio: 4 / 5; }
+    .stage::before { width: 100%; height: 20%; background: linear-gradient(rgb(0 0 0 / .72), transparent); }
+    .stage::after { height: 26%; background: linear-gradient(transparent, rgb(0 0 0 / .8) 60%); }
+    .views { left: .6rem; top: .6rem; gap: .3rem; }
+    .views button { padding: 0 .8rem; font-size: .875rem; }
+    .note { position: static; max-width: none; margin-top: .8rem; font-size: .9375rem; text-shadow: none; background: none; box-shadow: none; min-height: 5.6em; }
+    .read { left: .75rem; right: .75rem; bottom: .7rem; gap: .5rem 1.1rem; justify-content: space-between; }
+    .read dd { font-size: 1.0625rem; min-width: 0; }
+    .read dt { font-size: .8125rem; }
+    .read .gold dt { min-width: 0; }
+    .lens { right: .75rem; top: 4rem; width: 34%; aspect-ratio: 1; }
+    .live { right: .75rem; bottom: 4.2rem; width: 34%; padding: .15rem min(.35rem, 1vw); font-size: .875rem; }
+    .bar { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+    .bar > button { grid-row: 2; justify-self: start; }
+    .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+    .picks button { min-height: 44px; padding-inline: .7rem; font-size: .875rem; }
+    .picks button > span:first-child { font-variation-settings: 'wdth' 84; }
+    .picks span:not(.gauge) { grid-column: auto; }
+    .chart { height: 7.5rem; }
+  }
+  @container (max-width: 21rem) {
+    .views { gap: .2rem; }
+    .views button { padding: 0 .65rem; }
+    .picks button { padding-inline: .5rem; font-size: .8125rem; gap: 0 .25rem; }
+    .picks button > span:first-child { font-variation-settings: 'wdth' 75; }
+    .note { min-height: 7em; }
+  }
+  .is-small .tags :global(span) { width: 22px; height: 22px; max-width: none; padding: 0; overflow: hidden; border-radius: 50%; background: rgb(0 0 0 / .72); border: 1.5px solid var(--ink); display: grid; place-items: center; font-size: 0; }
+  .is-small .tags :global(i) { display: block; font-style: normal; font-size: .875rem; font-weight: 700; line-height: 1; }
+  .is-small .tags :global(b) { font-size: .875rem; }
+  .is-small .key { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem 1rem; margin: 0 0 1rem; padding: 0; list-style: none; counter-reset: k; font-size: .9375rem; line-height: 1.4; }
+  .is-small .key li { counter-increment: k; padding-left: 1.1rem; text-indent: -1.1rem; }
+  .is-small .key li::before { content: counter(k); font-weight: 700; margin-right: .5rem; }
+</style>

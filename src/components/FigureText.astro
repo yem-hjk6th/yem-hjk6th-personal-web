@@ -1,0 +1,31 @@
+---
+// The words under a live figure (`caption` and `legend` in projects.yaml). Short ones are shown as they are. When all together have more than
+// about 60 words, only the caption stays in view and the legend folds into a native <details>, closed at first; it opens without JavaScript too.
+// What keeps a reader from a wrong belief (simulation, schematic, replayed from logs) belongs in the caption, never in the folded part.
+interface Props { caption: string; legend?: string; hint?: string }
+const { legend = '' } = Astro.props;
+// hint: how to use the figure ("Drag to turn the view.", "Move the slider ..."), shown only while it is live. A caption may end with that sentence; it is split off here.
+const [, said, asked] = Astro.props.caption.match(/^(.+?)\s+((?:Drag|Move|Choose) [^.]+\.)$/s) ?? [null, Astro.props.caption, undefined];
+const caption = Astro.props.hint ? Astro.props.caption : said!, hint = Astro.props.hint ?? asked;
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length, rest = legend.split(/\n\s*\n/).filter(Boolean);
+const fold = words(caption) + words(legend) + words(hint ?? '') > 60;
+---
+<p class="say">{caption}{hint && <span class="hint"> {hint}</span>}</p>
+{!fold && rest.map((t) => <p class="say">{t}</p>)}
+{fold && <details class="about"><summary>About this figure</summary>{rest.map((t) => <p>{t}</p>)}</details>}
+
+<style>
+  p { margin: 0; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  .say + .say { margin-top: .5rem; }
+  .hint { visibility: hidden; }
+  :global(:is(.is-live, .is-ready)) .hint { visibility: visible; }
+  :global(:is(.is-off, .is-still)) .hint { display: none; }
+  @media (scripting: none) { .hint { display: none; } }
+  .about { margin-top: .15rem; }
+  summary { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding-right: .5rem; color: var(--muted); font-size: .9375rem; font-weight: 600; font-variation-settings: 'wdth' 90; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: ''; width: .45em; height: .45em; margin: -.1em .1em 0 .15em; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); }
+  .about[open] summary::before { transform: translateY(-.1em) rotate(45deg); }
+  summary:hover { color: var(--ink); }
+  .about p { margin: 0 0 .6rem; }
+</style>

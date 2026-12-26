@@ -1,0 +1,147 @@
+---
+// A paper bellows in 3D (`bellows_fold:` in projects.yaml): it folds from two flat sheets, is compressed and loaded through the
+// measured states of the paper. Code: ../scripts/bellows/ (closed form in fold.js; three.js, loaded when the figure comes near).
+// The slot holds a clip for visitors without JavaScript or WebGL. Under prefers-reduced-motion the figure starts paused.
+import FigureText from './FigureText.astro';
+import { getImage, Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { rasterAsset, type BellowsFoldData } from '../lib/media';
+interface Props { data: BellowsFoldData; poster: ImageMetadata; narrow: ImageMetadata }
+const { data, poster, narrow } = Astro.props;
+// The stills are the first live picture, one for each shape of the stage; the widths below are those at which the figure's container changes shape.
+const webp = (src: ImageMetadata, width: number) => getImage({ src, width: Math.min(src.width, width), format: 'webp', quality: 82 });
+const portrait = await webp(narrow, 1080), middle = await webp(rasterAsset(data.middle_poster)!, 1440);
+const { words, states } = data;
+const names = Object.entries(words.steps), end = states.length - 1, last = states[end]; // the figure opens on the last measured state, the picture of the poster
+const one = (x: number) => (Math.round(x * 10 + 1e-3) / 10).toFixed(1);
+---
+<figure class="bellows-fig is-load" data-bellows data-words={JSON.stringify(words)} data-states={JSON.stringify(states)}>
+  <div class="live3d">
+    <div class="top">
+      <div class="stage" role="group" aria-label={data.label}>
+        <picture>
+          <source media="(max-width: 39.1rem)" srcset={portrait.src} />
+          <source media="(max-width: 51.65rem), (min-width: 64rem) and (max-width: 77.75rem)" srcset={middle.src} />
+          <Image src={poster} alt={data.label} widths={[1024, 1696]} sizes="(min-width: 64rem) 60rem, 100vw" loading="eager" class="poster" />
+        </picture>
+        <canvas aria-hidden="true"></canvas>
+        <div class="tags" aria-hidden="true"><svg></svg></div>
+        <dl class="read">
+          <div class="a"><dt>{words.fold}</dt><dd data-out="fold">{one(last.fold)}°</dd></div>
+          <div><dt>{words.base}</dt><dd data-out="base">{last.base} mm</dd></div>
+          <div class="k"><dt>{words.load_now}</dt><dd data-out="load">{last.load.toFixed(1)} kg</dd></div>
+        </dl>
+      </div>
+      <div class="steps" data-keys role="group" aria-label={words.steps_label}>
+        {names.map(([k, s]) => <button type="button" data-step={k} aria-pressed={k === 'load' ? 'true' : 'false'}>{s.name}</button>)}
+      </div>
+      <p class="now" data-out="note">{words.holds.replace('% ', `${last.load.toFixed(1)}\u00a0`)}</p>
+    </div>
+    <div class="bar" data-keys>
+      <button type="button" data-act="play">{words.pause}</button>
+      <div class="chart">
+        <canvas aria-hidden="true"></canvas>
+        <input type="range" min="0" max="60" step="0.5" value={last.fold} aria-label={words.slider} />
+      </div>
+    </div>
+    <div class="states" data-keys role="group" aria-label={words.states_label}>
+      <dl aria-hidden="true"><dt>{words.fold}</dt><dt>{words.base}</dt><dt>{words.load}</dt></dl>
+      {states.map((s, i) => (
+        <button type="button" data-state={i} aria-pressed={i === end ? 'true' : 'false'}><b>{one(s.fold)}°</b><span>{s.base} mm</span><strong>{s.load.toFixed(1)} kg</strong></button>
+      ))}
+    </div>
+    <figcaption><FigureText caption={data.caption} /></figcaption>
+  </div>
+  <div class="clip"><slot /></div>
+  <noscript><style is:inline>.bellows-fig .live3d { display: none; } .bellows-fig .clip { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountBellows } from '../scripts/bellows/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('[data-bellows]')].map(mountBellows);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .bellows-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .clip { display: none; }
+  .is-still .live3d { display: none; }
+  .is-still .clip { display: block; }
+  .top { position: relative; }
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage > canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; transition: opacity 0s .6s; } /* stays until the live picture covers it */
+  .stage > canvas { opacity: 0; transition: opacity .6s; cursor: grab; touch-action: pan-y pinch-zoom; }
+  .stage > canvas:active { cursor: grabbing; }
+  .is-ready .stage > canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { opacity: 0; }
+  .steps, .now, .read, .tags, .bar, .states { visibility: hidden; }
+  .is-live :is(.steps, .now, .read, .tags, .bar, .states) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button:hover { border-color: var(--ink); }
+  .steps { position: absolute; top: .9rem; left: .9rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+  .steps button { padding: 0 1rem; }
+  .steps button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .now { position: absolute; left: 1.1rem; top: 4.4rem; transition: opacity .16s; margin: 0; width: min(17.5rem, 31cqw); font-size: .9375rem; line-height: 1.45; text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+  .read { position: absolute; left: 1.1rem; bottom: 1rem; margin: 0; display: flex; gap: 1.75rem; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
+  .read dt { color: var(--muted); font-size: .875rem; line-height: 1.3; }
+  .read dd { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; white-space: nowrap; min-width: 4.6ch; }
+  .read .a dd { color: var(--blue); }
+  .read .k dd { color: var(--gold); }
+  .read .k { opacity: 0; transition: opacity .3s; }
+  .is-load .read .k { opacity: 1; }
+  .tags { position: absolute; inset: 0; pointer-events: none; }
+  .tags svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .tags :global(span) { position: absolute; left: 0; top: 0; width: max-content; opacity: 0; font-size: .9375rem; line-height: 1.25; color: var(--ink); text-shadow: 0 0 8px #000, 0 0 4px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+  .tags :global(.angle) { color: var(--blue); font-weight: 700; font-size: 1.0625rem; }
+  .tags :global(.kg) { color: var(--gold); font-weight: 700; font-size: 1.75rem; font-variation-settings: 'wdth' 92; }
+  .tags :global(svg *) { opacity: 0; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .tags :global(.lead-line) { stroke: var(--ink); stroke-width: 1.4; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+  .tags :global(.lead-dot) { fill: var(--ink); stroke: #000; stroke-width: 1.5; }
+  .tags :global(.arc) { stroke: var(--blue); stroke-width: 2.4; }
+  .tags :global(.arc-base) { stroke: var(--blue); stroke-width: 1.6; stroke-dasharray: 4 5; }
+  .tags :global(.dim) { stroke: var(--ink); stroke-width: 1.6; filter: drop-shadow(0 0 1px #000); }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; align-items: center; margin-top: 1rem; }
+  .bar button { min-width: 5rem; padding: 0 1.1rem; background: transparent; }
+  .chart { position: relative; height: 9.25rem; }
+  .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .chart input { position: absolute; inset: 0 auto 0 0; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .chart:focus-within { outline: 3px solid var(--gold); outline-offset: 5px; border-radius: 3px; }
+  .chart:not(:has(:focus-visible)) { outline: none; }
+  .states { display: grid; grid-template-columns: minmax(5rem, auto) repeat(6, minmax(0, 1fr)); gap: .4rem; margin-top: .75rem; align-items: center; }
+  .states dl { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--muted); display: grid; }
+  .states dt { min-height: 1.35rem; display: grid; align-items: center; }
+  .states button { display: grid; justify-items: center; align-content: center; padding: .45rem .25rem; border-radius: 10px; background: transparent; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .states button > * { font-size: .875rem; line-height: 1.35rem; font-weight: 600; }
+  .states b { color: var(--blue); }
+  .states span { color: var(--muted); }
+  .states strong { color: var(--gold); }
+  .states button[aria-pressed='true'] { border-color: var(--ink); background: rgb(242 242 242 / .1); }
+  figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
+  @container (max-width: 47.5rem) {
+    .stage { aspect-ratio: 4 / 3; }
+    .steps, .now { position: static; }
+    .steps { margin-top: .8rem; }
+    .steps { gap: .35rem; }
+    .steps button { padding: 0 .68rem; font-size: .875rem; background: transparent; }
+    .now { width: auto; margin-top: .7rem; min-height: 3em; max-width: 66ch; }
+  }
+  @container (max-width: 36rem) {
+    .stage { aspect-ratio: 1 / 1.02; }
+    .now { min-height: 4.4em; }
+    .read { left: .75rem; right: .75rem; bottom: .7rem; gap: .5rem 1rem; justify-content: space-between; }
+    .read dd { font-size: 1.125rem; min-width: 0; }
+    .read dt { font-size: .8125rem; }
+    .tags :global(.kg) { font-size: 1.375rem; }
+    .bar { grid-template-columns: minmax(0, 1fr); gap: .6rem; margin-top: .6rem; }
+    .chart { grid-row: 1; height: 8.75rem; }
+    .bar button { justify-self: start; }
+    .states { grid-template-columns: repeat(6, minmax(3rem, 1fr)); gap: .25rem; overflow-x: auto; }
+    .states dl { display: none; }
+    .states button { padding: .45rem 0; }
+    .states button > * { font-size: .8125rem; font-variation-settings: 'wdth' 84; white-space: nowrap; }
+  }
+</style>

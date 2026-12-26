@@ -1,0 +1,45 @@
+---
+// The live figure of a story section. It is drawn in its section or, with `media.lead_section` in projects.yaml, in the page's lead slot.
+// One key in the YAML per figure; every figure loads its 3D part only when it comes near, and shows its poster until then.
+import { rasterAsset } from '../lib/media';
+import PointColumns from './PointColumns.astro';
+import ShapeCity from './ShapeCity.astro';
+import WarpNets from './WarpNets.astro';
+import BrainPicture from './BrainPicture.astro';
+import ClipFigure from './ClipFigure.astro';
+import SkylineStation from './SkylineStation.astro';
+import PrintCell from './PrintCell.astro';
+import FourPairs from './FourPairs.astro';
+import FeedLoop from './FeedLoop.astro';
+import ClayBench from './ClayBench.astro';
+import CageFigure from './CageFigure.astro';
+import SectionX from './SectionX.astro';
+import StripStates from './StripStates.astro';
+import ScanFit from './ScanFit.astro';
+import StereoPrint from './StereoPrint.astro';
+import TowerSkin from './TowerSkin.astro';
+import OneLine from './OneLine.astro';
+import LanlingCups from './LanlingCups.astro';
+// The slot holds the section's older clips: some figures take them in for pages without JavaScript.
+interface Props { s: any; slug: string; lead?: boolean }
+const { s, slug, lead = false } = Astro.props;
+const poster = (c: { poster: string }) => { const a = rasterAsset(c.poster); if (!a) throw new Error(`${slug}: poster ${c.poster} is not in the repo`); return a; };
+const narrow = (c: { narrow_poster?: string }) => (c.narrow_poster && rasterAsset(c.narrow_poster)) || undefined; // the first picture on a phone
+---
+{s.point_columns && <PointColumns data={s.point_columns} poster={poster(s.point_columns)} narrow={poster({ poster: s.point_columns.narrow_poster })} />}
+{s.shape_city && <ShapeCity data={s.shape_city} poster={poster(s.shape_city)} narrow={poster({ poster: s.shape_city.narrow_poster })} />}
+{s.warp_nets && <WarpNets data={s.warp_nets} poster={poster(s.warp_nets)} narrow={poster({ poster: s.warp_nets.narrow_poster })} />}
+{s.brain_picture && <BrainPicture data={s.brain_picture} poster={poster(s.brain_picture)} narrow={poster({ poster: s.brain_picture.narrow_poster })} />}
+{s.skyline_station && <SkylineStation data={s.skyline_station} poster={poster(s.skyline_station)} narrow={poster({ poster: s.skyline_station.narrow_poster })} render={poster({ poster: s.skyline_station.render })} loading={lead ? 'eager' : 'lazy'}>{s.videos.map((v: any) => <ClipFigure v={v} title={s.heading} manual />)}</SkylineStation>}
+{s.feed_loop && <FeedLoop data={s.feed_loop} poster={poster(s.feed_loop)} narrow={narrow(s.feed_loop)} />}
+{s.four_pairs && <FourPairs data={s.four_pairs} poster={poster(s.four_pairs)} narrow={narrow(s.four_pairs)}><slot /></FourPairs>}
+{s.section_x && <SectionX data={s.section_x} poster={poster(s.section_x)} narrow={poster({ poster: s.section_x.narrow_poster })} />}
+{s.strip_states && <StripStates data={s.strip_states} poster={poster(s.strip_states)} narrow={poster({ poster: s.strip_states.narrow_poster })} />}
+{s.scan_fit && <ScanFit data={s.scan_fit} poster={poster(s.scan_fit)} narrow={poster({ poster: s.scan_fit.narrow_poster })} />}
+{s.stereo_print && <StereoPrint data={s.stereo_print} poster={poster(s.stereo_print)} narrow={poster({ poster: s.stereo_print.narrow_poster })} />}
+{s.one_line && <OneLine data={s.one_line} poster={poster(s.one_line)} narrow={poster({ poster: s.one_line.narrow_poster })} />}
+{s.tower_skin && <TowerSkin data={s.tower_skin} poster={poster(s.tower_skin)} narrow={poster({ poster: s.tower_skin.narrow_poster })} render={poster({ poster: s.tower_skin.render })} loading={lead ? 'eager' : 'lazy'} />}
+{s.lanling_cups && <LanlingCups data={s.lanling_cups} poster={poster(s.lanling_cups)} narrow={poster({ poster: s.lanling_cups.narrow_poster })} render={poster({ poster: s.lanling_cups.render })} loading={lead ? 'eager' : 'lazy'}>{s.videos.map((v: any) => <ClipFigure v={v} title={s.heading} manual />)}</LanlingCups>}
+{s.cage_fig && <CageFigure data={s.cage_fig} poster={poster(s.cage_fig)} narrow={narrow(s.cage_fig)} />}
+{s.print_cell && <PrintCell data={s.print_cell} poster={poster(s.print_cell)} narrow={narrow(s.print_cell)} />}
+{s.clay_bench && <ClayBench data={s.clay_bench} poster={poster(s.clay_bench)} narrow={narrow(s.clay_bench)} />}
