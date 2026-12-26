@@ -1,13 +1,13 @@
 // The four cages around the same nozzle, the bead on the board and what each camera pair sees. World: mm, z up, board at z = 0.
 // The head keeps its orientation while it follows the path, so the side on which the fresh bead lies changes.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
 import { createStage } from '../printcell/stage.js';
 import { buildArm, material, materials } from '../printcell/arm.js';
 import { smooth } from '../printcell/pack.js';
 import { readCages } from './read.js';
 import { at, LOOP, PAIRS, sees, stations } from './path.js';
 
-const H = 1.06, W = 5.25, NEAR = 12.5, FAR = 24.5, GAP = 46; // bead height and width, the strip that a camera reads behind the nozzle, free stretch in front of the nozzle
+const H = 1.06, W = 5.25, NEAR = 12.5, FAR = 24.5, GAP = 46, FADE = 0.9; // bead height and width, the strip that a camera reads behind the nozzle, free stretch in front of the nozzle; seconds in which the bead of an older version goes
 const AXIS = [2.147, 0.264], TURN = (24 * Math.PI) / 180; // axis of the rings; in the four-pair cage the borescopes sit 24 degrees further round
 // The camera bodies of the head model move into the real cages: circuit board under the four pegs of each frame. Lens centres after the move.
 const SEAT = [[0.003431, -0.01345, -0.000556, 0.999904, 5.069, 0.862, -10.237], [0.001484, 0.002208, 0.000258, 0.999996, 5.514, 0.025, -11.296]].map(([x, y, z, w, a, b, c]) => new Matrix4().makeRotationFromQuaternion(new Quaternion(x, y, z, w)).setPosition(a, b, c));
@@ -33,7 +33,9 @@ const flag = (g, f) => { const p = g.attributes.position, a = new Float32Array(p
 const seat = (g, k) => { const o = g.clone(); o.applyMatrix4(SEAT[k]); return o; };
 const part = (g, keep) => { const p = g.attributes.position, i = g.index.array, out = []; for (let k = 0; k < i.length; k += 3) if (keep(p.getX(i[k]), p.getY(i[k]), p.getZ(i[k]))) out.push(i[k], i[k + 1], i[k + 2]); const o = new BufferGeometry(); for (const n in g.attributes) o.setAttribute(n, g.attributes[n]); o.setIndex(out); return o; };
 
-// ---- bead and the strip that was read, both revealed by the distance travelled
+// ---- bead and the strip that was read, both revealed by the distance travelled (age: mm behind the nozzle)
+// uOld, one per bead of an older version, which stays in its place: [begins, ends, what is left of it 0..1, its strip ends]
+const WAY = `uniform float uS, uLaid; uniform vec4 uOld[3]; float ahead(float age) { return 1. - smoothstep(${(LOOP - GAP - 50).toFixed(1)}, ${(LOOP - GAP).toFixed(1)}, age); }`; // the start of the round goes softly before the nozzle comes back to it
 function track(uniforms) {
   const st = stations(), n = st.length, m = PROFILE.length, pos = [], nor = [], s = [], d = [], idx = [], bp = [], bs = [], bd = [], bv = [], bi = [];
   st.forEach((q, k) => {
@@ -46,16 +48,18 @@ function track(uniforms) {
     if (k) { for (let j = 0; j < m - 1; j++) { const A = (k - 1) * m + j, B = k * m + j; idx.push(A, B, A + 1, A + 1, B, B + 1); } const A = (k - 1) * 2; bi.push(A, A + 2, A + 1, A + 1, A + 2, A + 3); }
   });
   const geo = (o, i) => { const g = new BufferGeometry(); for (const [k, [a, c]] of Object.entries(o)) g.setAttribute(k, new BufferAttribute(new Float32Array(a), c)); g.setIndex(i); return g; };
-  const bead = new MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.32, metalness: 0.06 }); bead.customProgramCacheKey = () => 'cage-bead';
+  const bead = new MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.32, metalness: 0.06, transparent: true }); bead.customProgramCacheKey = () => 'cage-bead';
   bead.onBeforeCompile = (h) => {
     Object.assign(h.uniforms, uniforms); h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float aS; varying float vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS;');
-    h.fragmentShader = h.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vS; uniform float uS, uLaid;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      float age = mod(uS - vS, ${LOOP.toFixed(4)}); if (age > uLaid) discard; totalEmissiveRadiance += diffuseColor.rgb * (.06 + .7 * exp(-age * .05));`);
+    h.fragmentShader = h.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vS; ${WAY}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float age = mod(uS - vS, ${LOOP.toFixed(4)}), there = age < uLaid ? 1. : 0.; for (int i = 0; i < 3; i++) if (age >= uOld[i].x && age < uOld[i].y) there = max(there, uOld[i].z); there *= ahead(age); if (there < .004) discard; diffuseColor.a = there;
+      totalEmissiveRadiance += diffuseColor.rgb * (.06 + .7 * exp(-age * .05));`);
   };
   const band = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms, vertexShader: 'attribute float aS, aV; attribute vec2 aD; varying float vS, vV; varying vec2 vD; void main() { vS = aS; vV = aV; vD = aD; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uS, uLaid; uniform vec2 uP[4]; uniform int uN; varying float vS, vV; varying vec2 vD;
-      void main() { float age = mod(uS - vS, ${LOOP.toFixed(4)}); if (age > uLaid || age < ${NEAR.toFixed(1)}) discard; vec2 d = normalize(vD); float on = 0.; for (int i = 0; i < 4; i++) if (i < uN && dot(d, uP[i]) > .70710) on = 1.; if (on < .5) discard;
-        float r = abs(vV) * 2., w = fwidth(r) * .75, e = 1. - smoothstep(.10, .10 + w * 2., abs(r - 1.)), a = mix(.42 * exp(-max(0., r - 1.) * 3.6) * (1. - smoothstep(1.5, 2., r)), .95, e); gl_FragColor = vec4(mix(vec3(.366, .578, 1.), vec3(.64, .784, 1.), e), a * smoothstep(0., 9., uLaid - age)); }` });
+    fragmentShader: `${WAY} uniform float uRead, uN, uOldN[3]; varying float vS, vV; varying vec2 vD; float covers(float n, vec2 d) { return n < 1.5 ? step(.7071, d.x) : n < 2.5 ? step(.7071, abs(d.x)) : 1.; } // by one, two or four pairs
+      void main() { float age = mod(uS - vS, ${LOOP.toFixed(4)}); if (age < ${NEAR.toFixed(1)}) discard; vec2 d = normalize(vD); float on = covers(uN, d) * smoothstep(0., 9., uRead - age);
+        for (int i = 0; i < 3; i++) if (age > uOld[i].x) on = max(on, covers(uOldN[i], d) * uOld[i].z * smoothstep(0., 9., uOld[i].w - age) * smoothstep(0., 9., age - uOld[i].x)); on *= ahead(age); if (on < .004) discard;
+        float r = abs(vV) * 2., w = fwidth(r) * .75, e = 1. - smoothstep(.10, .10 + w * 2., abs(r - 1.)), a = mix(.42 * exp(-max(0., r - 1.) * 3.6) * (1. - smoothstep(1.5, 2., r)), .95, e); gl_FragColor = vec4(mix(vec3(.366, .578, 1.), vec3(.64, .784, 1.), e), a * on); }` });
   return [new Mesh(geo({ position: [pos, 3], normal: [nor, 3], aS: [s, 1] }, idx), bead), new Mesh(geo({ position: [bp, 3], aS: [bs, 1], aD: [bd, 2], aV: [bv, 1] }, bi), band)];
 }
 
@@ -97,8 +101,8 @@ function fan(o) {
 
 export function createCageScene(canvas, quality, pack, cages) {
   const stage = createStage(canvas, quality), { scene, camera } = stage, G = readCages(cages), rig = new Group(); scene.add(rig);
-  const tr = { uS: { value: 0 }, uLaid: { value: 0 }, uP: { value: [0, 1, 2, 3].map(() => new Vector2()) }, uN: { value: 1 } }, spot = { uAt: { value: new Vector2() } }, floor = board(spot), [bead, band] = track(tr), arcs = ring();
-  scene.add(floor, band, bead); bead.receiveShadow = true; band.renderOrder = 1; arcs.position.z = 0.12 - H; rig.add(arcs);
+  const tr = { uS: { value: 0 }, uLaid: { value: 0 }, uRead: { value: 0 }, uN: { value: 1 }, uOld: { value: [0, 1, 2].map(() => new Vector4()) }, uOldN: { value: new Float32Array(3) } }, old = [], spot = { uAt: { value: new Vector2() } }, floor = board(spot), [bead, band] = track(tr), arcs = ring();
+  scene.add(floor, band, bead); bead.receiveShadow = true; bead.renderOrder = -1; band.renderOrder = 1; arcs.position.z = 0.12 - H; rig.add(arcs);
   const head = buildArm({ ...pack, head: { ...pack.head, parts: pack.head.parts.filter((p) => HEAD.includes(p.name) || /^(cam_bodies|cam_trims|lens_glass|bore_heads|bore_boots)/.test(p.name)) } }).tool; head.removeFromParent(); head.position.set(0, 0, 0); head.quaternion.identity();
   const sensors = [], turning = []; for (const m of [...head.children]) { if (/^(cam_|lens|bore_)/.test(m.name)) { sensors.push(m); m.removeFromParent(); } else if (/^(screw|coupling)/.test(m.name)) turning.push(m); } rig.add(head);
 
@@ -123,18 +127,21 @@ export function createCageScene(canvas, quality, pack, cages) {
 
   const target = new Vector3(0, 0, 46), wide = { target, az: -1.22, el: 0.6, dist: 545, fov: 30, fit: 1.28, reach: 190 };
   const views = [wide, wide, { target: new Vector3(), az: -1.12, el: 0.24, dist: 208, fov: 30, fit: 1.3, reach: 120 }, { ...wide }];
-  let step = 0, from = -1, wipe = 1, glow = 0, time = 0, own = 0, turned = false, placed = false; steps[0].g.visible = true; // turned: the visitor has turned the view in this step
+  let step = 0, from = -1, wipe = 1, glow = 0, time = 0, own = 0, dark = 0, turned = false, placed = false; steps[0].g.visible = true; // dark: bead laid before the lights of this version came on; turned: the visitor has turned the view in this step
   const api = {
-    stage, views, steps, rig, get step() { return step; }, get changing() { return wipe < 1; },
-    show(k, instant) {
-      if (k === step) return; if (!instant && k === 2 && step === 1) steps[2].fans.forEach((f, i) => { f.a = steps[1].fans[i].a; f.dir = steps[1].fans[i].dir; }); /* the same cameras: their light fades */ const was = step, far = (k === 2) !== (step === 2), cut = !instant && !(k === 2 && step === 1); // the close-up opens on the version of the step before it: no cut
+    stage, views, steps, rig, old, get step() { return step; }, get changing() { return wipe < 1; },
+    /** the next version; true: the bead (S: where it ends, laid: its length) now belongs to an older one */
+    show(k, instant, S, laid) {
+      if (k === step) return false; if (!instant && k === 2 && step === 1) steps[2].fans.forEach((f, i) => { f.a = steps[1].fans[i].a; f.dir = steps[1].fans[i].dir; }); /* the same cameras: their light fades */ const was = step, far = (k === 2) !== (step === 2), cut = !instant && !(k === 2 && step === 1); // the close-up opens on the version of the step before it: no cut
+      if (instant) old.length = 0; if (cut) { old.unshift({ end: S, laid: Math.min(laid, LOOP), read: Math.min(laid - dark, LOOP), n: steps[step].pairs.length, a: 1 }); old.length = Math.min(old.length, 3); } if (cut || instant) dark = 0;
       steps.forEach((s, i) => { s.g.visible = i === k || (cut && i === step); s.u.uLo.value = -99; s.u.uHi.value = 999; s.u.uEdge.value = 0; }); steps.forEach((s, i) => { if (i !== k) s.fans.forEach((f) => { f.a = 0; f.g.visible = false; }); }); from = cut ? step : -1; step = k; wipe = cut ? 0 : 1; glow = cut ? 1 : 0;
-      if (far || step === 3 || was === 3) stage.leave(instant ? 0.01 : 1.5); if (far) { stage.user.az = stage.user.el = 0; stage.user.zoom = 1; } own = stage.user.az; turned = false;
+      if (far || step === 3 || was === 3) stage.leave(instant ? 0.01 : 1.5); if (far) { stage.user.az = stage.user.el = 0; stage.user.zoom = 1; } own = stage.user.az; turned = false; return cut;
     },
     /** S: distance travelled, laid: length of bead on the board, t: seconds since the step began */
     frame(dt, { S, laid, t, speed, calm }) {
-      time += dt; const o = at(S), now = steps[step]; rig.position.set(o.x, o.y, H); tr.uS.value = ((S % LOOP) + LOOP) % LOOP; tr.uLaid.value = Math.min(laid, LOOP - GAP);
-      now.pairs.forEach((a, i) => { tr.uP.value[i].set(Math.cos(a), Math.sin(a)); arcs.material.uniforms.uP.value[i].copy(tr.uP.value[i]); }); tr.uN.value = arcs.material.uniforms.uN.value = now.pairs.length;
+      time += dt; const o = at(S), now = steps[step]; rig.position.set(o.x, o.y, H); if (wipe < 0.72) dark = laid; tr.uS.value = ((S % LOOP) + LOOP) % LOOP; tr.uLaid.value = laid; tr.uRead.value = laid - dark;
+      for (let i = 0; i < 3; i++) { const q = old[i], b = q ? S - q.end : 0; if (q) q.a = Math.max(0, q.a - dt / FADE); tr.uOld.value[i].set(b, b + (q?.laid ?? 0), q ? smooth(q.a) : 0, b + (q?.read ?? 0)); tr.uOldN.value[i] = q?.n ?? 1; } while (old.length && !old[old.length - 1].a) old.pop();
+      now.pairs.forEach((a, i) => arcs.material.uniforms.uP.value[i].set(Math.cos(a), Math.sin(a))); tr.uN.value = arcs.material.uniforms.uN.value = now.pairs.length;
       const lead = laid > NEAR + 2 ? sees(now.pairs, o.trail) : -1, still = step === 2 || wipe < 0.72 ? 0 : 1; // no light before the cut has passed the new lenses
       now.fans.forEach((f, i) => { const on = lead === i ? 1 : 0; f.a += ((on ? 1 : 0.16) * still - f.a) * (1 - Math.exp(-dt * 12)); const d = Math.atan2(Math.sin((on ? o.trail : now.pairs[i]) - f.dir), Math.cos((on ? o.trail : now.pairs[i]) - f.dir)); f.dir += d * (1 - Math.exp(-dt * (on ? 26 : 9))); f.set(f.dir, f.a); f.g.visible = f.a > 0.01; arcs.material.uniforms.uOn.value[i] = f.a; now.pu[i].uOn.value = Math.max(0, f.a - 0.16) / 0.84; });
       // change of version: a cut runs down the cage, the new version is above it

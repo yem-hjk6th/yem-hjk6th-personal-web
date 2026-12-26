@@ -2,37 +2,33 @@
 import { at, LOOP } from './path.js';
 import { stand } from '../firstpicture.js';
 
-const SPEED = 82, CHANGE = 1.25, STAY = [2, 2, 0, 3.2], EAR = 8.6; // mm/s; seconds for a change of version; pause after a round; length of the close-up
+const SPEED = 82, CHANGE = 1.25, ROUNDS = 1.5, EAR = 8.6, OUT = 1; // mm/s; seconds for a change of version; rounds with each version; length of the close-up; when the nozzle has left it
 
 export function mountCageFig(fig) {
   const $ = (s) => fig.querySelector(s), all = (s) => [...fig.querySelectorAll(s)], words = JSON.parse(fig.dataset.words), rm = matchMedia('(prefers-reduced-motion: reduce)');
   const ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.scene'), canvas = $('.scene canvas'), play = $('[data-act="play"]'), tabs = all('[data-step]'), texts = all('[data-text]'), dots = all('[data-dot]'), status = $('[data-out="status"]'), tags = all('[data-tag]');
   const first = stand();
-  let scene = null, step = 0, S = 0, laid = 0, v = 0, t = CHANGE, drain = 0, rest = 0, playing = !rm.matches, tour = playing, raf = 0, last = 0, vis = false, begun = false, dead = false, slow = 0, lead = null, ice = false;
+  let scene = null, step = 0, S = 0, laid = 0, v = 0, t = CHANGE, playing = !rm.matches, tour = playing, raf = 0, last = 0, vis = false, begun = false, dead = false, slow = 0, lead = null, ice = false;
 
   async function load() {
     try {
       const [{ createCageScene }, { loadPack }] = await Promise.all([import('./scene.js'), import('../printcell/pack.js')]), [head, cages] = await Promise.all([loadPack(fig.dataset.model, signal), loadPack(fig.dataset.cages, signal)]); if (dead) return;
       const phone = matchMedia('(max-width: 40rem)').matches; scene = createCageScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, head, cages);
       size(); await scene.warm(); if (dead) return scene.dispose(); if (rm.matches) { S = 74; laid = LOOP; } fig.classList.add('is-live'); label(); draw(0); kick();
-      fig.cageFig = { scene, get step() { return step; }, get S() { return S; }, get laid() { return laid; }, get t() { return t; }, show: (k, now) => { tour = false; go(k, now); }, set(o) { tour = false; playing = false; if ('S' in o) S = o.S; if ('laid' in o) laid = o.laid; if ('t' in o) t = o.t; drain = 0; label(); draw(1); }, play() { playing = true; label(); kick(); }, run(s) { ice = true; for (let k = Math.round(s * 60); k > 0; k--) { advance(1 / 60); draw(1 / 60); } } }; // used by the picture tests
+      fig.cageFig = { scene, get step() { return step; }, get S() { return S; }, get laid() { return laid; }, get t() { return t; }, show: (k, now) => { tour = false; go(k, now); }, set(o) { tour = false; playing = false; if ('S' in o) S = o.S; if ('laid' in o) laid = o.laid; if ('t' in o) t = o.t; scene.old.length = 0; label(); draw(1); }, play() { playing = true; label(); kick(); }, run(s) { ice = true; for (let k = Math.round(s * 60); k > 0; k--) { advance(1 / 60); draw(1 / 60); } } }; // used by the picture tests
     } catch (e) { if (!dead) { console.warn('cage figure:', e); fig.classList.add('is-off'); tabs.forEach((b) => (b.tabIndex = -1)); } }
   }
 
-  // ---- clock: change of version, then one round after another; the close-up of the ear stands still
+  // ---- clock: the head prints round after round and does not stop when the version changes; it stands only in the close-up of the ear, where its nozzle is outside the picture
   function advance(dt) {
-    t += dt;
-    if (step === 2) { v = 0; if (tour && t > EAR) go(3); return; }
-    if (drain) { laid = Math.max(0, laid - drain * dt); if (!laid) drain = 0; v = 0; return; } // the old bead runs back into the nozzle
-    if (t < CHANGE) { v = 0; return; }
-    const left = tour ? LOOP - laid : Infinity; if (left <= 0.05) { v = 0; rest += dt; if (rest > STAY[step]) go((step + 1) % 4); return; }
-    v += (Math.min(SPEED, left * 3 + 4) - v) * (1 - Math.exp(-dt * 7)); const d = Math.min(v * dt, left); S += d; laid += d;
+    t += dt; v += ((step === 2 && t > OUT ? 0 : SPEED) - v) * (1 - Math.exp(-dt * 7)); if (v < 0.1) v = 0; S += v * dt; laid += v * dt;
+    if (tour && (step === 2 ? t > EAR : laid >= ROUNDS * LOOP)) go((step + 1) % 4);
   }
   function go(k, now = false) {
     if (k === step) { if (tour) return; if (k === 2) t = 0; label(); return; }
-    const calm = rm.matches && !playing; step = k; t = 0; rest = 0; laid = Math.min(laid, LOOP - 46); if (calm || now) { S = 74; laid = LOOP; t = 99; } else if (k !== 2) drain = Math.max(1, laid) / 0.6;
-    scene.show(k, calm || now); label(); if (calm || now) draw(1); kick();
+    const calm = rm.matches && !playing; step = k; t = 0; if (calm || now) { S = 74; laid = LOOP; t = 99; }
+    if (scene.show(k, calm || now, S, laid)) laid = 0; /* the old bead stays on the board and fades, a new one begins at the nozzle */ label(); if (calm || now) draw(1); kick();
   }
   function label() { play.textContent = playing ? words.pause : words.play; tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === step))); texts.forEach((p, i) => { p.classList.toggle('is-on', i === step); p.setAttribute('aria-hidden', String(i !== step)); }); fig.dataset.now = step; }
   function marks() { // labels of the close-up, and the nozzle on the small map
@@ -41,7 +37,7 @@ export function mountCageFig(fig) {
   }
   function draw(dt) {
     const now = scene.frame(dt, { S, laid, t, speed: v, calm: rm.matches && !playing }); marks();
-    const say = step === 2 || laid < 15 ? '' : rest > 0 ? words.sum.replace('%', $(`[data-step="${step}"] b`).textContent) : now >= 0 ? words.seen : words.blind; if (say !== lead) { lead = say; status.textContent = say; status.classList.toggle('is-seen', now >= 0); status.classList.toggle('is-on', !!say); }
+    const sum = tour && laid >= LOOP, say = step === 2 || laid < 15 || t < CHANGE ? '' : sum ? words.sum.replace('%', $(`[data-step="${step}"] b`).textContent) : now >= 0 ? words.seen : words.blind; if (say !== lead) { lead = say; status.textContent = say; status.classList.toggle('is-seen', sum || now >= 0); status.classList.toggle('is-on', !!say); }
   }
   function frame(now) {
     raf = 0; if (!vis || dead || !scene || ice) { last = 0; return; } const dt = first(last ? Math.min(0.05, (now - last) / 1000) : 0.016); if (last && now - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = now;

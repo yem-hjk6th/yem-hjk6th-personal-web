@@ -270,8 +270,8 @@
               slider: "From the camera alone to the robot's position"
               text: "The camera moves with the nozzle, so its pictures alone do not fit together. The robot's position at each moment and the calibration between robot and camera put every point in its place."
     - id: closed-loop
-      heading: "Sensing and closed loop (in progress)"
-      body: "Trained models read the bead width from the camera images, and the controller adjusts the robot speed from these readings. A reading is used only if the picture looks like the training pictures in brightness, color and sharpness. If no reading passes, the robot keeps its last speed. Two ideas are under study: combining the views of several camera pairs, and starting each model from a pretrained vision network. The work is in progress and unpublished."
+      heading: "Sensing and closed loop"
+      body: "Trained models read the bead width from the camera images, and the controller adjusts the robot speed from these readings. A reading is used only if the picture looks like the training pictures in brightness, color and sharpness. If no reading passes, the robot keeps its last speed. Two ideas are under study: combining the views of several camera pairs, and starting each model from a pretrained vision network. The work is unpublished."
       videos_when: no_scripts
       videos:
         - src: vision-guided-pellet-extrusion/vision_cl_header.mp4
@@ -782,7 +782,7 @@
   story:
     - id: nozzle-tilt
       heading: "Why tilt the nozzle?"
-      body: "The simulated chair print at the top of this page uses flat layers and a nozzle at a fixed angle. Its walls lean up to about 50 degrees from vertical, and there flat layers form steps. Tilting the nozzle with the surface, known as non-planar printing, could smooth them. This is a concept and work in progress."
+      body: "The simulated chair print at the top of this page uses flat layers and a nozzle at a fixed angle. Its walls lean up to about 50 degrees from vertical, and there flat layers form steps. Tilting the nozzle with the surface, known as non-planar printing, could smooth them. This is a concept."
     - id: kr10-toy
       heading: "A first tilt-planning test on the KR 10"
       body: "The test layer is a dome of 301 points. At each point the planner chooses one of ten nozzle tilts between 0 and 45 degrees. The reward counts reachability, distance to the joint limits, wrist singularity and smooth motion, and leaves room for a print-quality term. A dynamic-programming (DP) planner finds the exact optimum. A tabular reinforcement-learning (RL) loop learns the same task from trials, and the exact plan shows how close it gets: within 0.05% in 287 of 288 test runs. With the motion costs alone, both keep the nozzle vertical. A tilt is only worth planning if print quality depends on it, and reinforcement learning becomes useful once that quality can only be measured on prints. That part of the project is still open."
@@ -1005,9 +1005,9 @@
         label: "Interactive 3D model of Xiayan Road Station from above: two long white roofs, each with a wave in the middle, stand on both sides of an elevated railway and leave its tracks open, with low white blocks, planted roofs, a park and a river around them."
         caption: "My 2022 competition design as a 3D model, rebuilt from a clip of the Rhino models. Blue marks the river and the buildings behind the traced lines. Gold marks each addition. Some parts are estimates. Drag to turn the view."
         legend: |-
-          The city blocks, both traced lines, the two screens, the curves of the two roofs and the low blocks with their planted roofs are measured in the frames of the clip and checked against the aerial render. The elevated road, the sports courts and most trees are read from the render.
+          The city blocks, both traced lines, the two screens, the curves of the two roofs and the low blocks with their planted roofs are measured in the frames of the clip and checked against the aerial render. The elevated road, the road bridge near the station, the two footbridges, the deck by the river, the sports courts and most trees are read from the render.
 
-          The rooms behind the glass, the underside of the roofs, the thickness of the slabs, the people, the train and the light are estimates.
+          The rooms behind the glass, the underside of the roofs, the thickness of the slabs and bridges, the second road bridge, the people, the train and the light are estimates.
 
           The clip shows the two lines, the screens beside the tracks and the finished roofs. How the steps soften into the wave in between is drawn for this figure.
         words:

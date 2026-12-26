@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide, Icosa
 import { createStage } from '../printcell/stage.js';
 import { ARCH, AX, BLOCKS, C, clamp, columns, D0, DECK, eyeFaces, fins, grow, lerp, LOW, PLAT, PUT, rect, round, shellFaces, sights, skirtFaces, soft, state, STEPS, TOTAL, X0, X1 } from './model.js';
 import { CITY, GREEN } from './data.js';
-import { ARCS, CLAY, FORM, FORM2, HOLLOW, JOINTS, LAWN, LINES, MARKS, PEOPLE, PIERS, PLAZA, POND, POSTS, RIVER, ROAD2, ROADS, TREES } from './site.js';
+import { ARCS, BRIDGES, CLAY, FOOT, FORM, FORM2, HOLLOW, JOINTS, LAWN, LINES, MARKS, PAVED, PEOPLE, PIERS, PLAZA, POND, POSTS, QUAY, RIVER, ROAD2, ROADS, SAND, TREES } from './site.js';
 import { pose, RENDER, window_ } from './views.js';
 import { clearing } from './clear.js';
 
@@ -70,6 +70,14 @@ export function createStation(canvas, quality) {
   ground.cap([[-1100, -1100], [1100, -1100], [1100, 1100], [-1100, 1100]], -0.3, [0.022, 0.024, 0.026, 0]); ROADS.forEach((p) => ground.cap(ground.ccw(p), -0.15, [0.052, 0.054, 0.058, 0])); ground.cap(ground.ccw(PLAZA), 0, [0.062, 0.064, 0.068, 2]); RIVER.forEach((p) => ground.cap(ground.ccw(p), -0.08, [0.035, 0.057, 0.098, 1]));
   add(geometry(ground, { aTag: [ground.tag, 4] }), patch(matt(), 'ground', pick('uTime', 'uDim', 'uPark'), {
     attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag;', color: 'bool water = vTag.a > .5 && vTag.a < 1.5; diffuseColor.rgb = vTag.rgb * (vTag.a > .5 ? 1. : uDim); if (water) { float w = sin(vF.x * .045 + sin(vF.y * .031) * 1.6 + uTime * .22) * sin(vF.y * .06 - vF.x * .017 + uTime * .16); diffuseColor.rgb *= 1. + .10 * w; } else if (vTag.a > 1.5) { vec3 pave = vec3(.150, .152, .154) * (.94 + .12 * hh(floor(vF.xy / 9.))); diffuseColor.rgb = mix(vTag.rgb, pave, soft((uPark * 1.3 - (vF.x + 285.) / 590.) / .3)); }' }), { cast: false, order: -1 });
+
+  // ---- ways over the river: the road bridges are there from the start, the footbridges and the deck by the water come with the park
+  const span = solid(), way = (s, t) => s.slice(1).forEach(([a, b, c, d, z], i) => { const [e, f, g, h, y] = s[i]; span.quad([e, f, y], [g, h, y], [c, d, z], [a, b, z], t); span.quad([a, b, -0.3], [e, f, -0.3], [e, f, y], [a, b, z], t); span.quad([g, h, -0.3], [c, d, -0.3], [c, d, z], [g, h, y], t); });
+  const strip = (s, u, v, up) => s.map(([a, b, c, d, z]) => [lerp(a, c, u), lerp(b, d, u), lerp(a, c, v), lerp(b, d, v), z + up]); // a part of the width, raised
+  BRIDGES.forEach(({ walk: [a, b], at }) => { const w = at[1][2] - at[1][0], u = a / w, v = 1 - b / w; way(strip(at, u, v, 0), [0.052, 0.054, 0.058, 0]); way(strip(at, 0, u, 0.15), [0.17, 0.172, 0.178, 0]); way(strip(at, v, 1, 0.15), [0.17, 0.172, 0.178, 0]); });
+  FOOT.forEach((s) => way(s, [0.14, 0.14, 0.142, 1])); span.prism(QUAY, -0.3, 0.7, [0.14, 0.14, 0.142, 1]); PAVED.forEach((p) => span.cap(span.ccw(p), 0.82, [0.30, 0.302, 0.305, 1])); span.cap(span.ccw(SAND), 0.82, [0.215, 0.21, 0.2, 1]);
+  const SP = { attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag;', cut: 'float come = uPark * 1.3 - (vF.x + 285.) / 590.; if (vTag.a > .5 && come < 0.) discard;' };
+  add(geometry(span, { aTag: [span.tag, 4] }), patch(matt(), 'span', pick('uPark', 'uDim'), { ...SP, color: 'diffuseColor.rgb = vTag.a > .5 ? mix(uAu, vTag.rgb, soft(come / .22)) : vTag.rgb * uDim;' }), { depth: ['span-d', pick('uPark'), SP], order: -2 });
 
   // ---- the city: every block rises once; those that the line follows turn blue while it reads them
   // A block that stands in the way fades out (clear.js): it leaves the common mesh and is drawn by itself, over everything behind it.

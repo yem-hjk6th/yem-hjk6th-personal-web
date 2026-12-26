@@ -54,7 +54,7 @@ const patch = (m, key, uniforms, vert, frag) => { // [declarations, body]
 export function createTiltScene(canvas, quality, pack, task) {
   const stage = createStage(canvas, quality), { scene, camera } = stage, path = smoothPath(task);
   const arm = buildArm({ ...pack, head: { ...pack.head, parts: pack.head.parts.filter((p) => !HIDE.test(p.name)) } }); scene.add(arm.root); const screw = arm.parts.find((p) => p.name.startsWith('screw') && !p.isInstancedMesh);
-  const uS = { value: 0 }, uGone = { value: 1 }, uNew = { value: 0 }, uTip = { value: new Vector3() }, uAxis = { value: new Vector3(0, 0, 1) }, uPx = { value: new Vector2(1, 1) }, uW = { value: 1.5 }, uA = { value: 1 }, uRay = { value: 2 };
+  const uS = { value: 0 }, uTip = { value: new Vector3() }, uAxis = { value: new Vector3(0, 0, 1) }, uPx = { value: new Vector2(1, 1) }, uW = { value: 1.5 }, uA = { value: 1 }, uRay = { value: 2 };
 
   scene.add(new HemisphereLight(0x000000, 0x8f97a8, 1.1)); // light from the table on the underside of the head
   // board on a dark table, light pool as in the print cell
@@ -68,22 +68,21 @@ export function createTiltScene(canvas, quality, pack, task) {
     `float rd, top = step(.35, vN0.z), shade = top > .5 ? rib(vP.x, 5.25, rd) : rib(vP.z - ${(PART.board).toFixed(2)}, 1.06, rd); { vec3 along = normalize(mat3(viewMatrix) * (top > .5 ? vec3(1., 0., 0.) : vec3(0., 0., 1.))); normal = normalize(normal - along * rd * .55); }`,
     '', 'outgoingLight *= shade;'])); part.position.set(PART.x, PART.y, 0); part.castShadow = part.receiveShadow = true; scene.add(part);
 
-  // at the end the layer takes the colour of the part and sinks into it, ready for the next one
-  const bead = new Mesh(beadOn(path), patch(new MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.34, metalness: 0.08 }), 'bead', { uS, uGone }, ['attribute float aS; varying float vS; uniform float uGone;', 'vS = aS; transformed.z -= 1.7 * (1. - smoothstep(0., .45, uGone));'], ['varying float vS; uniform float uS, uGone;', 'if (vS > uS || uGone <= .001) discard; float fresh = smoothstep(.45, 1., uGone); diffuseColor.rgb = mix(vec3(.205, .107, .019), diffuseColor.rgb, fresh); roughnessFactor = mix(.68, roughnessFactor, fresh);', 'totalEmissiveRadiance += diffuseColor.rgb * fresh * (.10 + .7 * exp((vS - uS) * .022));']));
+  const bead = new Mesh(beadOn(path), patch(new MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.34, metalness: 0.08 }), 'bead', { uS }, ['attribute float aS; varying float vS;', 'vS = aS;'], ['varying float vS; uniform float uS;', 'if (vS > uS) discard;', 'totalEmissiveRadiance += diffuseColor.rgb * (.10 + .7 * exp((vS - uS) * .022));']));
   bead.position.copy(part.position); bead.receiveShadow = true; bead.frustumCulled = false; scene.add(bead);
 
   // the way still to go: a thin line at the height of the nozzle tip
-  const ahead = new Mesh(beadOn(path, [[-1, 1.12], [1, 1.12]], 1), new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uS, uNew }, vertexShader: 'attribute float aS; varying float vS; void main() { vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uS, uNew; varying float vS; void main() { float a = max(uNew, step(uS, vS)); if (a < .01) discard; gl_FragColor = vec4(vec3(.95), .5 * a); }' }));
+  const ahead = new Mesh(beadOn(path, [[-1, 1.12], [1, 1.12]], 1), new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uS }, vertexShader: 'attribute float aS; varying float vS; void main() { vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uS; varying float vS; void main() { if (vS < uS) discard; gl_FragColor = vec4(vec3(.95), .5); }' }));
   ahead.position.copy(part.position); ahead.frustumCulled = false; ahead.renderOrder = 6; scene.add(ahead);
 
   // needles: one per planned point, constant width on the screen, clear of the head
   const ng = new InstancedBufferGeometry(), base = new Float32Array(N * 3), dirs = new Float32Array(N * 3); ng.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); ng.setIndex([0, 1, 2, 0, 2, 3]); ng.instanceCount = N;
   for (let i = 0; i < N; i++) base.set([PART.x + task.u[i], PART.y + task.v[i], task.z[i] + 0.3], i * 3);
   const dirAttr = new InstancedBufferAttribute(dirs, 3); dirAttr.setUsage(DynamicDrawUsage); ng.setAttribute('aBase', new InstancedBufferAttribute(base, 3)); ng.setAttribute('aDir', dirAttr); ng.setAttribute('aS', new InstancedBufferAttribute(new Float32Array(task.s), 1));
-  const needles = new Mesh(ng, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uS, uNew, uTip, uAxis, uPx, uW, uA }, vertexShader: `attribute vec3 aBase, aDir; attribute float aS; varying float vA; uniform float uS, uW, uA, uNew; uniform vec3 uTip, uAxis; uniform vec2 uPx;
+  const needles = new Mesh(ng, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uS, uTip, uAxis, uPx, uW, uA }, vertexShader: `attribute vec3 aBase, aDir; attribute float aS; varying float vA; uniform float uS, uW, uA; uniform vec3 uTip, uAxis; uniform vec2 uPx;
     void main() { vec4 a = projectionMatrix * viewMatrix * vec4(aBase, 1.), b = projectionMatrix * viewMatrix * vec4(aBase + aDir * ${NEEDLE.toFixed(1)}, 1.); vec2 d = normalize((b.xy / b.w - a.xy / a.w) * uPx + 1e-5), n = vec2(-d.y, d.x);
       vec4 p = position.y > .5 ? b : a; p.xy += n * position.x * uW * mix(1., .55, position.y) / uPx * p.w; gl_Position = p;
-      vec3 q = aBase + aDir * ${(NEEDLE * 0.6).toFixed(1)} - uTip, r = aBase - uTip; float h = min(length(q - uAxis * dot(q, uAxis)), length(r - uAxis * max(0., dot(r, uAxis)))); vA = mix(.95, .30, position.y) * mix(.2, 1., max(uNew, smoothstep(-6., 10., aS - uS))) * smoothstep(20., 44., h) * uA; }`, fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(.64, .784, 1., vA); }' }));
+      vec3 q = aBase + aDir * ${(NEEDLE * 0.6).toFixed(1)} - uTip, r = aBase - uTip; float h = min(length(q - uAxis * dot(q, uAxis)), length(r - uAxis * max(0., dot(r, uAxis)))); vA = mix(.95, .30, position.y) * mix(.2, 1., smoothstep(-6., 10., aS - uS)) * smoothstep(20., 44., h) * uA; }`, fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(.64, .784, 1., vA); }' }));
   needles.frustumCulled = false; needles.renderOrder = 7; scene.add(needles);
 
   // at the tip: the nozzle axis (blue) and the surface normal (white, dotted), drawn over the head
@@ -96,23 +95,21 @@ export function createTiltScene(canvas, quality, pack, task) {
 
   // the plan as shown: eases to a new plan; the motion runs through it without corners
   const goal = new Float64Array(N), now = new Float64Array(N) /* tilt as drawn */, soft = new Float64Array(N), KERNEL = [0.06, 0.24, 0.4, 0.24, 0.06];
-  const q6 = new Float64Array(6), here = [0, 0], S = { s: 0, back: 0, tilt: 0, slope: 0, q: q6, tip: new Vector3(), axis: new Vector3(0, 0, 1) }; let dirty = true, turns = 0;
+  const q6 = new Float64Array(6), here = [0, 0], S = { s: 0, tilt: 0, slope: 0, q: q6, tip: new Vector3(), axis: new Vector3(0, 0, 1) }; let dirty = true, turns = 0;
   function needlesNow() { const D = now; for (let i = 0; i < N; i++) { let m = 0; for (let j = -2; j <= 2; j++) m += KERNEL[j + 2] * D[clamp(i + j, 0, N - 1)]; soft[i] = m; } for (let i = 0; i < N; i++) dirs.set(axisOf(now[i], task.az[i]), i * 3); dirAttr.needsUpdate = true; }
   const tiltAt = (s) => { const x = clamp(s / task.ds, 0, N - 1.0001), i = Math.floor(x), f = x - i, p = soft[Math.max(0, i - 1)], a = soft[i], b = soft[i + 1], c = soft[Math.min(N - 1, i + 2)]; return a + 0.5 * f * (b - p + f * (2 * p - 5 * a + 4 * b - c + f * (3 * (a - b) + c - p))); };
   function pose(p, tilt, az) { const n = axisOf(tilt, az), ok = solve(p, n, q6); if (ok) arm.pose(q6); S.tip.set(...p); S.axis.set(...n); uTip.value.copy(S.tip); uAxis.value.copy(S.axis); rays[0].uDir.value.copy(S.axis); rays[1].uDir.value.set(...axisOf(S.slope, az)); S.tilt = tilt; return ok; }
-  /** nozzle at distance s along the layer; back in 0..1 = travel from the end to the start */
-  function place(s, back = 0) {
-    S.back = back;
-    if (back > 0) { const e = smooth(back), a = path.at(path.L, [0, 0]), b = path.at(0, [0, 0]), lift = 75 * Math.sin(Math.PI * smooth(back)) ** 0.8, u = lerp(a[0], b[0], e), v = lerp(a[1], b[1], e); S.s = path.L; S.slope = 0; uS.value = path.L + 1; uGone.value = clamp(1 - back * 1.5); uNew.value = smooth(back * 1.6 - 0.6); pose([PART.x + u, PART.y + v, TOP + lift], lerp(tiltAt(path.L), tiltAt(0), e), Math.atan2(v, u)); return; }
-    path.at(s, here); const [u, v] = here; S.s = s; S.slope = slope(Math.hypot(u, v)); uS.value = s; uGone.value = 1; uNew.value = 0; pose([PART.x + u, PART.y + v, TOP + bump(u, v)], tiltAt(s), Math.atan2(v, u));
+  /** nozzle at distance s along the layer */
+  function place(s) {
+    path.at(s, here); const [u, v] = here; S.s = s; S.slope = slope(Math.hypot(u, v)); uS.value = s; pose([PART.x + u, PART.y + v, TOP + bump(u, v)], tiltAt(s), Math.atan2(v, u));
   }
 
   const views = {
     robot: { target: new Vector3(500, -250, 330), az: -1.0, el: 0.2, dist: 1980, fov: 30, fit: 1.12, reach: 900 },
     dome: { target: new Vector3(722, -410, 82), az: -1.36, el: 0.28, dist: 690, fov: 30, fit: 1.1, reach: 400 },
   };
-  /** 0..1: the close view rises when the nozzle goes behind the dome, so that tip and fresh bead stay in sight; it sinks again during the travel and the first line */
-  const high = () => { if (S.back > 0) return 1 - smooth(0.35 * S.back); if (S.s < 232) return 1 - smooth(0.35 + (0.65 * S.s) / 232); return smooth((S.s - 950) / 370); };
+  /** 0..1: the close view rises when the nozzle goes behind the dome, so that tip and fresh bead stay in sight */
+  const high = () => smooth((S.s - 950) / 370);
   let view = 'dome', time = 0, ray = 0; const eye = new Vector3().copy(views.dome.target); let reach = views.dome.reach;
   return {
     stage, S, arm, path, views, tiltAt, place, shown: now,
@@ -122,7 +119,7 @@ export function createTiltScene(canvas, quality, pack, task) {
     frame(dt, { turning = false, drift = 1 } = {}) {
       time += dt; if (dirty) { let most = 0; const k = 1 - Math.exp(-dt * 9); for (let i = 0; i < N; i++) { const d = goal[i] - now[i]; now[i] += d * k; most = Math.max(most, Math.abs(d)); } if (most < 0.002) { now.set(goal); dirty = false; } needlesNow(); }
       if (turning && screw) { turns += dt * 0.62; screw.rotation.z = (turns % 1) * 2 * Math.PI; }
-      const v = views[view], [W, H] = stage.size, d = stage.renderer.getPixelRatio(); uPx.value.set((W * d) / 2, (H * d) / 2); uW.value = (view === 'dome' ? 0.95 : 0.7) * d; uRay.value = 1.15 * d; ray += ((view === 'dome' && uGone.value === 1 ? 1 : 0) - ray) * (dt ? 1 - Math.exp(-dt * 5) : 1); rays[0].uA.value = ray * 0.95; rays[1].uA.value = ray * 0.9;
+      const v = views[view], [W, H] = stage.size, d = stage.renderer.getPixelRatio(); uPx.value.set((W * d) / 2, (H * d) / 2); uW.value = (view === 'dome' ? 0.95 : 0.7) * d; uRay.value = 1.15 * d; ray += ((view === 'dome' ? 1 : 0) - ray) * (dt ? 1 - Math.exp(-dt * 5) : 1); rays[0].uA.value = ray * 0.95; rays[1].uA.value = ray * 0.9;
       const e = 1 - Math.exp(-dt * 3); eye.lerp(v.target, dt ? e : 1); reach += (v.reach - reach) * (dt ? e : 1); stage.light(eye, reach); const close = view === 'dome'; stage.look({ ...v, az: v.az + (close ? 0.07 : 0.13) * Math.sin(time * 0.17) * drift, el: v.el + (close ? 0.36 * high() : 0) }, dt); stage.render();
     },
     project(p) { const v = new Vector3(...p).project(camera), [W, H] = stage.size; return [(v.x + 1) * 0.5 * W, (1 - v.y) * 0.5 * H]; },
