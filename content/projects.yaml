@@ -13,6 +13,16 @@
   problem: "The amount of plastic leaving the nozzle changes during a print while the robot keeps its programmed speed, so the bead, the printed strand of plastic, gets thinner or wider. Corners add to this change, because the robot slows down there and the extruder does not. The process is hard to observe while it runs."
   what_i_did: "I built the sensing and logging setup, ran the printing experiments, calibrated the stereo camera to the robot and benchmarked deep-learning models for bead-width measurement. I also built a controller that uses camera measurements of bead width to adjust robot speed. Every quarter second it checks whether the speed needs a correction. In the version that I ported to ROS 2, a separate process answers the robot controller every 4\u00a0ms through KUKA's Robot Sensor Interface (RSI)."
   story:
+    - id: at-the-nozzle
+      heading: "What the camera at the nozzle sees"
+      body: "I mounted two borescopes, thin inspection cameras, beside the nozzle, one for each direction of travel. The one behind the nozzle looks at the bead just laid and measures its width."
+      videos:
+        - src: vision-guided-pellet-extrusion/nozzle_film.mp4
+          poster: vision-guided-pellet-extrusion/nozzle_film_poster.jpg
+          narrow_src: vision-guided-pellet-extrusion/nozzle_film_tall.mp4
+          narrow_poster: vision-guided-pellet-extrusion/nozzle_film_tall_poster.jpg
+          caption: "Rendered from the log of a print in November 2026. The last four seconds are the recording, with the measured bead width."
+          credit: "Light, wear, dust and cables are added. In the print, the borescope lamps were off."
     - id: feed-change
       heading: "When the plastic flow changes"
       body: "The amount of material leaving the nozzle can change while the robot keeps its commanded speed. In this simulation both beads get the same plastic flow. On the left the robot speed is constant. On the right the controller reads the bead width behind the nozzle and checks every quarter second whether to change the speed."
@@ -90,7 +100,7 @@
           steps:
             whole: { name: "Whole head", short: "The screw feeds the nozzle. The printed mount carries the cameras.", text: "The motor, hopper and screw feed the nozzle. The printed mount around the heated barrel carries the cameras." }
             extruder: { name: "Extruder", short: "The motor turns the screw. The pellets melt on their way down.", text: "The motor turns the screw. Pellets slide from the hopper into the barrel, melt on their way down and leave through the nozzle." }
-            cage: { name: "Cage", short: "The cage clamps to the housing. Its arms hold the cameras.", text: "The cage is the camera mount. It clamps to the extruder housing. Its arms hold the cameras, and its lower ring carries the borescope holders." }
+            cage: { name: "Cage", short: "The cage clamps to the housing. Its arms hold the cameras.", text: "The cage clamps to the housing, shown without its near side plate. Its arms hold the cameras, and its lower ring carries the borescope holders." }
             cameras: { name: "Cameras", short: "The camera behind the nozzle reads the fresh bead.", text: "The camera behind the nozzle reads the fresh bead. When the print turns back, the opposite camera takes over." }
             scopes: { name: "Borescopes", short: "A borescope on each side sees the bead leave the nozzle.", text: "A borescope on each side looks at the bead right where it leaves the nozzle." }
           parts:
@@ -1060,8 +1070,8 @@
     place: "CCTN, Shanghai"
     role: "Architectural designer"
   tags: [aec, design]
-  role: "I was an architectural designer. I designed Xiayan Road Station from the competition through the bid stage, worked on some of its construction drawings, and designed a facade option for the office tower. In Rhino and Grasshopper I modeled the site and facade of the station and the facade of the tower. For the Cixi bid I worked on traffic circulation, the vehicle and track layout, the station building, the development podium and the waterfront landscape. I worked on the bid for four stations on the Weifang-Suqian high-speed rail line (Anqiu, Yinan, Lanling and Tancheng West). For Nanjing South I worked on design development, construction documents and interior design. For the campus of a rail technology innovation center in Chengdu, I took one podium building from design development through construction documents. On the tower and the Chengdu campus, I coordinated with the other disciplines and prepared architectural drawings in Revit."
-  credits: "Work at CCTN, Shanghai. Xiayan Road Station and the tower facade are my own designs. I worked on the other projects as part of a team. CCTN commissioned render studios for several of the pictures. The clips are drawn by code from the designs’ Rhino exports. The 3D models of Xiayan Road Station, the office tower and Lanling Station are rebuilt from those clips and the renders. The cup outlines at the start of the Lanling clip are redrawn from the team’s concept slides."
+  role: "I was an architectural designer. I designed Xiayan Road Station from the competition through the bid stage, worked on some of its construction drawings, and designed a facade option for the office tower. In Rhino and Grasshopper I modeled the site and facade of the station and the facade of the tower. For the Cixi bid I worked on traffic circulation, the vehicle and track layout, the station building, the development podium and the waterfront landscape. I led the design team on the bid for four stations on the Weifang-Suqian high-speed rail line (Anqiu, Yinan, Lanling and Tancheng West) and developed the scheme for Lanling. For Nanjing South I worked on design development, construction documents and interior design. For the campus of a rail technology innovation center in Chengdu, I took one podium building from design development through construction documents. On the tower and the Chengdu campus, I coordinated with the other disciplines and prepared architectural drawings in Revit."
+  credits: "Work at CCTN, Shanghai. Xiayan Road Station, the tower facade and the Lanling Station scheme are my own designs. I worked on the other projects as part of a team. CCTN commissioned render studios for several of the pictures. The clips are drawn by code from the designs’ Rhino exports. The 3D models of Xiayan Road Station, the office tower and Lanling Station are rebuilt from those clips and the renders. The cup outlines at the start of the Lanling clip are redrawn from the team’s concept slides."
   problem: "At CCTN in Shanghai I worked on competition bids for rail stations in eastern China and on the renewal of an older office tower in a transit-oriented development (TOD) area."
   what_i_did: "Two designs are my own: Xiayan Road Station and a facade for the tower. On the other projects I worked on parts of a larger team’s design."
   story:
@@ -1145,7 +1155,7 @@
             surface: { name: "One surface", text: "One white surface comes down from the roof edge and becomes the canopy." }
             arch: { name: "Arch", text: "The surface leaves an arch open at the corner, lined with metal trim." }
             fins: { name: "Fins", text: "44 vertical fins, about 1.5 m apart, follow the curve down to the canopy." }
-            dusk: { name: "Dusk", text: "The finished proposal at dusk. The arch and the glazed podium mark the way in." }
+            dusk: { name: "Dusk", text: "The arch and glazed podium mark the way in." }
           fins: "Fin spacing"
           fins_count: "% fins"
           fins_gap: "% m apart"
@@ -1175,7 +1185,7 @@
     - id: lanling
       heading: "Lanling Station"
       group: "Team bids"
-      body: "From November 2021 to February 2022, I worked on the bid for four stations on the Weifang-Suqian line. At Lanling, the town's wine inspired the team's roof design."
+      body: "From November 2021 to February 2022, I led the design team on the bid for four stations on the Weifang-Suqian line and developed the scheme for Lanling. The town's wine inspired its roof."
       lanling_cups:
         poster: hsr-station-competitions/lanling_cups_poster.webp
         narrow_poster: hsr-station-competitions/lanling_cups_poster_narrow.webp
@@ -1191,12 +1201,12 @@
           pause: "Pause"
           slider: "Steps of the design"
           steps:
-            cups: { name: "Two cups", text: "The design starts from the outlines of two bronze wine cups raised in a toast." }
+            cups: { name: "Two cups", text: "Two bronze wine cups, raised in a toast." }
             stretch: { name: "Two halves", text: "Each outline is stretched and flattened into one half of a long roof." }
             depth: { name: "Depth", text: "Extruding each outline gives half of the roof depth." }
             join: { name: "One shell", text: "The two halves join into one shell." }
             lattice: { name: "Lattice", text: "A lattice of triangles covers the shell, from the two feet upward." }
-          done: "The finished design. The gold outlines above the roof are the two cups, not part of the building."
+          done: "The gold outlines are the cups, not the building."
           square: "The station from the square, seen from the viewpoint of the bid render."
           cups: "The front with both cups. The thin lines show how each cup is stretched into one half of the roof."
           view: "View"
@@ -1214,7 +1224,7 @@
       videos:
         - src: hsr-station-competitions/lanling_massing_v3.mp4
           poster: hsr-station-competitions/lanling_massing_v3_poster.jpg
-          caption: "This sequence reconstructs the team's roof concept for Lanling Station from the concept drawings and December 2021 Rhino models. The order of the steps is illustrative."
+          caption: "This sequence reconstructs the roof concept for Lanling Station from the concept drawings and December 2021 Rhino models. The order of the steps is illustrative."
           legend: "Gold marks each addition, gray the shell and slate the glass."
           list:
             - "Start with the outlines of two bronze wine cups raised in a toast, redrawn from the concept slides."
@@ -1243,7 +1253,7 @@
           caption: "The lake and the landscape buildings at sunset, October 2021."
     - id: chengdu-rnd-campus
       heading: "R&D campus, Chengdu"
-      group: "Design development"
+      group: "Through construction documents"
       body: "A research campus of five building groups beside a lake in Chengdu, 2021. I took one of its podium buildings from design development through construction documents, working out its plans, facade and links to the neighboring blocks."
       images:
         - src: hsr-station-competitions/chengdu_campus_lakeside.jpg
@@ -1405,6 +1415,36 @@
     - id: parallel
       heading: "Parallel: A Workplace in CLT (2020)"
       body: "Spring 2020. Graduate studio. A workplace on the LA River in Los Angeles that explores how far cross-laminated timber (CLT) can go as a structure. The massing idea is the mixing bar, a two-level volume that joins three others, for commuters, residents and tourists. Above the concrete ground floor, the whole structure is timber: columns, floors and the egress stair in CLT, the beams in glulam. The cores, concrete in the first design, are now CLT, too."
+      parallel_frame:
+        poster: student-work/parallel_frame_poster.webp
+        narrow_poster: student-work/parallel_frame_poster_narrow.webp
+        label: "Interactive 3D model of the whole Parallel building, put together step by step from the cores to the facade"
+        caption: "The structure of the whole building, from my 2020 building model. The order of assembly follows my 2020 structure diagrams. Drag to turn it."
+        legend: "Not in the 2020 model: some window panes, the CLT of the cores (concrete then), and the roof over the volume for residents, fitted to the tops of the cores and columns below it.\n\nThe tallest column is 93 feet high. Stair railings, doors and inner walls are left out. Colors and light are estimated."
+        words:
+          play: "Play"
+          pause: "Pause"
+          slider: "Progress of the assembly"
+          steps:
+            cores: { name: "Cores and columns", text: "First CLT cores, then 57 CLT columns." }
+            floors: { name: "Beams and floors", text: "Level by level: glulam beams, CLT floors." }
+            bar: { name: "Mixing bar", text: "The mixing bar joins all three volumes." }
+            stairs: { name: "Two stairs", text: "Gold: two stairs, explained below." }
+            facade: { name: "Facade", text: "The facade closes, and light comes on inside." }
+          parts:
+            core: "stair core"
+            lift: "elevator shaft"
+            column: "CLT column"
+            beam: "glulam beam"
+            floor: "CLT floor"
+            bar: "mixing bar"
+            tourists: "tourists"
+            commuters: "commuters"
+            residents: "residents"
+            show: "showcase stair"
+            egress: "egress stair"
+            attic: '"Attic" pattern'
+            bamboo: '"Bamboo Forest" pattern'
       parts:
         - id: showcase-stair
           heading: "Showcase stair"
@@ -1432,9 +1472,9 @@
                 roof: { name: "Roof", text: "The roof from the CLT panel up to the glazing. Touch the small parts for their names." }
               steps:
                 apart: "Pulled apart: five floors, one stair."
-                ground: "Floor by floor: CLT slabs on glulam joists, one stair through all five."
-                lower: "Floor by floor: CLT slabs on glulam joists, one stair through all five."
-                upper: "Floor by floor: CLT slabs on glulam joists, one stair through all five."
+                ground: "Concrete ground floor, then CLT slabs on glulam joists, around one stair."
+                lower: "Concrete ground floor, then CLT slabs on glulam joists, around one stair."
+                upper: "Concrete ground floor, then CLT slabs on glulam joists, around one stair."
                 facade: "Facade: steel, panels, window frames, glass."
                 roof: "Last, the roof."
                 closed: "At dusk, the stair behind the glass."
@@ -1507,7 +1547,7 @@
                 tenons: { name: "Tenons", text: "Each tenon slides into its hole, then drops." }
                 stringer: { name: "Stringer", text: "The stringer moves in and drops onto the tenons." }
                 panel_1: { name: "First panel", text: "The first panel slides in, then drops." }
-                panel_2: { name: "Second panel", text: "The second drops onto its tongues. Each supports the other." }
+                panel_2: { name: "Second panel", text: "The second drops in, and each supports the other." }
                 steps: { name: "Treads and risers", text: "Working upward: a tread, then its riser." }
                 flight_2: { name: "Next flight", text: "The next flight repeats the same steps." }
                 done: { name: "Finished", text: "All in CLT, carried by tenons in the walls." }
@@ -1629,25 +1669,26 @@
             rafter: "rafter"
     - id: sanhe-dreamland
       heading: "SanHe Dreamland (2018)"
-      body: "2018. Personal project. I drew this section through Shenzhen's Sanhe district: street, internet cafés, bunk rooms, rooftops. Young people came here from villages and inland towns for work paid by the day. “Work one day, play for three” was the saying there. A day's wage of 100 to 200\u00a0yuan paid for noodles at 4 a bowl, a bed at 15 a night and an internet café at 1.50 an hour. The games were free."
+      body: "2018. Personal project. I drew this section through Shenzhen's Sanhe district: street, internet cafés, bunk rooms, rooftops. Young people came here from villages and inland towns for work paid by the day. “Work one day, play for three” was the saying there. A day's wage of $15 to $30 paid for noodles at $0.60 a bowl, a bed at $2.20 a night and an internet café at $0.22 an hour. The games were free. So was the roof."
       videos:
-        - src: student-work/sanhe_dreamland_v5.mp4
-          narrow_src: student-work/sanhe_dreamland_v5_narrow.mp4
-          poster: student-work/sanhe_dreamland_v5_poster.webp
-          narrow_poster: student-work/sanhe_dreamland_v5_poster_narrow.webp
-          play: manual
-          caption: "The houses of my 2018 section turn into an imagined scene before dawn, then into a game, and back. People, signs and the game are illustrative. Prices: China Daily (2017), China Story Yearbook (2021)."
+        - src: student-work/sanhe_dreamland_v7.mp4
+          narrow_src: student-work/sanhe_dreamland_v7_narrow.mp4
+          poster: student-work/sanhe_dreamland_v7_poster.webp
+          narrow_poster: student-work/sanhe_dreamland_v7_poster_narrow.webp
+          sound: true
+          caption: "From unit #201, bed #14, to the roof: my 2018 section turns into an imagined night, then a game, and back. People, signs and the game are illustrative. Prices: China Daily and Sixth Tone (2017), China Story Yearbook (2021)."
+          legend: "Dollar amounts are rounded from yuan at the 2017 average of 6.76 to the dollar (Federal Reserve)."
       sheet_walk:
         path: student-work/sanhe-sheet
         from: -27.35
         poster: student-work/sanhe_sheet_poster.webp
         narrow_poster: student-work/sanhe_sheet_poster_narrow.webp
-        label: "A long section through a street and a row of houses at five in the morning. It begins as thin white lines, turns into an ink drawing full of people in bunk rooms and internet cafés, and ends as a colorful pixel game of the same houses."
+        label: "A long section through a street and a row of houses at five in the morning. It begins as thin white lines, turns into an ink drawing full of people in bunk rooms, in internet cafés and on the roofs, and ends as a colorful pixel game of the same houses."
         caption: "The whole sheet: my lines of 2018 on the left, the drawn houses in the middle, the game on the right. Drag to walk through it, or choose a place."
         places:
           - { name: "Whole sheet", at: [47, 19.8, 166] }
-          - { name: "Bed 14", at: [1.2, 4.75, 9.5] }
-          - { name: "Street, 5:00", at: [-11.2, 3.6, 22] }
+          - { name: "Unit\u00a0#201, bed\u00a0#14", at: [1.2, 4.75, 9.5] }
+          - { name: "Street, 5:00\u00a0AM", at: [-11.2, 3.6, 22] }
           - { name: "Internet café", at: [19.7, 2.35, 13.5] }
           - { name: "Rooftops", at: [22, 23.2, 24] }
           - { name: "World map", at: [95.7, 34.6, 26] }

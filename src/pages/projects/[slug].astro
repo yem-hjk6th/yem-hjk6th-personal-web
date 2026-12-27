@@ -13,6 +13,7 @@ import StairBuild from '../../components/StairBuild.astro';
 import PlyTenon from '../../components/PlyTenon.astro';
 import PairChart from '../../components/PairChart.astro';
 import ParallelBay from '../../components/ParallelBay.astro';
+import ParallelFrame from '../../components/ParallelFrame.astro';
 import WoodBend from '../../components/WoodBend.astro';
 import BellowsFold from '../../components/BellowsFold.astro';
 import CloudTest from '../../components/CloudTest.astro';
@@ -210,6 +211,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
             );
             return s.sound_loop ? <SoundLoop data={s.sound_loop} poster={cellPosterOf(s.sound_loop)} narrow={posterOf(s.sound_loop.narrow_poster)}>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</SoundLoop> : <>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</>;
           })()}
+          {s.parallel_frame && <ParallelFrame data={s.parallel_frame} poster={cellPosterOf(s.parallel_frame)} narrow={posterOf(s.parallel_frame.narrow_poster)} />}
           {s.parts.map((q) => (
             <section id={q.id} class="story part">
               <h3>{q.heading}</h3>

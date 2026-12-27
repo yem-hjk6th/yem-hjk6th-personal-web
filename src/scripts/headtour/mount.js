@@ -6,7 +6,7 @@ import { loadPack, clamp } from '../printcell/pack.js';
 const AT = {
   whole: { motor: [-39, -30, 400], hopper: [101, -6, 430], pipe: [56, -10, 230], camera_b: [-112, -8, 66], camera_a: [107, -8, 66], cage: [-33, -22, 112], nozzle: [3, -7, 9] },
   extruder: { coupling: [-13, -5, 230], pellets: [52, -9, 224], screw: [-8.5, -4, 181], barrel: [11.5, 0, 146], heater: [-20.3, 0, 84], melt: [7, -5, 52], nozzle: [6.5, 0, 10] },
-  cage: { ears: [50, -16, 172], posts: [-31, -17, 160], arm: [66, -4, 76], ring: [-30, -26, 94], holder: [49, 12, 27], frame: [124, -19, 87] },
+  cage: { ears: [52, -15, 160], posts: [-31, -17, 160], arm: [66, -4, 76], ring: [-30, -26, 94], holder: [49, 12, 27], frame: [124, -19, 87] },
   cameras: { camera_b: [-112, -8, 60], camera_a: [107, -8, 58], strip: 'strip', bead: 'fresh' },
   scopes: { scope_1: [22, 7.5, 11.5], scope_2: [-22, 7.5, 11.5], exit: 'exit', bead: 'fresh' },
 };

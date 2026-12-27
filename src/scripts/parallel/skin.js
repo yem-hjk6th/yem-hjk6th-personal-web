@@ -3,16 +3,19 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, DataTexture, DoubleSide, FloatType, MeshDepthMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat } from 'three';
 
 const MOVE = /* glsl */ `
-attribute vec4 aOff, aLay; uniform highp sampler2D uMove; uniform float uOwn, uPass;
+attribute vec4 aOff, aLay; uniform highp sampler2D uMove; uniform float uOwn, uPass, uFade;
 float soft(float u) { u = pow(clamp(u, 0., 1.), .82); return u * u * u * (u * (6. * u - 15.) + 10.); }
-vec3 way(out float see, out float au) { int l = int(aLay.x + .5); vec4 a = texelFetch(uMove, ivec2(l, 0), 0), b = texelFetch(uMove, ivec2(l, 1), 0); au = floor(b.w * .5) / 50.; see = b.w - 2. * floor(b.w * .5); return (a.xyz + aOff.xyz * uOwn) * (1. - soft(a.w - aOff.w)) + b.xyz; }`;
-const surface = (lamps) => /* glsl */ `
+vec3 way(out float see, out float au) { int l = int(aLay.x + .5); vec4 a = texelFetch(uMove, ivec2(l, 0), 0), b = texelFetch(uMove, ivec2(l, 1), 0); au = floor(b.w * .5) / 50.; see = b.w - 2. * floor(b.w * .5); if (uFade > 0.) see *= smoothstep(0., uFade, a.w - aOff.w); return (a.xyz + aOff.xyz * uOwn) * (1. - soft(a.w - aOff.w)) + b.xyz; }`;
+const surface = (lamps, extra) => /* glsl */ `
 varying vec3 vP, vM; varying vec4 vTint, vEdge; flat varying vec3 vLay; varying float vSee, vAu; uniform float uDusk, uGlow; uniform vec3 uGold; float rough, metal;
 float hh(float n) { return fract(sin(n) * 43758.5453); }
 float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float n = dot(i, vec3(1., 57., 113.)); return mix(mix(mix(hh(n), hh(n + 1.), f.x), mix(hh(n + 57.), hh(n + 58.), f.x), f.y), mix(mix(hh(n + 113.), hh(n + 114.), f.x), mix(hh(n + 170.), hh(n + 171.), f.x), f.y), f.z); }
 float seam(float x, float pitch, float w, float px) { float f = abs(fract(x / pitch + .5) - .5) * pitch; return clamp((w + px - 2. * f) / (2. * px), 0., 1.) * min(1., 1.4 * w / px); }
+${lamps}
 vec3 surface() {
-  float k = vLay.x, seed = vLay.y, g = vLay.z, px = length(fwidth(vP)) * .6 + 1e-4; vec3 c = vTint.rgb, m = abs(vM), p = vP; rough = .62; metal = 0.;
+  float k = vLay.x, seed = vLay.y, g = vLay.z, px = length(fwidth(vP)) * .6 + 1e-4; vec3 c = vTint.rgb, m = abs(vM), p = vP; rough = .62; metal = 0.; bool own = false;
+  ${extra}
+  if (!own) {
   if (k < .5) { rough = .46; metal = .42; c *= .94 + .1 * n3(p * vec3(.05, .05, .02) + seed); }
   else if (k < 2.5) { // timber: glued beams (1) and boards of crossed layers (2)
     float n = g > .5 ? 5. : 3., ply = 0., across = 0.; vec3 q = g < .5 ? p : g < 1.5 ? p.yxz : p.zxy, f = g < .5 ? m : g < 1.5 ? m.yxz : m.zxy; rough = .72;
@@ -28,23 +31,22 @@ vec3 surface() {
   else if (k < 7.5) { rough = .4; metal = .5; if (m.z > .5) { float r = floor((p.y + 18.) / 16.5); c *= (.90 + .16 * hh(r * 5.3 + floor((p.x + mod(r, 2.) * 26.) / 52.))) * (1. - .5 * max(seam(p.y + 18., 16.5, .6, px), seam(p.x + mod(r, 2.) * 26., 52., .6, px))); } }
   else if (k < 8.5) { rough = .66; float r = floor(p.y / 6.2); if (m.z > .5) c *= (.8 + .3 * hh(r * 2.3 + floor((p.x + hh(r) * 90.) / 74.))) * (.9 + .2 * n3(vec3(p.x * .05, p.y * .8, r))) * (1. - .45 * seam(p.y, 6.2, .22, px)); }
   else if (k < 9.5) { rough = .78; float s = vEdge.y; c *= .82 + .3 * mix(.5, .5 + .5 * sin(p.x * 1.05) * sin((p.y + p.z) * 1.05), 1. - smoothstep(.6, 2.4, px)); }
-  else { rough = .8; c *= .92 + .14 * n3(p * .09 + seed); }
+  else { rough = .8; c *= .92 + .14 * n3(p * .09 + seed); } }
   float d = min(min(vEdge.x, vEdge.z - vEdge.x), min(vEdge.y, vEdge.w - vEdge.y)), w = max(.38, px * .9); c *= 1. + .55 * (1. - smoothstep(w * .5, w, d)) * min(1., .75 / px) * step(k, 9.5); // a worn edge catches light
   return c;
-}
-${lamps}`;
-const DUSK = 'mix(vec3(1.), vec3(.17, .19, .225), uDusk)';
+}`;
 
-/** n: number of layers; lamps: shader text of vec3 lamps(vec3 p, vec3 n), the light inside at a point with a normal.
+/** n: number of layers; lamps: shader text of vec3 lamps(vec3 p, vec3 n), the light inside at a point with a normal; extra: shader text for materials of its own;
+ *  fade: share of its way on which a piece comes into view (0: it is there from the start); dusk: color of the light that is left when uDusk is 1.
  *  way: per layer the exploded offset and its progress; put: per layer a further offset, and how far it is seen (0..1) plus 2 for every 1/50 of gold. */
-export function createSkin({ n, lamps }) {
-  const data = new Float32Array(n * 8), map = new DataTexture(data, n, 2, RGBAFormat, FloatType), way = data.subarray(0, n * 4), put = data.subarray(n * 4), made = [];
-  const u = { uMove: { value: map }, uOwn: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: 0 }, uGold: { value: new Color(0xf0b93a) } }, SURFACE = surface(lamps);
+export function createSkin({ n, lamps, extra = '', fade = 0, dusk = '.17, .19, .225' }) {
+  const DUSK = `mix(vec3(1.), vec3(${dusk}), uDusk)`, data = new Float32Array(n * 8), map = new DataTexture(data, n, 2, RGBAFormat, FloatType), way = data.subarray(0, n * 4), put = data.subarray(n * 4), made = [];
+  const u = { uMove: { value: map }, uOwn: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: 0 }, uGold: { value: new Color(0xf0b93a) }, uFade: { value: fade } }, SURFACE = surface(lamps, extra);
   const geometry = (b) => { const g = new BufferGeometry(), set = (name, list, k, unit) => g.setAttribute(name, new BufferAttribute(list, k, unit)); set('position', new Float32Array(b.pos), 3); set('normal', new Int8Array(b.nor), 4, true); set('aCol', new Uint8Array(b.col), 4, true); set('aEdge', new Float32Array(b.edge), 4); set('aOff', new Float32Array(b.off), 4); set('aLay', new Uint8Array(b.lay), 4); g.setIndex(new BufferAttribute(b.pos.length / 3 > 65535 ? new Uint32Array(b.idx) : new Uint16Array(b.idx), 1)); return g; };
   const move = (s, pass) => { Object.assign(s.uniforms, u, { uPass: { value: pass } }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${MOVE}`).replace('#include <project_vertex>', '#include <project_vertex>\nif (uPass < .5 ? see < .999 : uPass < 1.5 ? (see >= .999 || see < .004) : see < .004) gl_Position = vec4(0., 0., 2., 1.);'); };
   /** pass 0: solid layers, 1: layers that have stepped back, 2: both */
   function skin(pass, glass, more = {}) {
-    const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, side: DoubleSide, ...more }); m.customProgramCacheKey = () => `parallel-${glass ? 'glass' : 'solid'}-${lamps.length}`; made.push(m);
+    const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, side: DoubleSide, ...more }); m.customProgramCacheKey = () => `parallel-${glass ? 'glass' : 'solid'}-${lamps.length}-${extra.length}`; made.push(m);
     m.onBeforeCompile = (s) => {
       move(s, pass); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCol, aEdge; varying vec3 vP, vM; varying vec4 vTint, vEdge; flat varying vec3 vLay; varying float vSee, vAu;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat see, au; transformed += way(see, au); vP = position; vM = normal; vTint = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vEdge = aEdge; vLay = aLay.yzw; vSee = see; vAu = au;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE}`);
@@ -56,7 +58,10 @@ export function createSkin({ n, lamps }) {
     return m;
   }
   const glass = (more = {}) => skin(2, true, { transparent: true, depthWrite: false, roughness: 0.08, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, ...more });
-  /** For the shadow map: the same way for every layer. */
-  const depth = () => { const m = new MeshDepthMaterial({ side: DoubleSide }); m.customProgramCacheKey = () => 'parallel-depth'; m.onBeforeCompile = (s) => { move(s, 0); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat see, au; transformed += way(see, au);'); }; made.push(m); return m; };
+  /** For the shadow map: the same way for every layer. With `fade`, a piece that is only partly seen has a thin shadow: a share of its points. */
+  const depth = () => { const m = new MeshDepthMaterial({ side: DoubleSide }); m.customProgramCacheKey = () => `parallel-depth-${fade > 0}`; m.onBeforeCompile = (s) => {
+    move(s, fade ? 2 : 0); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat see, au; transformed += way(see, au);${fade ? ' vThin = see;' : ''}`); if (!fade) return;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThin;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nivec2 q = ivec2(gl_FragCoord.xy) & 3, r = q >> 1, o = q & 1; if (vThin * 16. < float((((o.x ^ o.y) * 2 + o.y) * 4) + ((r.x ^ r.y) * 2 + r.y)) + .5) discard;');
+  }; made.push(m); return m; };
   return { u, way, put, geometry, skin, glass, depth, sync() { map.needsUpdate = true; }, dispose() { map.dispose(); made.forEach((m) => m.dispose()); } };
 }

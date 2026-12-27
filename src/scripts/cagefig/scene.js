@@ -12,7 +12,7 @@ const AXIS = [2.147, 0.264], TURN = (24 * Math.PI) / 180; // axis of the rings; 
 // The camera bodies of the head model move into the real cages: circuit board under the four pegs of each frame. Lens centres after the move.
 const SEAT = [[0.003431, -0.01345, -0.000556, 0.999904, 5.069, 0.862, -10.237], [0.001484, 0.002208, 0.000258, 0.999996, 5.514, 0.025, -11.296]].map(([x, y, z, w, a, b, c]) => new Matrix4().makeRotationFromQuaternion(new Quaternion(x, y, z, w)).setPosition(a, b, c));
 const LENS = [new Vector3(97.94, 0, 37.99), new Vector3(-93.67, 0, 37.98)];
-const HEAD = ['nozzle', 'heater', 'barrel', 'screw', 'melt', 'screw_pellets', 'feed_block', 'coupling', 'housing', 'clamp_screws', 'motor_plate', 'thermocouple'];
+const HEAD = ['nozzle', 'heater', 'barrel', 'screw', 'melt', 'screw_pellets', 'coupling', 'housing', 'housing_disc', 'clamp_screws', 'cage_screws', 'motor_plate', 'thermocouple']; // no feed pipe here, so no feed block either: its open port would hang in the dark
 const PROFILE = [-1, -0.97, -0.86, -0.62, -0.25, 0.25, 0.62, 0.86, 0.97, 1].map((u) => [u, (1 - Math.abs(u) ** 3.2) ** (1 / 2.4)]);
 
 // ---- materials of the cages and sensors: cut at two heights (for the change from one version to the next), new parts can light up

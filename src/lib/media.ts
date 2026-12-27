@@ -31,7 +31,7 @@ export interface MediaImage {
 export interface MediaVideo {
   src: string; poster?: string; caption?: string; credit?: string;
   legend?: string; terms?: { term: string; text: string }[];
-  narrow_src?: string; narrow_poster?: string; narrow_legend?: string;
+  narrow_src?: string; narrow_poster?: string; narrow_legend?: string; sound?: true;
   list_intro?: string; list?: string[]; list_style?: 'bullets'; list_after?: string;
 }
 export interface PrintCellData { folder: string; poster: string; narrow_poster?: string; label: string; caption: string; legend?: string; words: Record<string, string> }

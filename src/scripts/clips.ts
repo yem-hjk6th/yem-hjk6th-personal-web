@@ -1,5 +1,7 @@
 // The player of every clip on a page (components/Video.astro) and of the enlarged view: Play/Pause, a progress line
 // that can be dragged, time, Enlarge. One loop moves all progress lines; it rests while nothing plays.
+// Clips with sound: muted until the visitor presses Unmute; then the sound stays on as long as the page is open, also in the enlarged view.
+// They are never heard when they are out of view (they pause there) or in a hidden tab, and they are silent again after the page was left.
 import { onPageLoad } from './lifecycle';
 type Intent = 'auto' | 'play' | 'pause' | 'idle'; // what the visitor / page wants this clip to do while in view
 interface Player { sync(): void; total: number; toggle(): void; at(t: number): void; now(): number }
@@ -13,6 +15,13 @@ onPageLoad(() => {
   const saveData = !!(navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData;
   const ac = new AbortController(), sig = { signal: ac.signal };
   const state = new Map<HTMLVideoElement, { intent: Intent; inView: boolean; clip: HTMLElement; p: Player }>();
+
+  // The sound: one state for the page. A voice is a video with its Sound button; the enlarged view hides its button for a clip without sound.
+  const voices: { v: HTMLVideoElement; btn: HTMLButtonElement; away: boolean }[] = []; let loud = false;
+  const volume = (on: boolean) => { loud = on; voices.forEach(({ v, btn }) => { v.muted = !on || !!btn.hidden; btn.textContent = on ? 'Mute' : 'Unmute'; btn.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on'); }); };
+  const voice = (v: HTMLVideoElement, btn: HTMLButtonElement | null) => { if (!btn) return; voices.push({ v, btn, away: false }); btn.addEventListener('click', () => volume(!loud), sig); };
+  document.addEventListener('visibilitychange', () => voices.forEach((o) => { if (document.hidden) { o.away = !o.v.paused; o.v.pause(); } else if (o.away) { o.away = false; o.v.play().catch(() => {}); } }), sig);
+  addEventListener('pagehide', () => { if (loud) volume(false); }, sig);
 
   // One loop for the progress lines of all clips that play.
   const moving = new Set<Player>(); let raf = 0;
@@ -71,15 +80,17 @@ onPageLoad(() => {
   // One enlarged view per page, built when it is first needed.
   const texts = clips[0]?.dataset ?? spare[0]?.content.querySelector<HTMLElement>('[data-clip]')?.dataset ?? {};
   const dlg = document.createElement('dialog'), big = document.createElement('div');
-  let dv: HTMLVideoElement, dp: Player, origin: HTMLVideoElement | null = null;
+  let dv: HTMLVideoElement, dp: Player, ds: HTMLButtonElement, origin: HTMLVideoElement | null = null;
   function build(bar: HTMLElement) {
     dlg.className = 'clip-dialog'; dlg.setAttribute('aria-label', 'Enlarged video'); big.className = 'clip-big';
     dv = document.createElement('video'); dv.muted = dv.loop = dv.playsInline = true; dv.preload = 'auto'; dv.disablePictureInPicture = true;
     const copy = bar.cloneNode(true) as HTMLElement, close = document.createElement('button');
-    close.type = 'button'; close.className = 'clip-btn'; close.dataset.act = 'close'; close.textContent = texts.tClose ?? 'Close'; copy.querySelector('[data-act=enlarge]')!.replaceWith(close); copy.querySelector<HTMLElement>('[data-out=time]')!.hidden = false;
+    close.type = 'button'; close.className = 'clip-btn'; close.dataset.act = 'close'; close.textContent = texts.tClose ?? 'Close'; copy.querySelector('[data-act=enlarge]')!.replaceWith(close);
+    copy.querySelector('[data-act=sound]')?.remove(); ds = document.createElement('button'); ds.type = 'button'; ds.className = 'clip-btn'; ds.dataset.act = 'sound'; copy.querySelector('[data-act=toggle]')!.after(ds);
+    copy.querySelector<HTMLElement>('[data-out=time]')!.hidden = false;
     big.append(dv, copy); dlg.append(big); document.body.append(dlg);
     dp = player(dv, copy, 1, texts, (play) => { if (play) dv.play().catch(() => {}); else dv.pause(); });
-    close.addEventListener('click', () => dlg.close(), sig);
+    voice(dv, ds); close.addEventListener('click', () => dlg.close(), sig);
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }, sig); // beside the picture
     dlg.addEventListener('close', () => {
       const v = origin, s = v && state.get(v), t = dp.now(); origin = null; dv.pause(); dv.removeAttribute('src'); dv.load();
@@ -93,11 +104,13 @@ onPageLoad(() => {
   function enlarge(v: HTMLVideoElement, bar: HTMLElement) {
     turn ??= build(bar); origin = v; const s = state.get(v)!, t = s.p.now(); v.pause();
     dv.width = v.width; dv.height = v.height; dlg.style.setProperty('--ar', (v.width / v.height).toFixed(4)); dv.setAttribute('aria-label', v.getAttribute('aria-label') ?? '');
+    ds.hidden = !s.clip.hasAttribute('data-has-sound'); dlg.toggleAttribute('data-has-sound', !ds.hidden); volume(loud);
     dv.poster = v.poster; dv.src = v.currentSrc || v.src; dp.total = s.p.total; dp.at(t); turn(); dlg.showModal(); if (!reduce) dv.play().catch(() => {});
   }
 
   // Only a browser that forbids autoplay ends the clip's own start; a play() cut short by a pause (quick scrolling, Enlarge) does not.
-  const tryPlay = (v: HTMLVideoElement) => { v.play().catch((e: DOMException) => { if (e.name !== 'NotAllowedError') return; const s = state.get(v)!; s.intent = 'idle'; s.p.sync(); }); };
+  // Where only the sound is forbidden (a clip that comes back into view), the clip goes on without it and the button says so.
+  const tryPlay = (v: HTMLVideoElement) => { v.play().catch((e: DOMException) => { if (e.name !== 'NotAllowedError') return; if (!v.muted) { volume(false); tryPlay(v); return; } const s = state.get(v)!; s.intent = 'idle'; s.p.sync(); }); };
   const mayPlay = (s: { intent: Intent }) => s.intent === 'auto' || s.intent === 'play';
   const io = new IntersectionObserver((entries) => entries.forEach((e) => {
     const v = e.target as HTMLVideoElement, s = state.get(v);
@@ -113,6 +126,7 @@ onPageLoad(() => {
     v.controls = false; // the page's own bar takes over from the native controls
     const p = player(v, bar, seconds, clip.dataset, (play) => { const s = state.get(v)!; s.intent = play ? 'play' : 'pause'; if (play) tryPlay(v); else v.pause(); });
     state.set(v, { intent: clip.hasAttribute('data-manual') || reduce || saveData ? 'idle' : 'auto', inView: false, clip, p });
+    voice(v, bar.querySelector<HTMLButtonElement>('[data-act=sound]'));
     // Portrait cut on narrow screens: swap the source (and the legend marked by the figure's data-narrow) before it plays.
     const narrowSrc = clip.dataset.narrowSrc;
     if (narrowSrc) {

@@ -2,12 +2,12 @@
 import { clamp, lerp } from '../printcell/pack.js';
 import { dipper, reserve, run } from '../stairbuild/figure.js';
 
-const END = 4, LAST = 'lattice', OPEN = 4.6, LEAVE = 1.8, TOUR = 37, MEET = 1.3, NEAR = 0.35, WIDE = 9, ease = (u) => { u = clamp(u); return Math.min(1, u * u * u * (u * (6 * u - 15) + 10)); }; // seconds: finished station before the story starts (long enough to read that the gold cups are not part of the building), the way from it to the two cups, before the story starts again (one slow swing), until the cups touch; half the distance of the cups at rest and when they are raised
+const END = 4, LAST = 'lattice', OPEN = 4.6, LEAVE = 1.8, REST = 2.8, TOUR = 37, MEET = 1.3, NEAR = 0.35, WIDE = 9, ease = (u) => { u = clamp(u); return Math.min(1, u * u * u * (u * (6 * u - 15) + 10)); }; // seconds: finished station before the story starts (long enough to read that the gold cups are not part of the building), the way from it to the two cups, before the story starts again (one slow swing), until the cups touch; half the distance of the cups at rest and when they are raised
 
 export function mountLanling(fig) {
   const $ = (q) => fig.querySelector(q), all = (q) => [...fig.querySelectorAll(q)], rm = matchMedia('(prefers-reduced-motion: reduce)'), W = JSON.parse(fig.dataset.words), names = Object.keys(W.steps);
   const stage = $('.stage'), canvas = $('canvas'), play = $('[data-act="play"]'), range = $('.time input'), pills = all('[data-step]'), eyes = all('[data-view]'), note = $('[data-out="note"]'), both = $('[data-act="render"]'), shot = $('.shot'), img = $('.shot img'), wipe = $('.wipe');
-  let S = null, M = null, crop = null, T = 0, tour = 0, home = true, view = 'station', playing = !rm.matches, frozen = false, opening = false, leaving = false, gone = 0, seek = null, goal = null, fly = null, wait = 0, calm = 0, place = 0, bare = 0, gilt = 1, sway = 0, night = 1, step = '';
+  let S = null, M = null, crop = null, T = 0, tour = 0, home = true, view = 'station', playing = !rm.matches, frozen = false, opening = false, leaving = false, own = false, gone = 0, seek = null, goal = null, fly = null, wait = 0, calm = 0, place = 0, bare = 0, gilt = 1, sway = 0, night = 1, step = '';
   let on = false, ready = false, x = 100, slide = null, hold = null, w = 0, h = 0, first = null, said = '', last = '', rest = 0; // gilt: how much of the cups is there above the station; gone: how far the station has left before the story; frozen: stopped by the button, everything keeps its place
   const dip = dipper(canvas), live = () => S && fig.classList.contains('is-live'), press = (b, v) => b.setAttribute('aria-pressed', String(v)), user = () => S.stage.user, placed = () => (home ? END : M.placeAt(T)), label = () => { play.textContent = playing ? W.pause : W.play; };
   const front = () => { const u = user(); u.az = u.el = u.vaz = u.vel = 0; }, glide = (s) => { fly = rm.matches ? null : { pose: S.pose(), t: 0, s }; if (rm.matches) front(); };
@@ -21,14 +21,14 @@ export function mountLanling(fig) {
   function back(to, k) { const f = () => { T = to; home = false; view = 'station'; fly = null; place = bare = gone = sway = 0; leaving = false; gild(); if (!user().held) front(); wait = 0.2; }; if (rm.matches) f(); else dip.go(f, k); }
   function go(to, seconds, k) { glide(seconds); home = false; view = 'station'; calm = 0; seek = { from: T, to, t: 0, s: seconds, step: k }; if (rm.matches) { T = to; seek = null; place = bare = 0; if (k === LAST) arriveHome(); gild(); } }
   function show(k) { // a step from its start; while the figure is paused, the picture that explains it
-    if (on) compare(false); const was = leaving || gone > 0; halt(); if (k === LAST && home) { if (view !== 'station') look('station'); else if (was) glide(0.9); return; }
+    own = true; if (on) compare(false); const was = leaving || gone > 0; halt(); if (k === LAST && home) { if (view !== 'station') look('station'); else if (was) glide(0.9); return; }
     const to = k === LAST ? M.TOTAL : playing ? M.STEPS[k][0] + 0.01 : M.STEPS[k][1] - 0.02; if (to < T - 0.6) back(to, k); else if (Math.abs(to - T) > 0.02 || home) go(to, clamp(0.8 + Math.abs(to - T) * 0.12, 0.9, 2.4), k);
   }
   function start() { // from the finished station the cups stay and the station fades
-    opening = false; if (rm.matches) return back(0, names[0]); leaving = true; gone = 0; glide(LEAVE); view = 'station';
+    opening = own = false; if (rm.matches) return back(0, names[0]); leaving = true; gone = 0; glide(LEAVE); view = 'station';
   }
   function look(name) { // the finished station from another place
-    if (on) compare(false); const far = !home; halt(); glide(2.2); calm = 0; if (far) { if (rm.matches) arriveHome(); else seek = { from: T, to: M.TOTAL, t: 0, s: 1.8, step: LAST }; } view = name; tour = 0; if (rm.matches) { place = name === 'square' ? 1 : 0; bare = name === 'cups' ? 1 : 0; gild(); }
+    own = true; if (on) compare(false); const far = !home; halt(); glide(2.2); calm = 0; if (far) { if (rm.matches) arriveHome(); else seek = { from: T, to: M.TOTAL, t: 0, s: 1.8, step: LAST }; } view = name; tour = 0; if (rm.matches) { place = name === 'square' ? 1 : 0; bare = name === 'cups' ? 1 : 0; gild(); }
   }
   // ---- the render over the model, seen from its own place
   function lay() { if (!crop || !w) return; const c = crop(w / h), k = w / (c.u1 - c.u0); Object.assign(img.style, { left: `${-c.u0 * k}px`, top: `${-c.v0 * k}px`, width: `${c.w * k}px`, height: `${c.h * k}px` }); shot.classList.toggle('is-inset', c.v0 < -1 || c.v1 > c.h + 1); split(x); }
@@ -57,7 +57,7 @@ export function mountLanling(fig) {
       else if (goal !== null) { T += (goal - T) * (1 - Math.exp(-dt * 12)); if (Math.abs(goal - T) < 0.01) { T = goal; goal = null; if (T >= M.TOTAL) arriveHome(); } }
       else if (playing && !on && !dip.busy && (wait -= dt) < 0) {
         if (leaving) { if ((gone += dt / LEAVE) >= 1) { leaving = false; gone = 0; home = false; T = tour = 0; fly = null; gild(); } }
-        else if (!home) { T += dt; if (T >= M.TOTAL) arriveHome(); } else if ((tour += dt) >= (opening ? OPEN : TOUR)) start();
+        else if (!home) { T += dt; if (T >= M.TOTAL) arriveHome(); } else if ((tour += dt) >= (opening ? OPEN : own ? TOUR : REST)) start(); // the long stay only where a visitor has chosen or turned the station
       }
       if (!leaving && gone > 0) gone = Math.max(0, gone - dt / 0.8);
       const to = view === 'square' ? 1 : 0; if (place !== to) place = to ? Math.min(1, place + dt / 2.4) : Math.max(0, place - dt / 1.8); const b = view === 'cups' ? 1 : 0; if (bare !== b) bare = b ? Math.min(1, bare + dt / 1.6) : Math.max(0, bare - dt / 1.2);
@@ -66,7 +66,7 @@ export function mountLanling(fig) {
       gild(dt);
     }
     if (slide) { slide.t += dt / 1.1; if (slide.t > 0) split(lerp(100, 50, ease(slide.t))); if (slide.t >= 1) slide = null; }
-    calm -= dt; if (!u.held && (place > 0 || on || (calm < 0 && !frozen && (playing || seek || fly)))) { const k = Math.exp(-dt / (place > 0 ? 0.3 : 0.7)); u.az = (u.az - 2 * Math.PI * Math.round(u.az / (2 * Math.PI))) * k; u.el *= k; if (place > 0) u.vaz = u.vel = 0; if (Math.abs(u.az) + Math.abs(u.el) < 1e-4) u.az = u.el = 0; } mark();
+    if (u.held) own = true; calm -= dt; if (!u.held && (place > 0 || on || (calm < 0 && !frozen && (playing || seek || fly)))) { const k = Math.exp(-dt / (place > 0 ? 0.3 : 0.7)); u.az = (u.az - 2 * Math.PI * Math.round(u.az / (2 * Math.PI))) * k; u.el *= k; if (place > 0) u.vaz = u.vel = 0; if (Math.abs(u.az) + Math.abs(u.el) < 1e-4) u.az = u.el = 0; } mark();
     const now = [T, home, gone, view, place, bare, gilt, sway.toFixed(5), fly?.t, u.az.toFixed(5), u.el.toFixed(5), w, h].join(); rest = now === last ? rest + dt : 0; last = now; if (rest < 0.6) draw(dt); // a picture that rests is not drawn again
   }
   const loop = run(fig, {
@@ -82,7 +82,7 @@ export function mountLanling(fig) {
   const then = (f) => { if (live()) { f(); rest = 0; mark(); loop.kick(); } else first = f; };
   loop.on(play, 'click', () => { playing = !playing; wait = 0; if (playing) { frozen = false; if (on) compare(false); if (rm.matches && home) start(); } else if (!on) frozen = true; label(); rest = 0; loop.kick(); });
   pills.forEach((b) => loop.on(b, 'click', () => then(() => show(b.dataset.step)))); eyes.forEach((b) => loop.on(b, 'click', () => then(() => look(b.dataset.view)))); loop.on(both, 'click', () => then(() => compare(!on)));
-  loop.on(range, 'input', () => then(() => { const to = (Number(range.value) / 1000) * M.TOTAL; if (on) compare(false); const was = home; halt(); wait = 1.2; if (was) { glide(0.9); home = false; view = 'station'; } if (rm.matches) { T = to; place = bare = 0; gild(); if (T >= M.TOTAL) arriveHome(); } else goal = to; }));
+  loop.on(range, 'input', () => then(() => { const to = (Number(range.value) / 1000) * M.TOTAL; own = true; if (on) compare(false); const was = home; halt(); wait = 1.2; if (was) { glide(0.9); home = false; view = 'station'; } if (rm.matches) { T = to; place = bare = 0; gild(); if (T >= M.TOTAL) arriveHome(); } else goal = to; }));
   // the handle: pointer or finger anywhere on the picture (a finger that scrolls the page leaves it alone), arrow keys on the handle
   let drag = false, down = null; const to = (e) => { const b = stage.getBoundingClientRect(); slide = null; split(((e.clientX - b.left) / b.width) * 100); }, area = $('.cover');
   loop.on(area, 'pointerdown', (e) => { if (e.button || !fig.classList.contains('is-shot')) return; down = e.clientX; drag = e.pointerType !== 'touch'; area.setPointerCapture(e.pointerId); if (drag) to(e); }); loop.on(area, 'pointermove', (e) => { if (down === null) return; drag ||= Math.abs(e.clientX - down) > 6; if (drag) to(e); });

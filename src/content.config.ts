@@ -63,6 +63,7 @@ const mediaVideo = z.object({
   narrow_src: text.optional(),
   narrow_poster: text.optional(),
   narrow_legend: text.optional(),
+  sound: z.literal(true).optional(), // the file (and the narrow one) has a sound track: it starts muted, the bar has a button Sound on/Sound off
   ...listFields,
 }).strict();
 
@@ -286,6 +287,11 @@ const lanlingCups = z.object({
   }).strict(),
 }).strict();
 const pairChart = z.object({ title: text, min: z.number(), max: z.number(), ticks: z.array(z.number()).min(2), first: text, second: text, rows: z.array(z.object({ name: text, first: z.number(), second: z.number() }).strict()).min(1), caption: text }).strict();
+// The timber structure of the whole building, step by step (components/ParallelFrame.astro).
+const parallelFrame = z.object({
+  poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(),
+  words: z.object({ play: text, pause: text, slider: text, steps: z.record(z.enum(['cores', 'floors', 'bar', 'stairs', 'facade']), z.object({ name: text, text }).strict()), parts: z.record(z.enum(['core', 'lift', 'column', 'beam', 'floor', 'bar', 'tourists', 'commuters', 'residents', 'show', 'egress', 'attic', 'bamboo']), text) }).strict(),
+}).strict();
 const parallelBay = z.object({
   poster: text, narrow_poster: text, label: text, caption: text, legend: text.optional(), list: text,
   words: z.object({ play: text, pause: text, slider: text, apart: text, together: text, empty: text, groups: z.record(z.enum(['whole', 'ground', 'frame', 'stair', 'facade', 'roof']), z.object({ name: text, text: text.optional() }).strict()), steps: z.record(z.enum(['apart', 'ground', 'lower', 'upper', 'facade', 'roof', 'closed']), text), parts: z.array(text).length(41) }).strict(),
@@ -381,6 +387,7 @@ const storySection = z.object({
   sound_loop: soundLoop.optional(),
   warp_nets: warpNets.optional(),
   brain_picture: brainPicture.optional(),
+  parallel_frame: parallelFrame.optional(), // stands before the parts of the section
   tower_skin: towerSkin.optional(),
   lanling_cups: lanlingCups.optional(),
   sheet_walk: sheetWalk.optional(),

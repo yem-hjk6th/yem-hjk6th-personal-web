@@ -9,20 +9,21 @@ import { below, clamp, lerp } from '../printcell/pack.js';
 const GROUPS = {
   drive: ['motor', 'motor_caps', 'motor_box', 'motor_gland', 'gearbox', 'name_plate', 'adaptor', 'coupling', 'motor_plate'],
   feed: ['hopper_tube', 'hopper_rim', 'hopper_clamp', 'funnel', 'feed_pipe', 'pellet_core'],
-  body: ['housing', 'feed_block'], bolts: ['clamp_screws'], mount: ['mount'], hot: ['barrel', 'heater', 'nozzle', 'thermocouple'], flow: ['screw', 'melt'],
-  cage: ['cage', 'bore_holders', 'cam_arms'], cams: ['cam_bodies', 'cam_trims', 'lens_glass'], scopes: ['bore_heads', 'bore_boots'], cables: ['cables'],
+  body: ['housing', 'housing_disc', 'feed_block'], near: [], bolts: ['clamp_screws'], mount: ['mount'], hot: ['barrel', 'heater', 'nozzle', 'thermocouple'], flow: ['screw', 'melt'],
+  cage: ['cage', 'cage_screws', 'bore_holders', 'cam_arms'], cams: ['cam_bodies', 'cam_trims', 'lens_glass'], scopes: ['bore_heads', 'bore_boots'], cables: ['cables'],
 };
 const OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, names]) => names.map((n) => [n, g])));
-const CUT = { housing: 1, feed_block: -1, barrel: 1, heater: -1, nozzle: 1, motor_plate: -1 }; // cut along the axis; the sign is the direction of the hatching
+const CUT = { housing: 1, housing_disc: 1, feed_block: -1, barrel: 1, heater: -1, nozzle: 1, motor_plate: -1 }; // cut along the axis; the sign is the direction of the hatching
+const PLATE = /^(housing|housing_disc|clamp_screws)$/; // the side plate that faces the viewer and its bolts are a group of their own (near): they fade in the steps that look behind them
 const H = 1.06, PITCH = 15, LENS = { A: [94.14, -0.44, 45.72], B: [-99.4, 0.17, 48.84] };
 
 // what each step shows: camera, light on each group (0 = dark), groups that leave, cut (1 = open to the axis), sight lines
 export const STEPS = {
   whole: { view: { target: new Vector3(4, 0, 258), az: -1.2, el: 0.17, dist: 1210 }, dim: {}, reach: 420, pool: 260, eyes: 0.6, scopes: 0 },
-  extruder: { view: { target: new Vector3(20, 0, 142), az: -1.38, el: 0.13, dist: 780 }, dim: { drive: 0.75, mount: 0.3 }, hide: ['cage', 'cams', 'scopes', 'cables', 'bolts'], cut: 1, reach: 260, pool: 210, eyes: 0, scopes: 0 },
-  cage: { view: { target: new Vector3(4, 0, 84), az: -0.98, el: 0.38, dist: 850 }, dim: { drive: 0.07, feed: 0.07, body: 0.1, bolts: 0.12, mount: 0.07, hot: 0.12, flow: 0.18, cams: 0.6, scopes: 0.7, cables: 0.16 }, reach: 220, pool: 230, eyes: 0, scopes: 0 },
-  cameras: { view: { target: new Vector3(0, 0, 38), az: -1.42, el: 0.3, dist: 800 }, dim: { drive: 0.07, feed: 0.07, body: 0.09, bolts: 0.1, mount: 0.07, hot: 0.4, flow: 0.5, cage: 0.32, cams: 1.7, scopes: 0.4, cables: 0.35 }, reach: 220, pool: 240, eyes: 1, scopes: 0 },
-  scopes: { view: { target: new Vector3(0, 6, 9), az: 1.3, el: 0.3, dist: 250 }, dim: { drive: 0.1, feed: 0.1, body: 0.15, bolts: 0.15, mount: 0.1, hot: 0.9, flow: 0.6, cage: 0.5, cams: 0.4, cables: 0.35 }, reach: 120, pool: 125, eyes: 0, scopes: 1 },
+  extruder: { view: { target: new Vector3(20, 0, 142), az: -1.38, el: 0.13, dist: 780 }, dim: { drive: 0.75, mount: 0.3 }, hide: ['near', 'cage', 'cams', 'scopes', 'cables', 'bolts'], cut: 1, reach: 260, pool: 210, eyes: 0, scopes: 0 },
+  cage: { view: { target: new Vector3(4, 0, 84), az: -0.98, el: 0.38, dist: 850 }, dim: { drive: 0.07, feed: 0.07, body: 0.1, near: 0.1, bolts: 0.12, mount: 0.07, hot: 0.12, flow: 0.18, cams: 0.6, scopes: 0.7, cables: 0.16 }, hide: ['near'], reach: 220, pool: 230, eyes: 0, scopes: 0 },
+  cameras: { view: { target: new Vector3(0, 0, 38), az: -1.42, el: 0.3, dist: 800 }, dim: { drive: 0.07, feed: 0.07, body: 0.09, near: 0.09, bolts: 0.1, mount: 0.07, hot: 0.4, flow: 0.5, cage: 0.32, cams: 1.7, scopes: 0.4, cables: 0.35 }, reach: 220, pool: 240, eyes: 1, scopes: 0 },
+  scopes: { view: { target: new Vector3(0, 6, 9), az: 1.3, el: 0.3, dist: 250 }, dim: { drive: 0.1, feed: 0.1, body: 0.15, near: 0.15, bolts: 0.15, mount: 0.1, hot: 0.9, flow: 0.6, cage: 0.5, cams: 0.4, cables: 0.35 }, reach: 120, pool: 125, eyes: 0, scopes: 1 },
 };
 const Z = new Vector3(0, 0, 1), HOME = -1.2; // the lights keep their place relative to the viewer
 
@@ -32,7 +33,7 @@ export function createHeadScene(canvas, quality, pack) {
   const G = Object.fromEntries(Object.keys(GROUPS).map((k) => [k, { show: { value: 1 }, dim: { value: 1 }, items: [] }]));
 
   function skin(name, g, hatch) { // the part's material with its group's fade, light and, for cut parts, a hatched section
-    const M = name === 'glass' ? MeshPhysicalMaterial : MeshStandardMaterial, m = new M({ ...LOOK[name], ...(hatch && { side: DoubleSide, clippingPlanes: [plane] }) }), cap = hatch ? new Color(LOOK[name].color).lerp(new Color(0xb9bdc6), 0.35) : null;
+    const M = name === 'glass' ? MeshPhysicalMaterial : MeshStandardMaterial, m = new M({ ...LOOK[name], ...(hatch && { side: DoubleSide, clippingPlanes: [plane], clipShadows: true }) }), cap = hatch ? new Color(LOOK[name].color).lerp(new Color(0xb9bdc6), 0.35) : null;
     m.customProgramCacheKey = () => `head-tour-${hatch ?? 0}-${name === 'glass'}`;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uShow: g.show, uDim: g.dim, uOpen: open, uDpr: dpr, uCap: { value: cap ?? new Color() } });
@@ -48,7 +49,9 @@ export function createHeadScene(canvas, quality, pack) {
   const skins = {}, skinOf = (name, g, hatch) => (skins[`${name}|${g}|${hatch ?? 0}`] ??= skin(name, G[g], hatch));
   const raw = Object.fromEntries(pack.head.parts.map((p) => [p.name, p])), arm = buildArm({ ...pack, head: { ...pack.head, parts: pack.head.parts.filter((p) => p.node === 'head' && !p.inst) } }), head = arm.tool; head.removeFromParent(); head.position.set(0, 0, 0); head.quaternion.identity(); scene.add(head);
   let screw = null;
-  head.traverse((o) => { if (!o.isMesh) return; const base = o.name.replace(/_\d+$/, ''), n = raw[o.name].mat, g = OF[base] ?? 'body'; o.material = skinOf(n, g, CUT[base]); G[g].items.push(o); if (base === 'screw') screw = o; });
+  const half = (g, keep) => { const p = g.attributes.position, i = g.index.array, out = []; for (let k = 0; k < i.length; k += 3) if (keep === [i[k], i[k + 1], i[k + 2]].every((v) => p.getY(v) < -40.5 && p.getX(v) < 39.95)) out.push(i[k], i[k + 1], i[k + 2]); const o = new BufferGeometry(); for (const n in g.attributes) o.setAttribute(n, g.attributes[n]); o.setIndex(out); return o; }; // the flat near side plate ends where the corner of the housing begins to turn
+  for (const o of [...head.children]) { if (!o.isMesh) continue; const base = o.name.replace(/_\d+$/, ''), n = raw[o.name].mat, g = OF[base] ?? 'body'; o.material = skinOf(n, g, CUT[base]); G[g].items.push(o); if (base === 'screw') screw = o;
+    if (PLATE.test(base)) { const q = o.clone(); q.geometry = half(o.geometry, true); o.geometry = half(o.geometry, false); q.material = skinOf(n, 'near', CUT[base]); G.near.items.push(q); head.add(q); } }
 
   // pellets: hopper and feed pipe from the model, the screw channel filled here
   const inst = raw.pellets.inst, a0 = new Vector3(27, 0, 197), pipe = new Vector3(45, 0, 57), PIPE = pipe.length(); pipe.normalize();
@@ -116,7 +119,7 @@ export function createHeadScene(canvas, quality, pack) {
       tips.forEach((f, j) => { const on = (j ? -1 : 1) === S.side ? P.scopes : 0; f.a += (on - f.a) * (now ? 1 : 1 - Math.exp(-dt * 10)); f.o.visible = f.a > 0.01; f.m.material.uniforms.uA.value = f.a; f.l.material.opacity = 0.75 * f.a; });
       fly = instant ? 1 : Math.min(1, fly + dt * pace); const e = fly * fly * fly * (fly * (6 * fly - 15) + 10), V1 = P.view; for (const q of ['az', 'el', 'dist']) cur[q] = lerp(from[q] || V1[q], V1[q], e); if (fly >= 1) cur.target.copy(V1.target); else cur.target.lerpVectors(from.target, V1.target, e);
       sway += ((fly < 1 ? 0 : drift) - sway) * (1 - Math.exp(-dt * 1.5)); const v = { ...cur, az: cur.az + Math.sin(clock * 0.3) * 0.15 * sway }, turn = v.az + stage.user.az - HOME;
-      stage.light(cur.target, P.reach); key.position.sub(cur.target).applyAxisAngle(Z, turn).add(cur.target); rim.position.copy(rim0).applyAxisAngle(Z, turn); scene.environmentRotation.set(0, 0, turn); stage.look(v, dt); stage.render();
+      stage.light(cur.target, P.reach); key.shadow.normalBias = P.reach / 230; /* the wider the picture, the coarser its shadow map: the flat plates showed dots */ key.position.sub(cur.target).applyAxisAngle(Z, turn).add(cur.target); rim.position.copy(rim0).applyAxisAngle(Z, turn); scene.environmentRotation.set(0, 0, turn); stage.look(v, dt); stage.render();
     },
     project(p) { const v = new Vector3(...p).project(stage.camera), [W, HH] = stage.size; return [(v.x + 1) * 0.5 * W, (1 - v.y) * 0.5 * HH]; },
     async warm() { plane.constant = 0.02; [...Object.values(eyes), ...tips].forEach((f) => { f.o.visible = true; }); await stage.renderer.compileAsync(scene, stage.camera); stage.render(); },

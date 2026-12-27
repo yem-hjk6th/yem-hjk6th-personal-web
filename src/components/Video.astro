@@ -5,6 +5,7 @@
 // attribute, so readers who ask for reduced motion (or save data, or whose clip is `play: manual`)
 // get the poster and a Play button, and nothing is downloaded until they press it.
 // Below the picture: Play/Pause, a progress line that can be dragged, the time (clips over 15 s) and Enlarge.
+// A clip with `sound: true` in the content has one more button, Unmute/Mute. It starts muted like every other clip; the rules for the sound are in clips.ts.
 // The same bar stands under the enlarged picture, so the browser's own bar never covers the clip.
 // Without scripting the native controls stay on; the bar's place is empty until the script takes over, so nothing moves.
 // The script is ../scripts/clips.ts. The page loads it as well ([slug].astro): a clip that is first drawn inside a
@@ -21,8 +22,10 @@ interface Props {
   posterFormat?: 'avif' | 'webp' | 'png' | 'jpg';
   width: number;
   height: number;
-  /** what the clip shows; the video carries no sound */
+  /** what the clip shows */
   label: string;
+  /** `sound: true` in the content: the file has a sound track; it is muted until the visitor presses Unmute */
+  sound?: boolean;
   /** `play: manual` in the content: no autoplay, the visitor presses Play */
   manual?: boolean;
   /** A portrait cut for narrow screens (script swaps the source before it plays); its poster sets the shape */
@@ -31,14 +34,14 @@ interface Props {
   id?: string;
   class?: string;
 }
-const { src, poster, posterFormat = 'webp', width, height, label, manual = false, narrowSrc = null, narrowPoster = null, id, class: cls } = Astro.props;
+const { src, poster, posterFormat = 'webp', width, height, label, sound = false, manual = false, narrowSrc = null, narrowPoster = null, id, class: cls } = Astro.props;
 const posterUrl = poster ? (await getImage({ src: poster, format: posterFormat, width: Math.min(poster.width, width) })).src : undefined;
 const narrowPosterUrl = narrowSrc && narrowPoster ? (await getImage({ src: narrowPoster, format: posterFormat, width: Math.min(narrowPoster.width, width) })).src : undefined;
 const seconds = videoSeconds(src);
 // Button texts (the script reads them from the data attributes).
 const T = { pause: 'Pause', play: 'Play', enlarge: 'Enlarge the video', close: 'Close', seek: 'Position in the video' };
 ---
-<div class:list={['clip', cls]} data-clip data-manual={manual ? '' : undefined} data-seconds={seconds.toFixed(2)}
+<div class:list={['clip', cls]} data-clip data-has-sound={sound ? '' : undefined} data-manual={manual ? '' : undefined} data-seconds={seconds.toFixed(2)}
   data-narrow-src={narrowSrc ?? undefined} data-narrow-poster={narrowPosterUrl} data-narrow-seconds={narrowSrc ? videoSeconds(narrowSrc).toFixed(2) : undefined}
   data-narrow-w={narrowPoster?.width} data-narrow-h={narrowPoster?.height}
   data-t-pause={T.pause} data-t-play={T.play} data-t-close={T.close}>
@@ -46,6 +49,7 @@ const T = { pause: 'Pause', play: 'Play', enlarge: 'Enlarge the video', close: '
     muted loop playsinline preload="none" disablepictureinpicture controls aria-label={label}></video>
   <div class="clip-bar">
     <button type="button" class="clip-btn" data-act="toggle">{T.play}</button>
+    {sound && <button type="button" class="clip-btn" data-act="sound" aria-label="Turn sound on">Unmute</button>}
     <input type="range" class="clip-seek" data-act="seek" min="0" max={seconds.toFixed(2)} step="any" value="0" aria-label={T.seek} />
     <span class="clip-time" data-out="time" hidden={seconds <= 15}>0:00 / {clock(seconds)}</span>
     <button type="button" class="clip-btn clip-icon" data-act="enlarge" aria-label={T.enlarge} title={T.enlarge}>
@@ -79,6 +83,16 @@ const T = { pause: 'Pause', play: 'Play', enlarge: 'Enlarge the video', close: '
     .clip-icon svg { width: 20px; height: 20px; }
     .clip-seek::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8.5px; }
     .clip-seek::-moz-range-thumb { width: 20px; height: 20px; }
+  }
+  /* A clip with sound has five things in its bar: every button is 44 px high, and on a narrow screen the line has a row of its own above the others. */
+  .clip-btn[data-act=sound] { min-width: 6.2rem; }
+  .clip-btn[hidden] { display: none; }
+  [data-has-sound] .clip-btn, [data-has-sound] .clip-seek { min-height: 44px; }
+  [data-has-sound] .clip-icon { width: 44px; }
+  @media (max-width: 40rem) {
+    [data-has-sound]:not(.is-turned) .clip-bar { flex-wrap: wrap; row-gap: 0; }
+    [data-has-sound]:not(.is-turned) .clip-seek { order: -1; flex: 1 0 100%; }
+    [data-has-sound]:not(.is-turned) .clip-time { margin-left: auto; }
   }
   /* The enlarged clip: as large as the window allows (--ar is the clip's width / height), its bar below it. */
   .clip-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); background: var(--bg); overflow: hidden; }

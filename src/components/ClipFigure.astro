@@ -8,7 +8,7 @@ import { inline } from '../lib/media';
 interface Props {
   v: {
     url: string | null; poster: any; caption?: string; credit?: string; legend?: string; terms?: { term: string; text: string }[];
-    narrowUrl?: string | null; narrowPoster?: any; narrow_legend?: string;
+    narrowUrl?: string | null; narrowPoster?: any; narrow_legend?: string; sound?: true;
     list_intro?: string; list?: string[]; list_style?: 'bullets'; list_after?: string;
   };
   title: string;
@@ -21,7 +21,7 @@ const Tag = v.list_style === 'bullets' ? 'ul' : 'ol';
 ---
 <figure class="video clipfig">
   <Video src={v.url!} poster={v.poster} width={v.poster?.width ?? 1280} height={v.poster?.height ?? 720}
-    label={v.caption ?? `Video for ${title}`} manual={manual} narrowSrc={v.narrowUrl} narrowPoster={v.narrowPoster} />
+    label={v.caption ?? `Video for ${title}`} sound={v.sound} manual={manual} narrowSrc={v.narrowUrl} narrowPoster={v.narrowPoster} />
   {v.narrow_legend && <div class="legend legend-narrow">{paras(v.narrow_legend).map((t) => <p set:html={inline(t)} />)}</div>}
   {caption && <figcaption>{caption}</figcaption>}
   {v.legend && <div class="legend legend-wide">{paras(v.legend).map((t) => <p set:html={inline(t)} />)}</div>}

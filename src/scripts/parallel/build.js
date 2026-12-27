@@ -30,12 +30,20 @@ export function builder({ by, style, hulls = false }) {
   function face(p) { const n = cross(sub(p[2], p[0]), sub(p[3], p[1])), l = len(n) || 1; quad(p); if (hulls) hull([...p.map((q) => q.map((v, k) => v - ((n[k] / l) * 0.1) / S)), ...p.map((q) => q.map((v, k) => v + ((n[k] / l) * 0.1) / S))]); }
   /** A bar of square section between two points (upright faces). */
   function bar(p, q, w, h = w) { const d = sub(q, p), l = Math.hypot(d[0], d[1]) || 1, sx = (-d[1] / l) * w / 2, sy = (d[0] / l) * w / 2, r = (e, s, t) => [e[0] + sx * s, e[1] + sy * s, e[2] + t * h / 2]; block([r(p, -1, -1), r(q, -1, -1), r(q, 1, -1), r(p, 1, -1), r(p, -1, 1), r(q, -1, 1), r(q, 1, 1), r(p, 1, 1)]); }
-  /** A plate over an outline in plan (counter-clockwise); z0, z1: numbers or functions of x and y; cut(p, q): true for a side that is a cut through the building or hidden */
-  function plate(line, z0, z1, { cut = () => false, below = true } = {}) {
-    const n = line.length, top = line.map(([x, y]) => [x, y, f(z1, x, y)]), low = line.map(([x, y]) => [x, y, f(z0, x, y)]), T = ShapeUtils.triangulateShape(line.map(([x, y]) => new Vector2(x, y)), []);
+  /** A plate over an outline in plan (counter-clockwise); z0, z1: numbers or functions of x and y; cut(p, q): true for a side that is a cut through the building or hidden; holes: outlines of openings */
+  function plate(line, z0, z1, { cut = () => false, below = true, holes = [] } = {}) {
+    const n = line.length, all = [line, ...holes].flat(), top = all.map(([x, y]) => [x, y, f(z1, x, y)]), low = all.map(([x, y]) => [x, y, f(z0, x, y)]), T = ShapeUtils.triangulateShape(line.map(([x, y]) => new Vector2(x, y)), holes.map((h) => h.map(([x, y]) => new Vector2(x, y))));
     const flat = (P3, up) => { const q = P3.map((p) => p.map((v) => v * S)); let m = cross(sub(q[T[0][1]], q[T[0][0]]), sub(q[T[0][2]], q[T[0][0]])); const l = len(m), s = m[2] > 0 === up ? 1 : -1; m = m.map((v) => (v / l) * s); const i = b.pos.length / 3; q.forEach((p) => vert(p, m, 2e3, 2e3, 4e3, 4e3)); for (const t of T) b.idx.push(...(s > 0 ? t : [t[0], t[2], t[1]]).map((k) => k + i)); now.to = b.idx.length; };
     flat(top, true); if (below) flat(low, false); for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (cut(line[i], line[j])) continue; const [ax, ay] = line[i], [bx, by_] = line[j]; quad([low[i], low[j], top[j], top[i]], [(ax + bx) / 2 - (by_ - ay), (ay + by_) / 2 + (bx - ax), (low[i][2] + top[j][2]) / 2]); }
+    let k = n; for (const h of holes) { const m = h.length, turn = h.reduce((a, p, i) => { const q = h[(i + 1) % m]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1; for (let i = 0; i < m; i++) { const [a, c] = [k + i, k + ((i + 1) % m)], [ax, ay] = h[i], [bx, by_] = h[(i + 1) % m]; quad([low[a], low[c], top[c], top[a]], [(ax + bx) / 2 + (by_ - ay) * turn, (ay + by_) / 2 - (bx - ax) * turn, (low[a][2] + top[c][2]) / 2]); } k += m; }
     if (hulls) for (const t of T) hull([...t.map((k) => low[k]), ...t.map((k) => top[k])]);
   }
-  return { solid, clear, pieces, P, quad, block, box, face, bar, plate, hull, scale: (s) => { S = s; }, get at() { return now; } };
+  /** A flat piece of any outline that stands upright: line: points (distance along d, height), a: its zero in plan, d: direction in plan, o: thickness as a way in plan */
+  function board(line, a, d, o) {
+    const at = (k, t) => [a[0] + d[0] * line[k][0] + o[0] * t, a[1] + d[1] * line[k][0] + o[1] * t, line[k][1]], T = ShapeUtils.triangulateShape(line.map(([x, y]) => new Vector2(x, y)), []), n = line.length, turn = line.reduce((s, p, i) => { const q = line[(i + 1) % n]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1, l = Math.hypot(o[0], o[1]);
+    for (const t of [0, 1]) { const m = [(o[0] / l) * (t ? 1 : -1), (o[1] / l) * (t ? 1 : -1), 0], i = b.pos.length / 3, right = (d[1] * m[0] - d[0] * m[1]) * turn > 0; line.forEach((_, k) => vert(at(k, t).map((v) => v * S), m, 2e3, 2e3, 4e3, 4e3)); for (const e of T) b.idx.push(...(right ? e : [e[0], e[2], e[1]]).map((k) => k + i)); now.to = b.idx.length; }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, p = line[i], q = line[j], e = [(p[0] + q[0]) / 2 - (q[1] - p[1]) * turn, (p[1] + q[1]) / 2 + (q[0] - p[0]) * turn]; quad([at(i, 0), at(j, 0), at(j, 1), at(i, 1)], [a[0] + d[0] * e[0] + o[0] / 2, a[1] + d[1] * e[0] + o[1] / 2, e[1]]); }
+    if (hulls) for (const e of T) hull([...e.map((k) => at(k, 0)), ...e.map((k) => at(k, 1))]);
+  }
+  return { solid, clear, pieces, P, quad, block, box, face, bar, plate, board, hull, scale: (s) => { S = s; }, get at() { return now; } };
 }
