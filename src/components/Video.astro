@@ -67,7 +67,7 @@ const T = { pause: 'Pause', play: 'Play', enlarge: 'Enlarge the video', close: '
   @media (scripting: enabled) { [data-clip] > video::-webkit-media-controls { animation: clip-native 1ms 6s both; } }
   @keyframes clip-native { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
   [data-clip][data-on] > video { cursor: pointer; }
-  .clip-btn { flex: none; font: inherit; font-size: .875rem; font-weight: 600; font-variation-settings: 'wdth' 90; line-height: 1.2; color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 999px; min-width: 4.4rem; min-height: 36px; padding: 0 .9rem; cursor: pointer; }
+  .clip-btn { flex: none; font: inherit; font-size: .875rem; font-weight: 600; font-variation-settings: 'wdth' var(--w-text); line-height: 1.2; color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 999px; min-width: 4.4rem; min-height: 36px; padding: 0 .9rem; cursor: pointer; }
   .clip-btn:hover { border-color: var(--ink); }
   .clip-icon { min-width: 0; width: 36px; padding: 0; display: grid; place-items: center; }
   .clip-icon svg { width: 17px; height: 17px; }
@@ -76,7 +76,7 @@ const T = { pause: 'Pause', play: 'Play', enlarge: 'Enlarge the video', close: '
   .clip-seek::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--at), var(--rule) var(--at)); }
   .clip-seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%; background: var(--ink); border: 0; }
   .clip-seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 0; }
-  .clip-time { flex: none; font-size: .875rem; line-height: 1; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; }
+  .clip-time { flex: none; font-size: .875rem; line-height: 1; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' var(--w-text); }
   @media (max-width: 40rem), (pointer: coarse) {
     .clip-btn, .clip-seek { min-height: 44px; }
     .clip-icon { width: 44px; }
@@ -99,6 +99,7 @@ const T = { pause: 'Pause', play: 'Play', enlarge: 'Enlarge the video', close: '
   .clip-dialog::backdrop { background: none; }
   .clip-big { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw - clamp(1.5rem, 6vw, 5rem), (100dvh - 6.5rem) * var(--ar, 1.7778)); min-width: min(100vw - 1.5rem, 19rem); }
   .clip-big video { display: block; width: 100%; height: auto; aspect-ratio: var(--ar, 1.7778); background: var(--surface); border-radius: 8px; cursor: pointer; }
+  @media (max-height: 30rem) { .clip-big { min-width: 0; } .clip-big .clip-bar { width: max(100%, min(100vw - 1.5rem, 19rem)); position: relative; left: 50%; transform: translateX(-50%); } } /* a tall clip in a low window gets narrower than its bar */
   .clip-dialog .clip-seek { touch-action: none; }
   /* a wide clip on an upright phone lies on its side and fills the screen */
   .clip-dialog.is-turned .clip-big { width: min(100dvh - 1.5rem, (100vw - 4.5rem) * var(--ar, 1.7778)); min-width: 0; transform: translate(-50%, -50%) rotate(90deg); }

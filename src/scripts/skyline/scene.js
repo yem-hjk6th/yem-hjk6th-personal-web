@@ -1,12 +1,14 @@
 // The station as a 3D scene. Its parts stand still; what is there at a time T is decided in the shaders. The shell is one surface: every point knows its
 // place on the flat screen that hangs from the traced line, so the screens travel, their steps soften into the wave and the surface closes over the platform.
 import { BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, Quaternion, RGBADepthPacking, ShaderMaterial, ShapeUtils, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
-import { ARCH, AX, BLOCKS, C, clamp, columns, D0, DECK, eyeFaces, fins, grow, lerp, LOW, PLAT, PUT, rect, round, shellFaces, sights, skirtFaces, soft, state, STEPS, TOTAL, X0, X1 } from './model.js';
+import { openStage } from '../printcell/stage.js';
+import { rest } from '../slices.js';
+import { ARCH, AX, BLOCKS, C, clamp, columns, D0, DECK, eyeFaces, fins, FIRST, grow, lerp, LOW, PLAT, PUT, rect, round, shellFaces, sights, skirtFaces, soft, state, STEPS, TOTAL, X0, X1 } from './model.js';
 import { CITY, GREEN } from './data.js';
 import { ARCS, BRIDGES, CLAY, FOOT, FORM, FORM2, HOLLOW, JOINTS, LAWN, LINES, MARKS, PAVED, PEOPLE, PIERS, PLAZA, POND, POSTS, QUAY, RIVER, ROAD2, ROADS, SAND, TREES } from './site.js';
 import { pose, RENDER, window_ } from './views.js';
 import { clearing } from './clear.js';
+import { aim } from './film.js';
 
 const RAD = Math.PI / 180, MID = (X0 + X1) / 2, HALF = (X1 - X0) / 2, f1 = (v) => Number(v).toFixed(3);
 const COMMON = /* glsl */ `
@@ -55,21 +57,22 @@ function solid() {
   return { pos, nor, tag, q, idx, quad, cap, wall, ring, prism, box, ccw };
 }
 
-export function createStation(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene, renderer, camera } = stage; renderer.shadowMap.autoUpdate = false;
+export async function createStation(canvas, quality) {
+  const stage = await openStage(canvas, quality), { scene, renderer, camera } = stage; renderer.shadowMap.autoUpdate = false;
   const fit = stage.resize; stage.resize = (w, h) => { fit(w, h); camera.clearViewOffset(); camera.updateProjectionMatrix(); }; // the middle stays the middle
   const lamps = []; scene.traverse((o) => { if (o.isLight) lamps.push(o); }); const key = lamps.find((l) => l.castShadow), rim = lamps.find((l) => l.isDirectionalLight && !l.castShadow), amb = lamps.find((l) => l.isAmbientLight);
   key.shadow.normalBias = 0.35; key.shadow.bias = -0.0006; key.color.set(0xfff6ea); key.intensity = 2.5; rim.color.set(0xd8e2f0); rim.intensity = 1.2; rim.position.set(-700, -900, 520); amb.intensity = 0.16; amb.color.set(0xd4dcea); scene.environmentIntensity = 0.42;
-  const val = (v) => ({ value: v }), U = { uFar: val(new Vector2(330, 640)), uAu: val(new Color(0xf2bd45)), uCity: val(0), uRail: val(0), uHead: val(new Vector2()), uRead: val(0), uGold: val(0), uDrop: val(0), uGo: val(0), uSoft: val(0), uFold: val(0), uWhite: val(0), uSeams: val(0), uBlocks: val(0), uLamps: val(0), uPark: val(0), uDim: val(1), uTime: val(0), uBeam: val(0), uFirm: val(0) }, gaps = clearing(); U.uShow = val(gaps.show);
+  const val = (v) => ({ value: v }), U = { uFar: val(new Vector2(330, 640)), uAu: val(new Color(0xf2bd45)), uCity: val(0), uHead: val(new Vector2()), uRead: val(0), uGold: val(0), uDrop: val(0), uGo: val(0), uSoft: val(0), uFold: val(0), uWhite: val(0), uSeams: val(0), uBlocks: val(0), uLamps: val(0), uPark: val(0), uDim: val(1), uKeep: val(1), uTime: val(0), uBeam: val(0), uFirm: val(0) }, gaps = clearing(); U.uShow = val(gaps.show);
   const pick = (...k) => Object.fromEntries(['uFar', 'uAu', ...k].map((n) => [n, U[n]]));
   const add = (G, m, { cast = true, depth = null, order = 0 } = {}) => { const o = new Mesh(G, m); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = order; if (depth) { o.customDepthMaterial = patch(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }), ...depth); o.customDepthMaterial.side = DoubleSide; } scene.add(o); return o; };
   const std = (o) => new MeshStandardMaterial({ roughness: 0.75, ...o }), matt = (o) => new MeshLambertMaterial(o); // order: what stands in front is drawn first, the ground last
 
+  await rest();
   // ---- ground, roads, water
   const ground = solid(), G = (c) => new Color(c).toArray(), at = (p, z, c) => ground.cap(ground.ccw(p), z, [...G(c), c === 'water' ? 1 : 0]);
   ground.cap([[-1100, -1100], [1100, -1100], [1100, 1100], [-1100, 1100]], -0.3, [0.022, 0.024, 0.026, 0]); ROADS.forEach((p) => ground.cap(ground.ccw(p), -0.15, [0.052, 0.054, 0.058, 0])); ground.cap(ground.ccw(PLAZA), 0, [0.062, 0.064, 0.068, 2]); RIVER.forEach((p) => ground.cap(ground.ccw(p), -0.08, [0.035, 0.057, 0.098, 1]));
-  add(geometry(ground, { aTag: [ground.tag, 4] }), patch(matt(), 'ground', pick('uTime', 'uDim', 'uPark'), {
-    attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag;', color: 'bool water = vTag.a > .5 && vTag.a < 1.5; diffuseColor.rgb = vTag.rgb * (vTag.a > .5 ? 1. : uDim); if (water) { float w = sin(vF.x * .045 + sin(vF.y * .031) * 1.6 + uTime * .22) * sin(vF.y * .06 - vF.x * .017 + uTime * .16); diffuseColor.rgb *= 1. + .10 * w; } else if (vTag.a > 1.5) { vec3 pave = vec3(.150, .152, .154) * (.94 + .12 * hh(floor(vF.xy / 9.))); diffuseColor.rgb = mix(vTag.rgb, pave, soft((uPark * 1.3 - (vF.x + 285.) / 590.) / .3)); }' }), { cast: false, order: -1 });
+  add(geometry(ground, { aTag: [ground.tag, 4] }), patch(matt(), 'ground', pick('uTime', 'uDim', 'uKeep', 'uPark'), {
+    attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag;', color: 'bool water = vTag.a > .5 && vTag.a < 1.5; diffuseColor.rgb = vTag.rgb * (vTag.a > .5 ? 1. : uDim); if (water) { float w = sin(vF.x * .045 + sin(vF.y * .031) * 1.6 + uTime * .22) * sin(vF.y * .06 - vF.x * .017 + uTime * .16); diffuseColor.rgb *= 1. + .10 * w; } else if (vTag.a > 1.5) { vec3 pave = vec3(.150, .152, .154) * (.94 + .12 * hh(floor(vF.xy / 9.))); diffuseColor.rgb = mix(vTag.rgb, pave, soft((uPark * 1.3 - (vF.x + 285.) / 590.) / .3)); } if (vTag.a > .5) diffuseColor.rgb *= uKeep;' }), { cast: false, order: -1 });
 
   // ---- ways over the river: the road bridges are there from the start, the footbridges and the deck by the water come with the park
   const span = solid(), way = (s, t) => s.slice(1).forEach(([a, b, c, d, z], i) => { const [e, f, g, h, y] = s[i]; span.quad([e, f, y], [g, h, y], [c, d, z], [a, b, z], t); span.quad([a, b, -0.3], [e, f, -0.3], [e, f, y], [a, b, z], t); span.quad([g, h, -0.3], [c, d, -0.3], [c, d, z], [g, h, y], t); });
@@ -79,15 +82,17 @@ export function createStation(canvas, quality) {
   const SP = { attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag;', cut: 'float come = uPark * 1.3 - (vF.x + 285.) / 590.; if (vTag.a > .5 && come < 0.) discard;' };
   add(geometry(span, { aTag: [span.tag, 4] }), patch(matt(), 'span', pick('uPark', 'uDim'), { ...SP, color: 'diffuseColor.rgb = vTag.a > .5 ? mix(uAu, vTag.rgb, soft(come / .22)) : vTag.rgb * uDim;' }), { depth: ['span-d', pick('uPark'), SP], order: -2 });
 
-  // ---- the city: every block rises once; those that the line follows turn blue while it reads them
+  await rest();
+  // ---- the city: every block rises once, the nearest to the station first, the farthest last; those that the line follows turn blue while it reads them
   // A block that stands in the way fades out (clear.js): it leaves the common mesh and is drawn by itself, over everything behind it.
-  const city = solid(), lot = [], lots = []; CITY.forEach(([h, x, p], i) => { const from = city.idx.length; const c = []; for (let i = 0; i < p.length; i += 2) c.push([p[i], p[i + 1]]); const y = c.reduce((s, v) => s + v[1], 0) / c.length, m = c.reduce((s, v) => s + v[0], 0) / c.length; city.prism(c, 0, h, [x, x ? Math.sign(y) : 0, Math.hypot(m + 18, y + 40) / 620, h]); lots.push([from, city.idx.length - from]); while (lot.length < city.pos.length / 3) lot.push(i); });
-  const RISE = { attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag; transformed.z *= soft(uCity * 1.7 - .7 * aTag.z) + .0001;' };
+  const city = solid(), lot = [], lots = []; CITY.forEach(([h, x, p], i) => { const from = city.idx.length; const c = []; for (let i = 0; i < p.length; i += 2) c.push([p[i], p[i + 1]]); const y = c.reduce((s, v) => s + v[1], 0) / c.length, m = c.reduce((s, v) => s + v[0], 0) / c.length; city.prism(c, 0, h, [x, x ? Math.sign(y) : 0, (Math.hypot(m + 18, y + 40) - 175) / 370, h]); lots.push([from, city.idx.length - from]); while (lot.length < city.pos.length / 3) lot.push(i); });
+  const RISE = { attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag; transformed.z *= soft(uCity * 2.2 - 1.2 * aTag.z) + .0001;' };
   const LOT = { attr: RISE.attr + ' attribute float aLot; varying float vShow;', vert: RISE.vert + ' { int k = int(aLot + .5); vShow = uShow[k >> 2][k & 3]; }' }, cityU = pick('uCity', 'uHead', 'uRead', 'uDim', 'uShow'), cityG = geometry(city, { aTag: [city.tag, 4], aLot: [lot, 1] }), look = {
     color: `float read = vTag.y == 0. ? 0. : uRead * smoothstep(0., 14., vTag.x - (vTag.y < 0. ? uHead.x : uHead.y)); float up = smoothstep(-.2, 1., vF.z / max(vTag.w, 1.)); diffuseColor.rgb = mix(vec3(.094, .101, .112) * (.62 + .38 * up) * uDim, vec3(.105, .19, .36) * (.45 + .55 * up), read);`, glow: 'totalEmissiveRadiance += vec3(.018, .038, .08) * read;' };
   add(cityG, patch(matt(), 'city', cityU, { ...LOT, vert: LOT.vert + ' if (vShow < .999) transformed = vec3(0., 0., -9.);', ...look }), { depth: ['city-d', pick('uCity'), RISE], order: -5 });
   const sheer = patch(matt({ transparent: true }), 'city-fade', cityU, { ...LOT, ...look, out: 'diffuseColor.a = vShow;' }), fading = lots.map(([from, n]) => { const g = new BufferGeometry(); for (const [k, a] of Object.entries(cityG.attributes)) g.setAttribute(k, a); g.setIndex(cityG.index); g.setDrawRange(from, n); const o = add(g, sheer, { cast: false }); o.visible = false; return o; });
 
+  await rest();
   // ---- railway, platforms, elevated road
   const rail = solid(), deck = [0.30, 0.305, 0.31, 0], pale = [0.40, 0.405, 0.41, 0], road = [0.075, 0.077, 0.081, 0], L = 640;
   rail.box(-L, L, -65.7, -46.2, 8.6, DECK - 0.35, deck); rail.box(-L, L, -65.9, -65.3, 8.2, DECK + 0.55, pale); rail.box(-L, L, -46.6, -46, 8.2, DECK + 0.55, pale); rail.box(-L, L, -61, -51, 7.6, 8.6, deck);
@@ -95,9 +100,9 @@ export function createStation(canvas, quality) {
   for (const x of PIERS) { rail.box(x - 1.3, x + 1.3, -60.4, -51.6, 0, 6.6, deck); rail.box(x - 1.6, x + 1.6, -63, -49, 6.6, 8.6, deck); }
   for (const s of [-1, 1]) { const y = (a, b) => (s < 0 ? [AX - b, AX - a] : [AX + a, AX + b]), P = [...pale.slice(0, 3), 0]; rail.box(-137, 88, ...y(9.9, 21), 11.9, PLAT, P); rail.box(-108, 74, ...y(10.4, 23.4), 0, 11.9, [0.10, 0.10, 0.10, 0]); for (const x of POSTS) rail.box(x - 0.6, x + 0.6, ...y(18.6, 19.8), 0, 11.9, pale); }
   { const [a, b] = ROAD2.y, [c, d] = ROAD2.z; rail.box(-L, L, a, b, c, d, road); for (const y of [a, (a + b) / 2, b - 0.5]) rail.box(-L, L, y, y + 0.5, d, d + 0.7, [0.17, 0.172, 0.178, 0]); for (let k = -30; k <= 30; k++) { const x = ROAD2.x - ROAD2.pitch * k; if (Math.abs(x) < L) for (const y of ROAD2.posts) rail.box(x - 0.8, x + 0.8, y - 1.6, y + 1.6, 0, c, [0.13, 0.132, 0.137, 0]); } }
-  const RAIL = { attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag;', cut: `if (vF.x > mix(-${L}., ${L}., uRail) + 1.) discard;` };
-  add(geometry(rail, { aTag: [rail.tag, 4] }), patch(matt(), 'rail', pick('uRail', 'uDim'), { ...RAIL, color: 'diffuseColor.rgb = vTag.rgb * (vF.y < -110. ? uDim : 1.);' }), { depth: ['rail-d', pick('uRail'), RAIL], order: -4 });
+  add(geometry(rail, { aTag: [rail.tag, 4] }), patch(matt(), 'rail', pick('uDim'), { attr: 'attribute vec4 aTag; varying vec4 vTag;', vert: 'vTag = aTag;', color: 'diffuseColor.rgb = vTag.rgb * (vF.y < -110. ? uDim : 1.);' }), { depth: ['rail-d', pick(), {}], order: -4 });
 
+  await rest();
   // ---- the shell
   const sh = shellFaces(), M = { attr: MORPH + 'attribute vec3 aKind; varying vec3 vKind; varying float vX;', vert: 'transformed = morph(transformed); vKind = aKind; vX = aFlat.x; vShare = aFlat.y;' };
   M.attr = `attribute vec3 aKind; varying vec3 vKind; varying float vX, vShare; ${MORPH}`;
@@ -136,6 +141,7 @@ export function createStation(canvas, quality) {
     for (const { side, c } of edges) { const P = PUT[side], put = ([x, h0, h1, z0], out, j) => { const xo = (x - P.c) / P.k, h = lerp(lerp(h0, h1, s1), z0, s2) * lerp(1 / P.h, 1, k), f = F(x); out[j] = lerp(lerp(xo, x, k), x, f); out[j + 1] = lerp(lerp(P.from - 0.0225 * xo, P.to - 0.0225 * x, k), AX + P.s * D0, f); out[j + 2] = lerp(h, z0, f) + 0.25; }; for (let n = 0; n < c.length - 1; n++, i++) { put(c[n], A, i * 3); put(c[n + 1], B, i * 3); } } aA.needsUpdate = aB.needsUpdate = true;
   }
 
+  await rest();
   // ---- glass, louvers and fins between the shell and the ground
   const sk = skirtFaces(), SK = { attr: 'attribute vec4 aQ; varying vec4 vQ;', vert: 'vQ = aQ;', cut: 'if (uSeams * 1.35 - side(vQ.x) < 0.) discard;' };
   const warm = /* glsl */ `vec3 warm(float bay, float u) { return mix(vec3(1., .60, .27), vec3(1., .72, .42), hh(vec2(bay, 3.7))) * (.55 + .55 * hh(vec2(bay, 9.1))) * mix(.72, 1.18, u); }`;
@@ -151,6 +157,7 @@ export function createStation(canvas, quality) {
     attr: 'attribute vec3 aQ; varying vec3 vQ;', vert: 'vQ = aQ;', cut: 'if (vQ.z > uSeams * 1.6 - .15) discard;', head: warm,
     color: 'float bar; { vec2 p = vQ.xy + vec2(17., 22.4); vec2 w = max(fwidth(p), 1e-3); float a = p.x * .62 + p.y, b = p.x * .62 - p.y, m = 1.9; float pa = max(fwidth(a), 1e-3); bar = max(max(line(abs(fract(a / m) - .5) * m, .09, pa), line(abs(fract(b / m) - .5) * m, .09, pa)), smoothstep(.965, .985, vQ.z)); diffuseColor.rgb = mix(vec3(.03, .04, .052), vec3(.62, .63, .64), bar); }', glow: 'totalEmissiveRadiance += mix(vec3(.20, .24, .30), vec3(1., .66, .36), .72) * uLamps * (1. - .85 * bar) * (.34 + .30 * (1. - vQ.z));' }), { cast: false });
 
+  await rest();
   // ---- low blocks: slabs and bands of glass, one block after the other; the slabs that join them with the station; planted roofs come with the park
   const slab = solid(), pane = solid(), green = solid(), n = BLOCKS.length; BLOCKS.forEach(({ name, h, cs, floors, out, rooms }, i) => {
     const t = [i / n, h, 1, 0], P = (o) => round(grow(cs, o)), top = P(0), inner = P(-0.75); slab.wall(top, h - 1.05, h, t); slab.ring(top, inner, h, t); slab.wall([...inner].reverse(), h - 0.42, h, t); slab.cap(inner, h - 0.42, t); slab.cap(top, h - 1.05, t, true);
@@ -162,6 +169,7 @@ export function createStation(canvas, quality) {
   add(geometry(slab, { aTag: [slab.tag, 4], aUv: [slab.q, 2] }), patch(matt(), 'slab', pick('uBlocks'), { ...UP, color: 'diffuseColor.rgb = mix(uAu, vec3(.74, .745, .75), soft(vG * 2.6 - 1.6));' }), { depth: ['slab-d', pick('uBlocks'), UP], order: -8 });
   add(geometry(pane, { aTag: [pane.tag, 4], aUv: [pane.q, 2] }), patch(std({ roughness: 0.18 }), 'pane', pick('uBlocks', 'uLamps'), { ...UP, head: warm, color: 'float bar; { float px = max(fwidth(vUv2.x), 1e-3); bar = line(abs(fract(vUv2.x / 2.7) - .5) * 2.7, .10, px); diffuseColor.rgb = mix(vec3(.022, .026, .032), vec3(.34), bar); }', glow: '{ float bay = floor(vUv2.x / 8.1 + vTag.w * 17. + vTag.z * 5.), on = step(.26, hh(vec2(bay, vTag.w + vTag.z * 3.1))); totalEmissiveRadiance += warm(bay, .7) * uLamps * on * (1. - .8 * bar) * .52; }' }), { cast: false, order: -6 });
 
+  await rest();
   // ---- the park: lawns, planted roofs, water, parking bays, the white form, trees, people
   const park = solid(); const T0 = (p) => clamp((p.reduce((s, v) => s + v[0], 0) / p.length + 285) / 590); LAWN.forEach((p) => park.cap(park.ccw(p), 0.14, [T0(p), 0, 0, 0])); POND.forEach((p) => park.cap(park.ccw(p), 0.1, [T0(p), 0, 0, 2])); LINES.forEach(([a, b, c, d]) => park.cap([[a, c], [b, c], [b, d], [a, d]], 0.12, [T0([[a, c], [b, d]]), 0, 0, 3]));
   { const o = park.ccw(FORM), t = [0.06, 0, 0, 4]; park.wall(o, 0, 1.5, t); park.cap(o, 1.5, t); for (const [x, y, a, b, r] of HOLLOW) for (const [k, z, c] of [[1.3, 2.3, 4], [0.95, 2.35, 5]]) { const e = Array.from({ length: 28 }, (_, i) => { const w = (i / 28) * Math.PI * 2, u = Math.cos(w) * a * k, v = Math.sin(w) * b * k; return [x + u * Math.cos(r) - v * Math.sin(r), y + u * Math.sin(r) + v * Math.cos(r)]; }); if (c === 4) park.wall(e, z - 0.7, z, [0.06, 0, 0, 4]); park.cap(e, z, [0.06, 0, 0, c]); } }
@@ -181,6 +189,7 @@ export function createStation(canvas, quality) {
   };
   const man = new LatheGeometry([[0.12, 0], [0.17, 0.5], [0.2, 0.62], [0.23, 1.32], [0.17, 1.45], [0.07, 1.5], [0.12, 1.6], [0.1, 1.72], [0, 1.76]].map(([r, z]) => new Vector2(r, z)), 7); man.rotateX(Math.PI / 2); many(man, patch(matt({ color: 0xb4b8be }), 'people', pick('uPark'), TR), PEOPLE, (p) => { V.set(p[0], p[1], 0); W.set(1.1, 1, 0.95 + p[2] * 0.06); }, ['tree-d3', pick('uPark'), TR]);
 
+  await rest();
   // ---- a plain gray train
   const tr = solid(), CARS = 8, CAR = 25; { const prof = [[-1.65, 0.5], [-1.68, 2.2], [-1.45, 3.35], [-0.8, 3.85], [0.8, 3.85], [1.45, 3.35], [1.68, 2.2], [1.65, 0.5]], len = CARS * CAR, sec = [[0, 0.12, 0.45], [1.2, 0.42, 0.6], [3.5, 0.74, 0.8], [7, 0.95, 0.96], [10.5, 1, 1]], S = [...sec, ...Array.from({ length: CARS - 1 }, (_, i) => [CAR * (i + 1), 1, 1]), ...[...sec].reverse().map(([x, a, b]) => [len - x, a, b])]; const P = ([x, a, b]) => prof.map(([y, z]) => [x - len / 2, y * Math.min(1, b), 0.45 + (z - 0.45) * a]); for (let i = 0; i < S.length - 1; i++) { const a = P(S[i]), b = P(S[i + 1]); for (let j = 0; j < prof.length - 1; j++) tr.quad(b[j], a[j], a[j + 1], b[j + 1], [S[i][0], S[i + 1][0], j, 0], [S[i + 1][0], prof[j][1], S[i][0], prof[j + 1][1]]); } tr.quad([-len / 2 + 1, -2.3, 0.24], [len / 2 - 1, -2.3, 0.24], [len / 2 - 1, 2.1, 0.24], [-len / 2 + 1, 2.1, 0.24], [0, 0, 0, 0], [-1, 0, -1, 0]); }
   const train = add(geometry(tr, { aUv: [tr.q, 2] }), patch(std({ roughness: 0.34, side: DoubleSide }), 'train', pick(), { attr: 'attribute vec2 aUv; varying vec2 vUv2;', vert: 'vUv2 = aUv;', color: `{ float px = max(fwidth(vUv2.x), 1e-3), w = smoothstep(2.05, 2.15, vUv2.y) * (1. - smoothstep(2.85, 2.95, vUv2.y)) * step(9., vUv2.x) * step(vUv2.x, ${f1(CARS * CAR - 9)}); diffuseColor.rgb = mix(vec3(.62, .635, .65), vec3(.05, .055, .06), w); diffuseColor.rgb *= 1. - .6 * line(abs(fract(vUv2.x / ${f1(CAR)} + .5) - .5) * ${f1(CAR)}, .16, px); if (vUv2.x < -.5) diffuseColor.rgb = vec3(.06); }` }), { cast: false }); train.visible = false;
@@ -190,19 +199,20 @@ export function createStation(canvas, quality) {
   const api = {
     stage, state: st, TOTAL, U, gaps,
     pose: () => [...K], slim: () => camera.aspect < 1.1,
-    /** T: time; at: a view by name; fly: { from: pose, u }; place: 0 .. 1 way to the eye of the render; pass: 0 .. 1 the train on its way */
-    frame(dt, T, { at: name = null, drift = 0, fly = null, place = 0, pass = -1, still = false } = {}) {
-      state(T, st); U.uCity.value = st.city; U.uRail.value = soft(st.rail); U.uHead.value.set(lerp(372, -398, st.traceS), lerp(372, -398, st.traceN)); U.uRead.value = soft(st.read); U.uDrop.value = st.drop; U.uGo.value = st.go; U.uSoft.value = st.soften; U.uFold.value = st.fold; U.uWhite.value = st.white; U.uSeams.value = st.skirt; U.uBlocks.value = st.blocks; U.uLamps.value = soft(st.lamps); U.uPark.value = st.park; U.uFirm.value = soft(st.firm); U.uBeam.value = soft(st.beam); beams.visible = st.beam > 0 && st.traceS > 0; outline.visible = st.keep > 0; if (!still) U.uTime.value += dt;
-      const e = soft(st.end); U.uDim.value = lerp(1, 0.72, e); U.uFar.value.set(lerp(330, 250, e), lerp(660, 600, e)); shell.visible = st.drop > 0; skirt.visible = eye.visible = st.skirt > 0; shell.material.transparent = st.firm < 1;
-      const draws = st.traceS > 0 && st.line > 0; ink.forEach((o) => { o.visible = draws; }); if (draws) { edge(st); inkU.uDone.value.set(st.traceS, st.traceN); inkU.uInk.value.copy(blue).lerp(gold, soft(st.gold)); const [w, h] = stage.size; inkU.uSize.value.set(w, h); inkU.uWide.value = (w < 520 ? 2.4 : 3) * soft(st.line); } if (outline.visible) { inkU.uSize.value.set(...stage.size); oldM.uniforms.uWide.value = (stage.size[0] < 520 ? 1.3 : 1.7) * soft(st.keep); }
+    /** T: time; open: the first picture instead; at: a view by name; fly: { from: pose, u }; place: 0 .. 1 way to the eye of the render; pass: 0 .. 1 the train on its way;
+        film: { cut, k, u, bare } the eye where the film has it at its picture k (film.js), bare: 0 .. 1 the gray city goes */
+    frame(dt, T, { at: name = null, drift = 0, fly = null, place = 0, pass = -1, still = false, open = false, film = null } = {}) {
+      if (open) T = FIRST; state(T, st); if (open) { st.white = st.skirt = 1; st.light = 1.45; } U.uCity.value = st.city; U.uHead.value.set(lerp(372, -398, st.traceS), lerp(372, -398, st.traceN)); U.uRead.value = soft(st.read); U.uDrop.value = st.drop; U.uGo.value = st.go; U.uSoft.value = st.soften; U.uFold.value = st.fold; U.uWhite.value = st.white; U.uSeams.value = st.skirt; U.uBlocks.value = st.blocks; U.uLamps.value = soft(st.lamps); U.uPark.value = st.park; U.uFirm.value = soft(st.firm); U.uBeam.value = soft(st.beam); beams.visible = st.beam > 0 && st.traceS > 0; outline.visible = st.keep > 0; if (!still) U.uTime.value += dt;
+      const e = soft(st.end); U.uDim.value = lerp(1, 0.72, e) * st.light * (U.uKeep.value = 1 - (film?.bare ?? 0)); U.uFar.value.set(lerp(330, 250, e), lerp(660, 600, e)); shell.visible = st.drop > 0; skirt.visible = eye.visible = st.skirt > 0; shell.material.transparent = st.firm < 1;
+      const draws = st.traceS > 0 && st.line > 0; ink.forEach((o) => { o.visible = draws; }); if (draws) { edge(st); inkU.uDone.value.set(st.traceS, st.traceN); inkU.uInk.value.copy(blue).lerp(gold, soft(st.gold)); const [w, h] = stage.size; inkU.uSize.value.set(w, h); inkU.uWide.value = (w < 520 ? 2.4 : 3) * soft(st.line); } if (outline.visible) { const [w, h] = stage.size; inkU.uSize.value.set(w, h); oldM.uniforms.uWide.value = open ? Math.min(w, 1.6 * h) / (api.slim() ? 143 : 265) : (w < 520 ? 1.3 : 1.7) * soft(st.keep); oldM.uniforms.uInk.value.set(open ? 0xf2bd45 : 0xd9b04a); } // in the first picture as wide as in its still, at any size of the figure
       train.visible = pass >= 0; if (pass >= 0) train.position.set(lerp(640, -640, pass), -53.2, DECK - 0.3);
-      pose(T, name, drift, api.slim(), K); if (fly) K.forEach((v, i) => { K[i] = lerp(fly.from[i], v, fly.u); }); const u = stage.user, a0 = K[3] * RAD, e0 = K[4] * RAD; u.el = clamp(u.el, 0.05 - e0, 1.35 - e0);
+      pose(T, name, drift, api.slim(), K, open); if (fly) K.forEach((v, i) => { K[i] = lerp(fly.from[i], v, fly.u); }); const u = stage.user, a0 = K[3] * RAD, e0 = K[4] * RAD; u.el = clamp(u.el, 0.05 - e0, 1.35 - e0);
       view.target.set(K[0], K[1], K[2]); view.az = a0; view.el = e0; view.dist = K[5]; view.fit = K[6]; stage.look(view, dt);
-      if (place > 0) { const near = camera.near, h = Math.tan((camera.fov * RAD) / 2), w = h * camera.aspect, c = window_(camera.aspect), f = RENDER.f, L4 = [-w, w, h, -h], G4 = [(c.u0 - RENDER.w / 2) / f, (c.u1 - RENDER.w / 2) / f, (RENDER.h / 2 - c.v0) / f, (RENDER.h / 2 - c.v1) / f].map((v, i) => near * lerp(L4[i], v, place)); camera.position.lerp(there.pos, place); camera.quaternion.slerp(there.quat, place); camera.projectionMatrix.makePerspective(G4[0], G4[1], G4[2], G4[3], near, camera.far, camera.coordinateSystem); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); off = true; } else if (off) { off = false; camera.updateProjectionMatrix(); } clear(T, dt);
-      V.set(lerp(-20, 0, 0), -45, 0); const wide = T < STEPS.shell[0] ? 430 : 330; stage.light(V, wide); key.position.copy(V).addScaledVector(KEY, wide * 3); const sig = `${T.toFixed(3)} ${wide}`; if (sig !== shadowOf) { renderer.shadowMap.needsUpdate = true; shadowOf = sig; }
+      if (place > 0) { const near = camera.near, h = Math.tan((camera.fov * RAD) / 2), w = h * camera.aspect, c = window_(camera.aspect), f = RENDER.f, L4 = [-w, w, h, -h], G4 = [(c.u0 - RENDER.w / 2) / f, (c.u1 - RENDER.w / 2) / f, (RENDER.h / 2 - c.v0) / f, (RENDER.h / 2 - c.v1) / f].map((v, i) => near * lerp(L4[i], v, place)); camera.position.lerp(there.pos, place); camera.quaternion.slerp(there.quat, place); camera.projectionMatrix.makePerspective(G4[0], G4[1], G4[2], G4[3], near, camera.far, camera.coordinateSystem); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); off = true; } else if (film) { aim(camera, film.cut, film.k, film.u, ...stage.size); off = true; } else if (off) { off = false; camera.updateProjectionMatrix(); } clear(T, dt);
+      V.set(lerp(-20, 0, 0), -45, 0); const wide = T < STEPS.shell[0] ? 430 : 330; stage.light(V, wide); key.position.copy(V).addScaledVector(KEY, wide * 3); const sig = `${T.toFixed(3)} ${wide} ${open}`; if (sig !== shadowOf) { renderer.shadowMap.needsUpdate = true; shadowOf = sig; }
       stage.render();
     },
-    async warm() { const seen = []; scene.traverse((q) => { if (q.isMesh) { seen.push([q, q.visible]); q.visible = true; } }); await renderer.compileAsync(scene, camera); for (const [q, v] of seen) q.visible = v; },
+    async warm() { const seen = []; scene.traverse((q) => { if (q.isMesh) { seen.push([q, q.visible]); q.visible = true; } }); const as = (see) => () => { shell.material.transparent = see; shell.material.needsUpdate = true; }; await stage.prepare([[scene, scene, as(true)], [shell, scene, as(false)]]); for (const [q, v] of seen) q.visible = v; },
     dispose() { stage.dispose(); },
   };
   return api;

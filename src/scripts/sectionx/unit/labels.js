@@ -1,23 +1,23 @@
 // Names in the pictures of the opening. While the unit is open each group has its name beside it; on a phone at most four at a time. In the casting they stand beside cage, mold and concrete.
 // In a near view a thin line leads from a point on the layer to its name; the names stand in steps, so that none covers another.
 import { clamp, smooth } from '../../printcell/pack.js';
-import { CAST, H, layout, LIE, OPEN, T, X, C } from './film.js';
+import { CAST, H, layout, LIE, T, TIMES, X, C } from './film.js';
 
-const OUT = CAST - 0.3, B1 = 3.5, B2 = 4.9, B3 = 6.2;
-// group -> from, until (s), then for a wide and for an upright picture: layer, point on it, shift right and down (px of a picture 1920 or 1080 px wide), side (1 = the name starts there, -1 = it ends there), 'edge' = at the edge of the picture
+const OUT = CAST - 0.15, B1 = 1.25, B2 = 1.65, B3 = 2.1, HALF = 3.4; // HALF: an upright picture shows at most four names at a time; here two of them change
+// group -> from, until (s) on a wide picture, then on an upright one, then for a wide and for an upright picture: layer, point on it, shift right and down (px of a picture 1920 or 1080 px wide), side (1 = the name starts there, -1 = it ends there), 'edge' = at the edge of the picture
 const GROUPS = {
-  wall: [B1, OUT, ['E8', [2.1, 4.1, 1.9], 30, 0, 1], ['E8', [0, 4.1, 3.7], 44, -52, -1, 'edge'], B3 - 0.1],
-  window: [B1, OUT, ['D18', [0, -0.5, 1.7], -30, 0, -1], ['D18', [2.1, -0.5, 0.2], 44, 58, 1, 'edge'], B3 - 0.1],
-  roof: [B2, OUT, ['R1', [2.1, 3.8, 3.54], 34, -6, 1], ['R1', [2.1, 3.8, 3.54], 34, -6, 1]],
-  floor: [B2, OUT, ['F7', [0, -0.4, -1.6], -30, 0, -1], ['F7', [0, -0.4, -1.6], -34, -6, -1]],
-  doors: [B3, OUT, ['D2', [-0.4, 3.88, 3.33], 36, 2, 1], ['D1', [-0.4, 2.1, 3.33], 44, -48, 1, 'edge']],
-  cage: [B3, OUT, ['S5', [3.7, 4.2, 2.1], 132, -192, -1], ['S5', [3.7, -0.3, 0], 44, 74, -1, 'edge']],
+  wall: [B1, OUT, B1, HALF, ['E8', [2.1, 4.1, 1.9], 30, 0, 1], ['E8', [0, 4.1, 3.7], 44, -52, -1, 'edge']],
+  window: [B1, OUT, B1, HALF, ['D18', [0, -0.5, 1.7], -30, 0, -1], ['D18', [2.1, -0.5, 0.2], 44, 58, 1, 'edge']],
+  roof: [B2, OUT, B2, OUT, ['R1', [2.1, 3.8, 3.54], 34, -6, 1], ['R1', [2.1, 3.8, 3.54], 34, -6, 1]],
+  floor: [B2, OUT, B2, OUT, ['F7', [0, -0.4, -1.6], -30, 0, -1], ['F7', [0, -0.4, -1.6], -34, -6, -1]],
+  doors: [B3, OUT, HALF + 0.15, OUT, ['D2', [-0.4, 3.88, 3.33], 36, 2, 1], ['D1', [-0.4, 2.1, 3.33], 44, -48, 1, 'edge']],
+  cage: [B3, OUT, HALF + 0.15, OUT, ['S5', [3.7, 4.2, 2.1], 132, -192, -1], ['S5', [3.7, -0.3, 0], 44, 74, -1, 'edge']],
 };
 // the same for the casting; the points are given by the state of the casting
 const PARTS = {
-  cage: [1.0, 4.3, (c) => [c.cx + H / 2, C + T, c.cz + X / 2], [44, 40, 1], [44, -190, -1, 'edge']],
-  mold: [1.7, 4.6, (c, x) => [x + H + 0.08, C + T + 0.1, LIE + 0.9], [44, 0, 1], [44, 290, -1, 'edge']],
-  concrete: [5.4, 7.15, (c, x) => [x + H, C + T, LIE + 0.55], [44, 0, 1], [44, 370, -1, 'edge']],
+  cage: [0.2, TIMES.free[0], (c) => [c.cx + H / 2, C + T, c.cz + X / 2], [44, 40, 1], [44, -190, -1, 'edge']],
+  mold: [0.45, TIMES.pour[0], (c, x) => [x + H + 0.08, C + T + 0.1, LIE + 0.9], [44, 0, 1], [44, 290, -1, 'edge']],
+  concrete: [TIMES.pour[0] + 0.1, TIMES.stand[0], (c, x) => [x + H, C + T, LIE + 0.55], [44, 0, 1], [44, 370, -1, 'edge']],
 };
 
 export function labels(box, W) {
@@ -31,7 +31,7 @@ export function labels(box, W) {
       const place = (at, dx, s, edge) => (edge ? (s > 0 ? dx : w - dx) : at + dx), keep = (q, x, s) => { const m = 0.014 * w, room = `${w} ${h}`; if (q.room !== room) { q.room = room; q.wide = q.el.offsetWidth; } return s > 0 ? Math.min(x, w - m - q.wide) : Math.max(x, m + q.wide); }, free = Math.abs(S.stage.user.az) < 0.3 && Math.abs(S.stage.user.el) < 0.22; // once the model is turned far the names no longer stand beside their groups
       for (const q of all) {
         let on = false, x = 0, y = 0, side = 1;
-        if (q.kind === 'group') { const [from, to, flat, tall, early] = GROUPS[q.key], [id, at, dx, dy, s, edge] = slim ? tall : flat; on = !near && free && !tiny && T > from && T < (slim && early ? early : to); if (on || q.a > 0) { const p = S.project(u.at(id, at)); side = s; x = place(p.x, dx * k, s, edge); y = p.y + dy * k; } }
+        if (q.kind === 'group') { const [a0, a1, b0, b1, flat, tall] = GROUPS[q.key], [id, at, dx, dy, s, edge] = slim ? tall : flat; on = !near && free && !tiny && T > (slim ? b0 : a0) && T < (slim ? b1 : a1); if (on || q.a > 0) { const p = S.project(u.at(id, at)); side = s; x = place(p.x, dx * k, s, edge); y = p.y + dy * k; } }
         else if (q.kind === 'part') { const [from, to, at, flat, tall] = PARTS[q.key]; on = !near && free && t > from && t < to; if (on || q.a > 0) { const p = S.project(u.at('', at(c, x0))), [dx, dy, s, edge] = slim ? tall : flat; side = s; x = place(p.x, dx * k, s, edge); y = Math.max(edge ? top : 0, p.y + dy * k); } }
         else { on = near === q.kind; if (on || q.a > 0) { const v = S.near(q.kind), [id, at] = v.names.find((n) => n[0] === q.key), p = S.project(u.at(id, at)); steps.push([q, v.side, p.x, p.y, v.first]); } }
         on &&= !quiet; q.a = still ? Number(on) : clamp(q.a + (on ? dt * 3 : -dt * 5)); if (q.line) continue; const a = smooth(q.a); q.el.style.opacity = a.toFixed(2); if (a > 0) q.el.style.transform = `translate(${keep(q, x, side).toFixed(1)}px,${y.toFixed(1)}px) translate(${side > 0 ? '0' : side < 0 ? '-100%' : '-50%'},-50%)`;

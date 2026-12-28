@@ -74,7 +74,8 @@ const views = Object.entries(words.views);
   .is-live :is(.views, .time, .now) { visibility: visible; }
   .is-off :is(.views, .time, .now, .key, .mark) { display: none; }
   .views { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .9rem; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
+  .views button { padding: 0 .9rem; }
   button:hover:not(:disabled) { border-color: var(--ink); }
   button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   button:disabled { color: var(--muted); cursor: default; opacity: .55; }
@@ -84,7 +85,7 @@ const views = Object.entries(words.views);
   .track input { position: absolute; inset: 0 -8px; width: calc(100% + 16px); height: 34px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
   .ticks :global(i) { position: absolute; top: 27px; width: 1px; height: 6px; background: var(--muted); opacity: .7; }
   .now { margin: .5rem 0 0; min-height: 3.2em; max-width: 62ch; text-wrap: pretty; }
-  .now :global(b) { font-weight: 650; }
+  .now :global(b) { font-weight: 700; }
   .key { display: none; }
   figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
   .is-small .views button { padding: 0 .8rem; font-size: .875rem; }

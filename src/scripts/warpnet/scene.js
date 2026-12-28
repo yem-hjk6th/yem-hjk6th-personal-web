@@ -2,7 +2,7 @@
 // The net is the network's answer: every knot is one pixel of the result and starts where that pixel is fetched from. Pulled straight, it carries the sketch to its new place.
 // World: mm, z up; a sketch is 300 mm wide (64 x 64 pixels).
 import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp } from '../printcell/pack.js';
 
 const GOLD = new Color(0xf2b93b), BLUE = new Color(0x6f9fe6), SIZE = 300, SPACE = 344, ALONE = 560, FOV = 19, EL = 1.02, HIGH = 5, SEEN = 0.12, STEP = 3; // STEP: every third line of pixels is drawn as a thread
@@ -18,8 +18,8 @@ export function decode(p, n) {
   return { from, to, wide, result: bytes(p.result), target: bytes(p.target) };
 }
 
-export function createBoards(canvas, quality, data) {
-  const stage = createStage(canvas, quality), { scene } = stage, n = data.n, N = n * n, cell = SIZE / n, ball = new IcosahedronGeometry(1, quality.fine ? 2 : 1); scene.environmentIntensity = 0.95;
+export async function createBoards(canvas, quality, data) {
+  const stage = await openStage(canvas, quality), { scene } = stage, n = data.n, N = n * n, cell = SIZE / n, ball = new IcosahedronGeometry(1, quality.fine ? 2 : 1); scene.environmentIntensity = 0.95;
   const ground = new Mesh(new CircleGeometry(2200, 72), new MeshStandardMaterial({ color: 0x15171a, roughness: 0.9, metalness: 0.05 })); ground.position.z = -7; ground.receiveShadow = true; scene.add(ground);
   const uAt = { value: 0 }, uHalf = { value: new Vector2(400, 200) }; // the ground turns black toward the edge of the picture
   ground.material.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uAt, uHalf }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xy;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform float uAt; uniform vec2 uHalf;').replace('#include <opaque_fragment>', 'outgoingLight *= smoothstep(1., .35, length((vG - vec2(uAt, 0.)) / uHalf));\n#include <opaque_fragment>'); };
@@ -51,7 +51,7 @@ export function createBoards(canvas, quality, data) {
     frame(dt, t, which = 0, drift = 1) { clock += dt * drift; for (const b of boards) b.place(t); eye.to = one ? boards[which].board.position.x : 0; if (jump) { eye.x = eye.to; eye.v = 0; jump = false; } else { const w = 6, e = Math.exp(-w * dt), x = eye.x - eye.to, b = eye.v + w * x; eye.x = eye.to + (x + b * dt) * e; eye.v = (eye.v - w * b * dt) * e; } V.target.x = uAt.value = eye.x; V.az = -Math.PI / 2 + 0.13 * Math.sin((clock / 14) * 2 * Math.PI); O.set(eye.x, 0, 0); stage.look(V, dt); stage.light(O, one ? 260 : 440); uPx.value = stage.renderer.getPixelRatio(); stage.render(); },
     /** the camera's distance for a picture of W x H CSS pixels: both boards, or one of them on narrow pages; x: free margin */
     room(W, H, single, x, y) { one = single; for (const b of boards) b.board.position.x = b.side * (one ? ALONE : SPACE); const f = H / 2 / Math.tan((FOV * Math.PI) / 360), hw = (one ? 0 : SPACE / 2) + SIZE / 2 + 7, hh = SIZE / 2 + 7, se = Math.sin(EL), ce = Math.cos(EL), turn = 0.13, X = hw * Math.cos(turn) + hh * Math.sin(turn), Y = hh * Math.cos(turn) + hw * Math.sin(turn); const near = Y * ce; V.dist = Math.max(near + (f * X) / (W / 2 - x), near + (f * Y * se) / (H / 2 - y)); V.target.z = 0; uHalf.value.set((W / 2 / f) * V.dist, (H / 2 / f / se) * V.dist); const { camera } = stage; const up = (f * Y * se) / (V.dist + Y * ce), down = (f * Y * se) / (V.dist - Y * ce); camera.setViewOffset(W, H, 0, (down - up) / 2, W, H); camera.updateProjectionMatrix(); },
-    async warm() { await stage.renderer.compileAsync(scene, stage.camera); },
+    async warm() { await stage.prepare(); },
     dispose() { for (const m of [slab, ground.material, ...boards.flatMap((b) => b.mats)]) m.dispose(); stage.dispose(); },
   };
 }

@@ -9,21 +9,23 @@
 <script>
   import { onPageLoad } from '../scripts/lifecycle';
   const ICON = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path class="in" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" /><path class="out" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" /></svg>';
-  const OBJECTS = ['section-x', 'skyline-station', 'tower-skin', 'lanling-cups', 'ply-tenon', 'parallel-frame', 'parallel', 'stair-build', 'roof', 'heat-box', 'tilt-plan', 'clay-column', 'panel', 'rail-print', 'wood-bend', 'strip-states', 'stereo-print', 'hand-eye', 'uneven-bed', 'orbit-scan', 'scan-fit', 'axis-limits', 'bellows', 'cage-fig', 'head-tour', 'clash-review', 'unit-view', 'setting', 'three-scans'].map((n) => `figure[data-${n}] :is(.stage, .scene)`).join();
+  const OBJECTS = ['section-x', 'skyline-station', 'tower-skin', 'lanling-cups', 'ply-tenon', 'parallel', 'roof', 'heat-box', 'tilt-plan', 'clay-column', 'panel', 'rail-print', 'wood-bend', 'strip-states', 'stereo-print', 'hand-eye', 'uneven-bed', 'orbit-scan', 'scan-fit', 'axis-limits', 'reach-story', 'bellows', 'cage-fig', 'head-tour', 'revit-view', 'three-scans'].map((n) => `figure[data-${n}] :is(.stage, .scene)`).join();
   onPageLoad(() => {
     const end = new AbortController(), on = { signal: end.signal };
-    const all = [...document.querySelectorAll<HTMLElement>(OBJECTS)].filter((s) => s.querySelector('canvas')).map((stage) => {
-      const fig = stage.closest('figure')!, b = document.createElement('button'); for (let e = stage.parentElement!; e !== fig; e = e.parentElement!) e.classList.add('fs-way');
-      b.type = 'button'; b.className = 'fs-btn'; b.innerHTML = ICON; fig.classList.add('fs-ok'); stage.classList.add('fs-stage'); (stage.closest<HTMLElement>('.top') ?? stage).append(b); // next to the stage, whose edges may be faded
+    const make = (stage: HTMLElement) => {
+      stage.closest('figure')!.querySelector('.fs-btn')?.remove(); const fig = stage.closest('figure')!, b = document.createElement('button'); for (let e = stage.parentElement!; e !== fig; e = e.parentElement!) e.classList.add('fs-way');
+      b.type = 'button'; b.className = 'fs-btn'; b.dataset.fs = ''; b.innerHTML = ICON; fig.classList.add('fs-ok'); stage.classList.add('fs-stage'); (stage.closest<HTMLElement>('.top') ?? stage).append(b); // next to the stage, whose edges may be faded
       const say = () => { const over = fig.classList.contains('is-full'), big = over || document.fullscreenElement === fig; b.setAttribute('aria-pressed', String(big)); b.setAttribute('aria-label', big ? 'Leave full screen' : 'Full screen'); return over; };
       const fill = () => { fig.classList.toggle('is-full'); say(); };
       b.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else if (fig.requestFullscreen && !say()) fig.requestFullscreen().catch(fill); else fill(); }, on);
       say(); return say;
-    });
+    };
+    const all = new Map([...document.querySelectorAll<HTMLElement>(OBJECTS)].filter((s) => s.querySelector('canvas')).map((s) => [s.closest('figure')!, make(s)] as const));
+    document.addEventListener('figure:fresh', (e) => { for (const s of (e.target as HTMLElement).querySelectorAll<HTMLElement>('.stage, .scene')) if (s.matches(OBJECTS)) all.set(s.closest('figure')!, make(s)); }, on); // scripts/onelive.ts
     let was: { fig: HTMLElement; top: number } | null = null; // the figure and its place in the window before it filled the screen
     const back = () => {
       const w = was, t0 = performance.now(); was = null; if (!w) return;
-      const put = () => { const d = w.fig.getBoundingClientRect().top - w.top; if (Math.abs(d) >= 1) scrollBy({ top: d, behavior: 'instant' }); if (performance.now() - t0 < 400) requestAnimationFrame(put); }; put(); // the window takes a few frames to its old size
+      const put = () => { if (end.signal.aborted || !w.fig.isConnected) return; const d = w.fig.getBoundingClientRect().top - w.top; if (Math.abs(d) >= 1) scrollBy({ top: d, behavior: 'instant' }); if (performance.now() - t0 < 400) requestAnimationFrame(put); }; put(); // the window takes a few frames to its old size
     };
     document.addEventListener('click', (e) => {
       const fig = (e.target as Element).closest('.fs-btn, figure [data-act="full"]')?.closest('figure'); if (!fig || document.fullscreenElement) return;
@@ -51,5 +53,5 @@
   figure.fs-ok:is(:fullscreen, .is-full) figcaption { display: none; }
   figure:is([data-rail-print], [data-clay-column]) .fs-btn { right: auto; left: .9rem; } /* their note stands at the top right */
   figure:is([data-tilt-plan], [data-cage-fig]).fs-ok:is(:fullscreen, .is-full) :is(.views, .status) { margin-left: 1.25rem; }
-  @media (max-width: 47.99rem) { .fs-btn { display: none; } } /* a phone shows these figures over its full width already */
+  @media (max-width: 47.99rem) { figure:not(:fullscreen, .is-full) .fs-btn { display: none; } } /* a phone shows these figures over its full width already; one that was opened while the phone lay on its side keeps its way out */
 </style>

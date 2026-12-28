@@ -8,8 +8,6 @@ Personal website of Ye Ma, built with Astro and published with GitHub Pages at
 | `/` | Homepage: name (click it to open a floating window), a line-drawing animation of a robot cell, the two audience headlines, projects filterable by audience (list or cards), about, publications, contact |
 | `/projects/<slug>/` | One page per entry in `content/projects.yaml`, most of them with live 3D figures (see below) |
 
-The homepage was chosen from three drafts (see [`docs/design-notes.md`](docs/design-notes.md)).
-
 ## Content
 
 All text comes from `content/*.yaml` (`profile`, `projects`, `publications`,
@@ -108,7 +106,7 @@ Expected sizes:
 | --- | --- | --- | --- |
 | `thumbnail` | at least 600 x 450 px | JPEG or WebP | under 300 KB |
 | `images` | 1600 to 2400 px on the long edge | JPEG or WebP | under 600 KB each |
-| `video` | up to 1920 x 1080, a few seconds to a minute | MP4 (H.264), no audio needed | under 5 MB (repository limit) |
+| `video` | up to 1920 x 1080, a few seconds to a minute | MP4 (H.264), no audio needed | as small as the picture allows, at most 15 MB |
 | `poster` | same as the video frame | JPEG | under 300 KB |
 
 If a listed file is missing, the build still succeeds: the page shows the
@@ -226,6 +224,7 @@ contact form; contact is the links in `content/profile.yaml`.
 | [animate](https://github.com/cth9191/animate) | MIT | Used offline to render the hero video; no code from it ships with the site |
 | KUKA KR 120 meshes from [kroshu/kuka_robot_descriptions](https://github.com/kroshu/kuka_robot_descriptions) | Apache 2.0 | Reduced and repacked in `public/media/system-design/rail/cell.bin`; license text and changes in `LICENSE.txt` beside it |
 | Sky photograph [Mud Road (Pure Sky)](https://polyhaven.com/a/mud_road_puresky) by Sergey Rudavin and Jarod Guest, Poly Haven | CC0 1.0 | Darkened and tinted; the clouds in `public/media/hsr-station-competitions/cixi_rain*.mp4` and their still pictures |
+| Ground pictures [Clean Asphalt](https://polyhaven.com/a/clean_asphalt) by Dimitrios Savva and [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) by Charlotte Baglioni, Poly Haven | CC0 1.0 | Street and sidewalks in `public/media/hsr-station-competitions/office_tower_street*.mp4` and their still pictures |
 | Archivo | SIL Open Font License 1.1 | © 2020 The Archivo Project Authors, via `@fontsource-variable/archivo` |
 | Living Column photo (`src/assets/media/living-column/`) | Not an open licence; used on this site with Ye's approval | Credited on the page as "Photo: CT .lab, University of Virginia, 2025". Do not reuse it elsewhere without asking the lab |
 
@@ -236,11 +235,7 @@ GreenSock. All rights reserved."). Since GSAP became free in 2025 the
 licence allows use in personal and commercial websites at no cost, including
 the former Club plugins such as ScrollTrigger. It is not an open-source
 licence: the code stays GreenSock's, and the licence excludes using GSAP in a
-product that competes with Webflow's visual animation tools. A personal
-website is within its terms. *The full licence text could not be read while
-building this draft (gsap.com was blocked by the build environment's network
-policy); the summary above should be checked against the page before
-publishing.*
+product that competes with Webflow's visual animation tools.
 
 **React Bits.** Four components (VariableProximity, ScrollReveal,
 SpotlightCard, Magnet) are copied into `src/components/reactbits/`, each with
@@ -249,6 +244,3 @@ plus the Commons Clause: the components may be used as part of this website,
 including commercially, but may not be sold, sublicensed or redistributed on
 their own. The full text is in
 [`src/components/reactbits/LICENSE-react-bits.md`](src/components/reactbits/LICENSE-react-bits.md).
-
-**Design tooling** (used while building, not shipped): Anthropic's
-`frontend-design` skill (Apache 2.0) and the `ui-ux-pro-max` skill (MIT).

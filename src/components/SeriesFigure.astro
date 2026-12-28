@@ -1,0 +1,29 @@
+---
+// A section of a series page shows the live figure of another project (`figure_of` in projects.yaml): its data stay with that project, only caption and legend may be others here.
+import type { ImageMetadata } from 'astro';
+import { entryOf } from '../lib/content';
+import { rasterAsset } from '../lib/media';
+import ModelView from './ModelView.astro';
+import FigureRow from './FigureRow.astro';
+interface Props { of: { project: string; caption?: string; legend?: string | false; row?: { src: string; alt: string; name?: string; caption?: string }[]; files?: { label: string; href: string }[] }; first?: boolean } // first: at the top of the page, its still picture comes at once
+const { of, first = false } = Astro.props, FIGURES = { model_view: ModelView };
+const from = entryOf(of.project), key = (Object.keys(FIGURES) as (keyof typeof FIGURES)[]).find((k) => from?.media[k]);
+if (!from || !key) throw new Error(`figure_of: ${of.project} has no live figure for a series page`);
+const data: Record<string, unknown> & { poster: string; narrow_poster?: string } = { ...from.media[key]!, ...(of.caption && { caption: of.caption }), ...(of.legend !== undefined && { legend: of.legend || undefined }) };
+const picture = (src: string): ImageMetadata => { const a = rasterAsset(src); if (!a) throw new Error(`${of.project}: poster ${src} is not in the repo`); return a; };
+const Figure = FIGURES[key] as any;
+---
+<div class="series-fig"><Figure data={data} poster={picture(data.poster)} narrow={data.narrow_poster ? picture(data.narrow_poster) : undefined} loading={first ? 'eager' : 'lazy'} /></div>
+{of.files && <p class="series-files">{of.files.map((f) => <a href={f.href}>{f.label}</a>)}</p>}
+{of.row && <div class="series-row"><FigureRow slug={of.project} images={of.row} /></div>}
+
+<style>
+  .series-fig { min-width: 0; }
+  .series-row { margin-top: 2rem; }
+  .series-files { display: flex; flex-wrap: wrap; gap: .2rem 1.25rem; margin: .5rem 0 0; font-size: .9375rem; }
+  .series-files a { min-height: 1.75rem; }
+  @media (min-width: 64rem) { /* as wide as the figure at the top of a project page ([slug].astro, .lead-wide) */
+    .series-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); }
+    .series-fig > :global(figure) { width: 100% !important; }
+  }
+</style>

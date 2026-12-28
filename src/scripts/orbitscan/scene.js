@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, DataTexture, DoubleSide, DynamicDrawUs
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp } from '../printcell/pack.js';
 import { sheetOf } from './data.js';
 
@@ -12,8 +12,8 @@ export const PATCH = 150, SHOW = 3; // mm: half the side of the close-up; height
 const BLUE = [0.64, 0.784, 1], GRAY = [0.42, 0.42, 0.43], COLS = 6, ROWS = 5;
 const DOTS = `float dots(vec2 q, float r) { vec2 g = abs(fract(q) - .5); float d = length(g), a = max(fwidth(q.x), fwidth(q.y)), c = clamp((r - d) / max(a, 1e-4) + .5, 0., 1.), mean = clamp(3.1416 * r * r, 0., 1.); return mix(c, mean, smoothstep(.45, 1.1, a)); }`; // round dots; where they get smaller than a pixel, their mean
 
-export function createOrbitScene(canvas, data, { dpr = 2, atlas, surface, colors, relief }) {
-  const { h, height, rim, sees } = data, stage = createStage(canvas, { dpr, shadow: 256 }), { scene, renderer } = stage, [X0, X1, Y0, Y1] = h.box, N = h.views.length; renderer.shadowMap.enabled = false;
+export async function createOrbitScene(canvas, data, { dpr = 2, atlas, surface, colors, relief }) {
+  const { h, height, rim, sees } = data, stage = await openStage(canvas, { dpr, shadow: 256 }), { scene, renderer } = stage, [X0, X1, Y0, Y1] = h.box, N = h.views.length; renderer.shadowMap.enabled = false;
   for (const t of [atlas, surface, colors, relief]) { t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; }
   // ---- the surface: heights from all views together, colors from the photographs
   const { nx, ny, step } = h, n = nx * ny, P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), idx = [];
@@ -111,7 +111,7 @@ export function createOrbitScene(canvas, data, { dpr = 2, atlas, surface, colors
     asSeen(v, p) { V.fromArray(p).applyMatrix4(BACK.copy(homes[v]).invert()).applyMatrix4(poses[v]); return this.project(V); },
     /** corners of frame v in the picture, px */
     outline(v) { return [0, 1, 2, 3].map((k) => { V.fromArray(fP, (v * 4 + k) * 3); const d = V.distanceTo(stage.camera.position); V.project(stage.camera); return [((V.x + 1) / 2) * w, ((1 - V.y) / 2) * hh, d]; }); },
-    async warm() { sheetOn(1).m.visible = over.visible = true; await renderer.compileAsync(scene, stage.camera); sheetOn(1).m.visible = over.visible = false; },
+    async warm() { sheetOn(1).m.visible = over.visible = true; await stage.prepare(); sheetOn(1).m.visible = over.visible = false; },
     dispose() { scene.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); for (const t of [atlas, surface, colors, relief, tSeen]) t.dispose(); big?.dispose(); stage.dispose(); },
   };
 }

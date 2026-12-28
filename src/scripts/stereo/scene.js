@@ -4,7 +4,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, DataTextu
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp } from '../printcell/pack.js';
 
 const BLUE = 0xa3c8ff, GOLD = 0xffc861, TURN = 101; // TURN: rows of the log per turn of the path
@@ -22,8 +22,8 @@ const VERTEX = `attribute vec4 aP, aC, aN; uniform sampler2D uTips; uniform vec3
   }`;
 const FRAGMENT = 'varying vec3 vC; varying float vS; void main() { float a = vS < 3. ? 1. : clamp((.5 - length(gl_PointCoord - .5)) * vS + .5, 0., 1.); if (a < CUT) discard; gl_FragColor = vec4(vC, a); }'; // CUT: soft edges only where points stand alone
 
-export function createStereoScene(canvas, data, { dpr = 2, near = 105, far = 640 } = {}) {
-  const { h, sets } = data, stage = createStage(canvas, { dpr, shadow: 256 }), { scene } = stage; stage.renderer.shadowMap.enabled = false;
+export async function createStereoScene(canvas, data, { dpr = 2, near = 105, far = 640 } = {}) {
+  const { h, sets } = data, stage = await openStage(canvas, { dpr, shadow: 256 }), { scene } = stage; stage.renderer.shadowMap.enabled = false;
   // ---- the points
   const tips = new Float32Array(data.count * 4); for (let i = 0; i < data.count; i++) tips.set(data.tip(i), i * 4);
   const tex = new DataTexture(tips, data.count, 1, RGBAFormat, FloatType); tex.minFilter = tex.magFilter = NearestFilter; tex.needsUpdate = true;
@@ -70,7 +70,7 @@ export function createStereoScene(canvas, data, { dpr = 2, near = 105, far = 640
     /** unit vector to the right of the picture */
     get right() { const e = stage.camera.matrixWorld.elements; return [e[0], e[1], e[2]]; },
     fromCamera(p) { V.set(...p).applyMatrix4(M).add(rig.position); return [V.x, V.y, V.z]; },
-    async warm() { cloud.shot.o.visible = true; await stage.renderer.compileAsync(scene, stage.camera); },
+    async warm() { cloud.shot.o.visible = true; await stage.prepare(); },
     dispose() { scene.traverse((o) => { o.material?.dispose?.(); }); tex.dispose(); stage.dispose(); },
     cloud,
   };

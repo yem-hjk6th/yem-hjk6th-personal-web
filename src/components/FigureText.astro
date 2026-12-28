@@ -22,7 +22,7 @@ const fold = words(caption) + words(legend) + words(hint ?? '') > 40;
   :global(:is(.is-off, .is-still)) .hint { display: none; }
   @media (scripting: none) { .hint { display: none; } }
   .about { margin-top: .15rem; }
-  summary { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding-right: .5rem; color: var(--muted); font-size: .9375rem; font-weight: 600; font-variation-settings: 'wdth' 90; cursor: pointer; list-style: none; }
+  summary { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding-right: .5rem; color: var(--muted); font-size: .9375rem; font-weight: 600; font-variation-settings: 'wdth' var(--w-text); cursor: pointer; list-style: none; }
   summary::-webkit-details-marker { display: none; }
   summary::before { content: ''; width: .45em; height: .45em; margin: -.1em .1em 0 .15em; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); }
   .about[open] summary::before { transform: translateY(-.1em) rotate(45deg); }

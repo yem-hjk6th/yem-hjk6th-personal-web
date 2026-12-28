@@ -23,9 +23,9 @@ export function standIn(fig) {
       if (!films || asked) return; asked = true; ac = new AbortController(); const { signal } = ac, [src, list] = box.clientWidth / box.clientHeight < 1.1 ? films.narrow : films.wide;
       try {
         const data = await (await fetch(list, { signal })).json(), el = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', tabIndex: -1, src }); el.setAttribute('aria-hidden', 'true'); el.setAttribute('playsinline', ''); el.className = 'film';
-        el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;'; await new Promise((ok, no) => { el.addEventListener('loadeddata', ok, { once: true, signal }); el.addEventListener('error', no, { once: true, signal }); el.load(); });
+        el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;'; signal.addEventListener('abort', () => { if (v !== el) { el.removeAttribute('src'); el.load(); } }); await new Promise((ok, no) => { el.addEventListener('loadeddata', ok, { once: true, signal }); el.addEventListener('error', no, { once: true, signal }); el.load(); });
         if (signal.aborted) return; ({ marks, seconds } = data); v = el; at = -1; wanted = !quiet.matches; box.querySelector('canvas').after(el); fig.classList.add('has-film');
-      } catch { asked = false; return; } // the still picture stays
+      } catch { if (!signal.aborted) asked = false; return; } // the still picture stays
       const take = (e) => { e.stopImmediatePropagation(); e.preventDefault(); }; // the live figure listens to the same buttons
       fig.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b?.dataset.step) { take(e); go(b.dataset.step); } else if (b?.dataset.act === 'play') { take(e); wanted = !wanted; run(); } }, { capture: true, signal });
       fig.addEventListener('input', (e) => { if (e.target.type !== 'range') return; e.stopImmediatePropagation(); v.currentTime = (Number(e.target.value) / 1000) * seconds; v.addEventListener('seeked', wake, { once: true }); }, { capture: true, signal });

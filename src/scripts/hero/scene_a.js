@@ -12,7 +12,7 @@ export const NAME = 'a';
 export const DURATION = 20;          // one shell per loop: print 12.4 s, compare and message 4.6 s, move 3 s
 export const START = 4.5;            // first frame: mid-print
 export const STILL_T = 9.0;
-export const LABEL = 'Animated line drawing: a robot arm on a rail prints a row of curved shells while a stereo camera scans each fresh layer.';
+export const LABEL = 'Animated line drawing: a robot arm prints one shell after another, a stereo camera scans each shell as it grows, and a correction from the scan goes back to the robot.';
 
 const S = 600;            // bay spacing along the rail (multiple of the 200 mm grid, so the loop seam is exact)
 const N = 14;             // spiral turns per shell
@@ -174,25 +174,33 @@ const GRID = Buckets(8), RAIL = Buckets(8), BACK = Buckets(8), FRONT = Buckets(8
 const PX = new Float32Array(NS), PY = new Float32Array(NS), PF = new Uint8Array(NS), PD = new Float32Array(NS);
 
 // ---- arm pose as a pure function of time (also used to build the facing table below)
+// tilt of the nozzle at place s of the spiral: with the local slope of the non-planar layer (lean along the travel direction)
+function leanAt(s) {
+  s = Math.min(s, N - 1e-4);   // the last place has no slope of its own
+  const o = shellPt(s, 0, [0, 0, 0, 0, 0]), o2 = shellPt(Math.min(N, s + 0.02), 0, [0, 0, 0, 0, 0]);
+  const tdx = o2[0] - o[0], tdy = o2[1] - o[1], tdz = o2[2] - o[2]; const tl = Math.hypot(tdx, tdy) || 1;
+  const lean = clamp(tdz / tl, -0.6, 0.6) * 0.9;
+  return [(tdx / tl) * lean * 0.5 + o[3] * 0.08, (tdy / tl) * lean * 0.5 + o[4] * 0.08];
+}
+const LEAN0 = leanAt(0), LEAN1 = leanAt(N);   // where the print starts, where it ends
 // nozzle target: on the spiral while printing; lift, travel one bay and drop to the next start while moving
 function armAt(t, xc) {
   const sNow = sAt(t), o = [0, 0, 0, 0, 0];
   let px, py, pz, ux = 0, uy = 0, uz = -1;
   if (t < TP) {
     shellPt(sNow, 0, o); px = o[0]; py = o[1]; pz = o[2] + 4;
-    // tilt the nozzle with the local slope of the non-planar layer (lean along the travel direction)
-    const s2 = Math.min(N, sNow + 0.02); const o2 = shellPt(s2, 0, [0, 0, 0, 0, 0]);
-    const tdx = o2[0] - o[0], tdy = o2[1] - o[1], tdz = o2[2] - o[2]; const tl = Math.hypot(tdx, tdy) || 1;
-    const lean = clamp(tdz / tl, -0.6, 0.6) * 0.9;
-    ux = (tdx / tl) * lean * 0.5 + o[3] * 0.08; uy = (tdy / tl) * lean * 0.5 + o[4] * 0.08; uz = -1;
-    const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+    [ux, uy] = leanAt(sNow);
   } else {
     const oe = shellPt(N, 0, [0, 0, 0, 0, 0]), os = shellPt(0, -S, [0, 0, 0, 0, 0]);
     const up = E.out3(seg(t, TP, TP + 0.7)) * (1 - E.io2(seg(t, DURATION - 0.75, DURATION)));
     const m = E.io3(seg(t, MV0 - 0.1, DURATION - 0.6));
     px = lerp(oe[0], os[0], m); py = lerp(oe[1], os[1], m);
     pz = lerp(oe[2] + 4, os[2] + 4, m) + up * 170 + Math.sin(Math.PI * m) * 60;
+    // the nozzle turns upright while it lifts and into the first lean while it comes down
+    const a = 1 - E.io2(seg(t, TP, TP + 0.7)), b = E.io2(seg(t, DURATION - 0.75, DURATION));
+    ux = LEAN1[0] * a + LEAN0[0] * b; uy = LEAN1[1] * a + LEAN0[1] * b;
   }
+  const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
   return { A: ik(xc, YR, 110, px, py, pz, ux, uy, uz), ux, uy, uz };
 }
 // how much the exit patch of a link (from joint J towards Q, housing radius rh) faces the eye

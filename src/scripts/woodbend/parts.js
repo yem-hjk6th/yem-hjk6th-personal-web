@@ -64,9 +64,9 @@ export function lineKit(free = FREE, top = TOP) {
   }
   function reading(parent, color, y) { // arc on the edge that faces the viewer
     const fit = line(parent, 48, color, 3.4), ring = line(parent, 132, color, 1.6, { dash: 7, opacity: 0.85 }), ray = line(parent, 1, color, 1.3, { opacity: 0.75 }), cross = [line(parent, 1, color, 1.8), line(parent, 1, color, 1.8)];
-    return { set(k, a0, { arc = 1, sweep = 0, spoke = 0, flip = 1, most = 2.9 }) { // flip -1: the same circle to the other side; most: how far the dashes run on, rad
-      fit.show(arc); ring.show(arc * clamp(sweep * 8)); const can = k > 1 / 900; ray.show(can ? spoke : 0); cross.forEach((q) => q.show(can ? spoke : 0)); if (arc < 0.01) return;
-      fit.set((u) => { const [x, z] = bend(u * free, k, a0); return [flip * x, y, top + z]; });
+    return { set(k, a0, { arc = 1, grow = 1, sweep = 0, spoke = 0, flip = 1, most = 2.9 }) { // grow: how far the arc is traced along the strip; flip -1: the same circle to the other side; most: how far the dashes run on, rad
+      fit.show(grow > 0.005 ? arc : 0); ring.show(arc * clamp(sweep * 8)); const can = k > 1 / 900; ray.show(can ? spoke : 0); cross.forEach((q) => q.show(can ? spoke : 0)); if (arc < 0.01) return;
+      fit.set((u) => { const [x, z] = bend(u * free, k, a0); return [flip * x, y, top + z]; }, grow);
       if (sweep > 0) { const R = 1 / Math.max(k, 1e-5), end = a0 + k * free, stop = Math.PI + Math.asin(clamp((top - Math.sin(a0) * R - 1) / R, -1, 1)), to = lerp(end, Math.max(end + Math.min(0.05, most), Math.min(stop, end + most)), sweep), [cx, cz] = centre(1 / R, a0); ring.set((u) => { const a = lerp(end, to, u); return [flip * (cx + R * Math.cos(a)), y, top + cz + R * Math.sin(a)]; }); }
       if (can) { const [cx, cz] = centre(k, a0), [tx, tz] = bend(free, k, a0), q = 5.5; ray.set((u) => [flip * lerp(cx, tx, u), y, top + lerp(cz, tz, u)]); cross[0].set((u) => [flip * cx + (u - 0.5) * 2 * q, y, top + cz]); cross[1].set((u) => [flip * cx, y, top + cz + (u - 0.5) * 2 * q]); }
     } };

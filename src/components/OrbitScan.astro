@@ -53,7 +53,7 @@ const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).repl
 
 <style>
   .orb-fig { margin: 0; min-width: 0; container-type: inline-size; }
-  .note { margin: 0 0 .5rem; font-size: clamp(1.25rem, 2.6cqw, 1.5rem); font-weight: 650; line-height: 1.3; text-wrap: balance; } /* the sentence of the shot, as in the first figure */
+  .note { margin: 0 0 .5rem; font-size: clamp(1.25rem, 2.6cqw, 1.5rem); font-weight: 600; line-height: 1.3; text-wrap: balance; } /* the sentence of the shot, as in the first figure */
   .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
   .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage :global(.poster) { object-fit: cover; }
@@ -66,10 +66,10 @@ const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).repl
   .facts { position: absolute; z-index: 2; left: 1.1rem; top: .9rem; max-width: min(16.5rem, 60%); pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; opacity: 0; }
   .is-ready .facts { opacity: 1; transition: opacity .3s; }
   .facts p { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; text-wrap: pretty; }
-  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' 92; }
+  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' var(--w-text); }
   .orb-fig[data-now='seat'] .facts p { color: var(--ink); text-shadow: 0 0 3px #000, 0 0 8px #000, 0 0 16px #000, 0 1px 1px #000; }
   .sides { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
-  .sides span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 1.0625rem; font-weight: 650; line-height: 1.3; opacity: 0; transition: opacity .2s; }
+  .sides span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; opacity: 0; transition: opacity .2s; }
   .tray { position: absolute; z-index: 2; left: 1.1rem; bottom: 1rem; pointer-events: none; }
   .tray p { margin: 0 0 .3rem; font-size: .9375rem; line-height: 1.35; color: var(--muted); text-shadow: 0 0 8px #000, 0 0 3px #000; opacity: 0; transition: opacity .3s; }
   .tray:global(.on) p { opacity: 1; }
@@ -81,8 +81,8 @@ const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).repl
   .tag:global(.on) > :is(svg, p) { opacity: 1; }
   .tag svg { width: 100%; height: 100%; }
   .tag path { fill: none; stroke: var(--blue); stroke-width: 1.7; stroke-linecap: round; } .tag .under { stroke: rgb(0 0 0 / .6); stroke-width: 5; } /* the line stays visible on the pale cloth */
-  .tag p { margin: 0; padding: .1rem .5rem; border-radius: 6px; background: rgb(0 0 0 / .74); color: var(--ink); font-size: .9375rem; line-height: 1.5; font-weight: 600; white-space: nowrap; font-variation-settings: 'wdth' 90; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  .tag p { margin: 0; padding: .1rem .5rem; border-radius: 6px; background: rgb(0 0 0 / .74); color: var(--ink); font-size: .9375rem; line-height: 1.5; font-weight: 600; white-space: nowrap; font-variation-settings: 'wdth' var(--w-text); }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .bar button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   .time { margin-top: .5rem; }

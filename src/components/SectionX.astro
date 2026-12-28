@@ -6,7 +6,7 @@ import Still from './Still.astro';
 import FigureText from './FigureText.astro';
 interface Props {
   name: string; // stands under the picture, over the sentence of the step
-  data: { path: string; films?: { wide: string[]; narrow: string[] }; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { play: string; pause: string; slider: string; counter: string; rooms_label: string; arms_label: string; steps: Record<string, { name: string; text: string | string[] }>; arms: Record<string, { name: string; text: string; parts: Record<string, string> }>; rooms: Record<string, { name: string; text: string }>; parts: Record<string, string> } };
+  data: { path: string; films?: { wide: string[]; narrow: string[] }; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { play: string; pause: string; slider: string; counter: string; rooms_label: string; arms_label: string; steps: Record<string, { name: string; text: string }>; arms: Record<string, { name: string; text: string; parts: Record<string, string> }>; rooms: Record<string, { name: string; text: string }>; parts: Record<string, string> } };
   poster: ImageMetadata;
   narrow: ImageMetadata;
 }
@@ -23,7 +23,7 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   </div>
   <div class="words">
     <p class="title">{name}<span class="count" data-out="count" aria-hidden="true"></span></p>
-    <p class="now" data-out="note">{[steps[0][1].text].flat()[0]}</p>
+    <p class="now" data-out="note">{steps[0][1].text}</p>
     <ol class="key"></ol>
   </div>
   <div class="steps" data-keys role="group" aria-label={words.slider}>
@@ -65,7 +65,7 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   .names svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .names :global(line) { stroke: var(--muted); stroke-width: 1; }
   .names :global(circle) { fill: var(--ink); }
-  .names :global(span) { position: absolute; left: 0; top: 0; width: max-content; white-space: nowrap; font-size: clamp(.9375rem, 1.875 * var(--u, 1cqw), 1.625rem); font-weight: 500; line-height: 1.15; letter-spacing: -.005em; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000; }
+  .names :global(span) { position: absolute; left: 0; top: 0; width: max-content; white-space: nowrap; font-size: clamp(.9375rem, 1.875 * var(--u, 1cqw), 1.625rem); font-weight: 600; line-height: 1.15; letter-spacing: -.005em; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000; }
   .names.is-slim :global(.two) { max-width: 6em; white-space: normal; text-align: right; }
   .tags svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px rgb(0 0 0 / .7)); }
   .is-small .tags svg { filter: none; }
@@ -73,7 +73,7 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   .tags :global(circle) { fill: var(--ink); }
   .tags :global(span) { position: absolute; left: 0; top: 0; width: max-content; padding: 1px 6px; border-radius: 4px; background: rgb(0 0 0 / .55); font-size: .9375rem; line-height: 1.25; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000; text-wrap: balance; }
   .tags :global(i) { display: none; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button b { font-weight: 600; color: var(--muted); margin-right: .45rem; font-variant-numeric: tabular-nums; }
   button:hover { border-color: var(--ink); }
   button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
@@ -85,7 +85,7 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   .steps, .arms, .rooms { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .9rem; }
   .arms, .rooms { margin-top: .5rem; }
   .arms span, .rooms span { color: var(--muted); font-size: .9375rem; margin-right: .5rem; }
-  @container (min-width: 40.01rem) and (max-width: 57rem) { :is(.steps, .arms, .rooms) { gap: .3rem; } :is(.steps, .arms, .rooms) button { padding: 0 .66rem; } } /* every row in one line on a laptop */
+  @container (min-width: 40.01rem) and (max-width: 57rem) { :is(.steps, .arms, .rooms) { gap: .3rem; } :is(.steps, .arms, .rooms) button { padding: 0 .5rem; } } /* every row in one line on a laptop */
   @container (min-width: 40.01rem) and (max-width: 52rem) { :is(.steps, .arms, .rooms) button { padding: 0 .58rem; font-size: .875rem; } }
   .play { min-width: 5rem; }
   .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: center; margin-top: .6rem; }
@@ -95,8 +95,8 @@ const { words } = data, steps = Object.entries(words.steps), rooms = Object.entr
   .sx-fig.is-off :is(.arms, .rooms), .sx-fig.is-off:not(.has-film) :is(.steps, .time, .now, .key) { display: none; }
   .sx-fig.is-off:not(.has-film) .words { min-height: 0 !important; }
   .words { margin-top: .75rem; min-height: 5.1rem; } /* name and sentence right under the picture, above all buttons; the script measures the exact height of the longest sentence */
-  .title { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.35; font-variation-settings: 'wdth' 100; }
-  .count { margin-left: 1rem; color: var(--muted); font-weight: 600; font-variation-settings: 'wdth' 90; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .3s; } /* the unit that the crane sets, out of all */
+  .title { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.35; font-variation-settings: 'wdth' var(--w-text); }
+  .count { margin-left: 1rem; color: var(--muted); font-weight: 600; font-variation-settings: 'wdth' var(--w-text); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .3s; } /* the unit that the crane sets, out of all */
   .count.is-on { opacity: 1; }
   .now { margin: .1rem 0 0; max-width: 62ch; text-wrap: pretty; }
   .key { display: none; }

@@ -31,23 +31,24 @@ export interface MediaImage {
 export interface MediaVideo {
   src: string; poster?: string; caption?: string; credit?: string;
   legend?: string; terms?: { term: string; text: string }[];
-  narrow_src?: string; narrow_poster?: string; narrow_legend?: string; sound?: true;
+  narrow_src?: string; narrow_poster?: string; narrow_legend?: string; in_figure?: true; sound?: true;
   list_intro?: string; list?: string[]; list_style?: 'bullets'; list_after?: string;
 }
 export interface PrintCellData { folder: string; poster: string; narrow_poster?: string; label: string; caption: string; legend?: string; words: Record<string, string> }
-export interface StairBuildData { poster: string; narrow_poster: string; label: string; caption: string; words: { play: string; pause: string; slider: string; steps: Record<string, { name: string; text: string }>; parts: Record<string, string> } }
 export interface FourPairsData extends PrintCellData { model: string; cages: string }
 export interface WoodBendData {
   poster: string; middle_poster: string; narrow_poster: string; label: string; caption: string; legend?: string;
-  words: Record<'views' | 'play' | 'pause' | 'slider' | 'choose' | 'humidity' | 'mist' | 'on' | 'off' | 'mist_axis' | 'humidity_axis' | 'drawn' | 'time' | 'radii' | 'curvature' | 'eye' | 'measured' | 'difference' | 'none' | 'none_text', string>
+  words: Record<'views' | 'play' | 'pause' | 'slider' | 'choose' | 'humidity' | 'mist' | 'on' | 'off' | 'mist_axis' | 'humidity_axis' | 'drawn' | 'time' | 'radii' | 'curvature' | 'eye' | 'measured' | 'difference' | 'none' | 'fails' | 'none_text', string>
     & { steps: Record<string, { name: string; start?: string; text: string }>; parts: Record<string, string>; models: Record<string, string>; short: Record<string, string> };
 }
-export interface BellowsFoldData { poster: string; middle_poster: string; narrow_poster: string; label: string; caption: string; legend?: string; states: { fold: number; base: number; load: number }[]; words: Record<string, string> & { steps: Record<string, { name: string; text: string }> } }
+export interface BellowsFoldData { poster: string; middle_poster: string; narrow_poster: string; label: string; caption: string; legend?: string; states: { fold: number; base: number; load: number }[]; words: Record<string, string> & { steps: Record<string, { name: string; text: string }>; tour: Record<string, string> } }
 export interface CloudTestData { data: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> & { kinds: Record<string, { name: string; text: string }>; nets: string[]; plural: Record<string, string> } }
 export interface ClayColumnData { path: string; poster: string; narrow_poster?: string; label: string; caption: string; legend?: string; photo: { src: string; alt: string; credit: string }; words: Record<string, string> }
 export interface RailPrintData { cell: string; path: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> }
-export interface MycoPanelData { poster: string; model: string; label: string; caption: string; legend?: string; patterns: { name: string; plain: string; share: number }[]; words: Record<'play' | 'pause' | 'close' | 'whole' | 'steps_label' | 'layer' | 'of' | 'week', string> & { weeks: string[]; steps: Record<string, { name: string; text: string }> } }
-export interface Media { thumbnail?: MediaImage & { loop?: string }; images?: MediaImage[]; video?: MediaVideo; print_cell?: PrintCellData; stair_build?: StairBuildData; wood_bend?: WoodBendData; bellows_fold?: BellowsFoldData; cloud_test?: CloudTestData; clay_column?: ClayColumnData; myco_panel?: MycoPanelData; rail_print?: RailPrintData; three_scans?: { file: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: any }; lead_section?: string }
+export interface MycoPanelData { poster: string; middle_poster: string; narrow_poster: string; model: string; label: string; caption: string; legend?: string; patterns: { name: string; plain: string; share: number }[]; words: Record<'play' | 'pause' | 'close' | 'whole' | 'steps_label' | 'layer' | 'of' | 'week' | 'predicted' | 'drawn', string> & { weeks: string[]; steps: Record<string, { name: string; start?: string; text: string }> } }
+export interface ModelViewData { story: 'terrace' | 'garage' | 'seventh' | 'prefab'; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words?: Record<string, string> }
+export interface FigureKindData { is: 'Real robot' | 'Simulation' | 'Offline replay'; of?: string }
+export interface Media { thumbnail?: MediaImage & { loop?: string }; images?: MediaImage[]; video?: MediaVideo; print_cell?: PrintCellData; wood_bend?: WoodBendData; bellows_fold?: BellowsFoldData; cloud_test?: CloudTestData; clay_column?: ClayColumnData; myco_panel?: MycoPanelData; rail_print?: RailPrintData; three_scans?: { file: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: any }; model_view?: ModelViewData; lead_section?: string }
 
 /**
  * A media item resolved for rendering. `asset` is set for raster images, `svgUrl`
@@ -63,10 +64,11 @@ export interface ResolvedImage extends MediaImage {
 }
 
 const PREFIX = '../assets/media/';
-// Eager imports can emit unused images. Keep these model and print-head photos local, and the Section X sheet with its old legend (section_x_explosion.jpg is the part that is shown).
+// Eager imports can emit unused images. Keep these model and print-head photos local, and the drawings of Section X and Parallel, whose live figures show the same parts.
 const raster = import.meta.glob<ImageMetadata>([
   '../assets/media/**/*.{jpg,jpeg,png,webp,avif}',
-  '!../assets/media/student-work/section_x_explosion_legend.jpg',
+  '!../assets/media/student-work/section_x_explosion{,_legend}.jpg',
+  '!../assets/media/student-work/parallel_detail_axon_legend.jpg',
   '!../assets/media/vision-guided-pellet-extrusion/photo_extruder_hopper_on_robot.jpg',
   '!../assets/media/vision-guided-pellet-extrusion/photo_head_earlier_cage_on_robot.jpg',
 ], { eager: true, import: 'default' });

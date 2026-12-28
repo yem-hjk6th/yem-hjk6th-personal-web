@@ -1,7 +1,7 @@
 // The scanned extruder, the slice with the room around it, the versions of the mount and the cameras on it. World: mm, z up; the axis of the barrel is
 // x = y = 0, the tip of the nozzle z = 0. The scan and the mount lie in the frame of the Rhino file; nothing is moved to make it fit.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, Points, Quaternion, RGBADepthPacking, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { nearest, room, solid, volume } from './data.js';
 
@@ -30,8 +30,8 @@ const VIEW = {
 };
 
 
-export function createScanScene(canvas, quality, D) {
-  const stage = createStage(canvas, quality), { scene, renderer, camera } = stage, V = new Vector3(), W = new Vector3(), Q = new Quaternion();
+export async function createScanScene(canvas, quality, D) {
+  const stage = await openStage(canvas, quality), { scene, renderer, camera } = stage, V = new Vector3(), W = new Vector3(), Q = new Quaternion();
   const sun = scene.children.find((l) => l.isDirectionalLight && l.castShadow).shadow; sun.normalBias = (2 * SUN / quality.shadow) * 5.5; sun.bias = -0.001; // one shadow map for the whole machine: its pixels are large, so the surfaces step back a little or they shade themselves in a grid
   const U = { dir: { value: SWEEP }, at: { value: 1e4 }, band: { value: 1 }, lit: { value: 0 }, cut: { value: new Vector2(1, 0) }, cutAt: { value: 1e4 } };
   const CUT = 'uniform vec3 uDir; uniform float uAt; uniform vec2 uCut; uniform float uCutAt; varying vec3 vW;', DROP = 'float ahead = dot(vW, uDir) - uAt; if (ahead > 0. || dot(vW.xy, uCut) > uCutAt) discard;';
@@ -126,7 +126,7 @@ export function createScanScene(canvas, quality, D) {
   }
   return {
     stage, VIEW, value, measure, ballAt,
-    async warm() { const vis = [scan, veil, dots, sheet, slice, ball, thread, cage, past, gear, mount, ...marks.map((m) => m.g)].map((o) => [o, o.visible]); vis.forEach(([o]) => { o.visible = true; }); await renderer.compileAsync?.(scene, camera); vis.forEach(([o, v]) => { o.visible = v; }); },
+    async warm() { const vis = [scan, veil, dots, sheet, slice, ball, thread, cage, past, gear, mount, ...marks.map((m) => m.g)].map((o) => [o, o.visible]); vis.forEach(([o]) => { o.visible = true; }); const see = (on) => () => { for (const m of [circuit, steel, black]) { m.transparent = on; m.needsUpdate = true; } }; await stage.prepare([[scene, scene, see(true)], [gear, scene, see(false)]]); vis.forEach(([o, v]) => { o.visible = v; }); },
     resize(w, h) { W0 = w; H0 = h; },
     /** the camera is at once where it belongs */
     land(s) { stage.look(viewOf(s), 99); },

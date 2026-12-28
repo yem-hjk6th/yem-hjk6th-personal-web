@@ -1,7 +1,7 @@
 // The strand beside the Work list.
 // One thick gold strand (the printed bead) runs out of the rule above the project in view and, beside the list,
 // takes the shape of that project: print path, Hilbert path, column, clay coil, bending wood strip, robot arm,
-// curved layers, station roof, Ply Tenon beam, point-cloud chair, bellows lying down, printed panel under a scanner. Neighbouring projects share a shape, so each change is one quick morph.
+// curved layers, station roof, stair of a timber corner, point-cloud chair, bellows lying down, printed panel under a scanner. Neighbouring projects share a shape, so each change is one quick morph.
 // Ink (white) = the object around it, blue = what is being measured, gold = the strand. Plain canvas 2D.
 
 const N = 720;            // points of the strand inside the drawing
@@ -16,7 +16,6 @@ const FADE_START = 0.22, FADE_END = 0.04;
 const lerp = (a, b, u) => a + (b - a) * u;
 const ease = (u) => { u = clamp(u); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
 const soft = (u) => u * u * (3 - 2 * u); // calmer than ease: half its top speed
-const drop = (u) => { u = clamp(u); if (u < 0.6) return (u / 0.6) ** 2; const w = (u - 0.6) / 0.4; return 1 - 0.28 * w * (1 - w); }; // falls, then settles with one small bounce
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 // smooth 1-D value noise in [-1, 1]
 const noise = (x, seed) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(hash(i + seed * 57.3), hash(i + 1 + seed * 57.3), u) * 2 - 1; };
@@ -60,6 +59,8 @@ function round(p, k = 2) {
   }
   return p;
 }
+// every corner of a line turned with a radius r (at most half a side)
+const bends = (p, r) => { const near = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.min(r, l / 2) / l; return a.map((v, i) => v + (b[i] - v) * k); }; return p.flatMap((q, i) => (i && i < p.length - 1 ? [near(q, p[i - 1]), near(q, p[i + 1])] : [q])); };
 // orthographic view: turn az about the vertical, look down by el. World z is up. Returns [x, y(down), depth toward the eye]
 const view = (az, el, cx = 0, cy = 0) => {
   const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
@@ -120,7 +121,7 @@ function chair() {
   return (chairMemo = { P, key, sorted: [...key].sort((a, b) => a - b), land: P.map((p, j) => [p[0] * 1.3 + (hash(j) - 0.5) * 0.14, p[1] * 1.3 + (hash(j + 40) - 0.5) * 0.14]) });
 }
 
-// ---- the eleven shapes. Each returns { s: strand points (Float32Array N*3), w: strand width factor, ctx: ink items }
+// ---- the shapes. Each returns { s: strand points (Float32Array N*3), w: strand width factor, ctx: ink items }
 const SHAPES = {
   // printing: the bed moves away row by row, the nozzle lays the strand
   'vision-guided-pellet-extrusion'(t) {
@@ -160,20 +161,6 @@ const SHAPES = {
       if (g > 0.45) { ctx.push(ink([q(0.6, 0.12 * side), q(1.05, 0.55)], { w: 0.4, front: true, h: i, seed: 51 + k * 3 })); ctx.push(ink([q(0.6, 0.12 * side), q(1.0, -0.45)], { w: 0.4, front: true, h: i, seed: 52 + k * 3 })); }
     }
     return { s, w: 1.0, ctx };
-  },
-  // Living Column: a lobed column wound by the strand, inside its display case
-  'living-column'(t) {
-    // 4th value: material place (lobes turning change the length a little; the wobble stays on the material)
-    const V = view(0.62, 0.2, 0, 0.1), p = [[-0.86, 0.79, 1, 0], [-0.6, 0.79, 1, 0.26]], K = 12, n = 1100, ph = t * 0.5, a0 = Math.PI + 0.1;
-    for (let i = 0; i <= n; i++) { const u = i / n, a = a0 + u * K * TAU, z = lerp(-0.66, 0.78, u); const r = (0.33 + 0.07 * Math.sin(u * 5.2 + 0.6)) * (1 + 0.12 * Math.sin(5 * (a - ph) + u * 5));
-      p.push([...V(r * Math.cos(a), r * Math.sin(a), z), 0.26 + u * 25]); }
-    const b = 0.5, lo = -0.72, hi = 0.94, e = (x0, y0, z0, x1, y1, z1, o) => ink([V(x0, y0, z0), V(x1, y1, z1)], o);
-    const C = [[-b, -b], [b, -b], [b, b], [-b, b]], ctx = [];
-    ctx.push(...boxItems(V, -b - 0.06, -b - 0.06, -0.98, b + 0.06, b + 0.06, lo, {}));
-    C.forEach(([x, y], i) => { const [x2, y2] = C[(i + 1) % 4], back = i === 2, f = V(x, y, 0)[2] > 0.1;
-      ctx.push(e(x, y, lo, x, y, hi, { w: 0.8, a: f ? 0.95 : 0.6, front: f }), e(x, y, hi, x2, y2, hi, { w: 0.8, a: back ? 0.6 : 0.95 })); });
-    ctx.push(ink([V(-b, -b, 0.35), V(-b + 0.3, -b, 0.75)], { w: 0.5, a: 0.5, front: true }), ink([V(-b, -b, 0.2), V(-b + 0.42, -b, 0.76)], { w: 0.4, a: 0.4, front: true }));
-    return { s: resample(p, N), w: 0.86, ctx, zcut: 0.0 };
   },
   // clay: a fat coil laid by a cartridge extruder.
   // the laid coil stays still and the extruder goes round laying the top lap (7 s a lap, the old turning
@@ -227,6 +214,13 @@ const SHAPES = {
     ctx.push(poly(q([[-0.05, -0.14], [0.05, -0.14], [0.018, 0.02], [-0.018, 0.02]]), { front: true, h: N - 1 }));
     return { s: S, w: 2.1, ctx };
   },
+  // robotic printing, from setup to inspection: the same arm prints, and a fixed camera sweeps over the layers that are done
+  'robotic-printing'(t) {
+    const o = SHAPES['system-design'](t), top = (x) => 0.66 - 0.34 * Math.cos((x - 0.42) * 2.2), cam = [0.82, -0.6], v = 0.42 - 0.4 * Math.sin(t * 0.8 - 0.5), aim = [v, top(v) + 0.02], g = Math.atan2(aim[1] - cam[1], aim[0] - cam[0]);
+    const dots = []; for (let k = 0; k < 13; k++) { const x = lerp(-0.06, 0.9, k / 12); if (Math.abs(x - v) < 0.17) dots.push([x, top(x) + 0.02]); }
+    o.ctx.push({ tri: [[cam[0] + 0.07 * Math.cos(g), cam[1] + 0.07 * Math.sin(g)], [v - 0.17, top(v - 0.17) + 0.02], [v + 0.17, top(v + 0.17) + 0.02]], c: BLUE, seed: 600 }, ...camera(cam[0], cam[1], g, 1.1), { dots, c: BLUE, r: 0.8 });
+    return o;
+  },
   // non-planar slicing: a stem in flat layers grows into a capital whose layers rise and fall; the nozzle leans with the wall
   'non-planar-slicing'(t) {
     const V = view(0.5, 0.34, -0.03, 0.17), K = 9, n = 1320, U = K + 1, sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -270,30 +264,42 @@ const SHAPES = {
     ctx.push(...cols, gl(0.1, { w: 1.1, seed: 320 }), gl(0.16, { w: 0.7, a: 0.6, seed: 321 }), gl(0.34, { w: 0.7, a: 0.35, seed: 322 }));
     return { s: sr, w: 1.5, ctx };
   },
-  // student work, Ply Tenon (2018): a plywood beam slides its tenon through the column, then a key drops through the tenon and locks the joint
-  // (glue-less, assembled by hand). The strand is the beam: its front face, stepping down to the tenon, and its top face
+  // VDC work: three pipe runs meet a steel beam, seen from below like a ceiling. One after the other they go under it, then the gap is measured
+  'selected-vdc-work'(t) {
+    const P = view(0.42, -0.42, -0.02, 0.3), zc = 0.34, zd = -0.16, x0 = -0.66, x1 = 0.62, ys = [0.4, 0, -0.4], R = 0.2;
+    const q = t % 9, f = ys.map((_, k) => soft(clamp((q - 1.3 - 0.25 * k) / 0.7)) * (1 - soft(clamp((q - 8.1) / 0.8))));
+    const dip = (x) => { const u = clamp((0.52 - Math.abs(x)) / 0.27); return lerp(u, soft(u), 0.55); };
+    const p = []; let m = 0, last = null; // m: length in plan, so the wobble stays on its piece of pipe while the run moves down
+    const add = (x, y, k) => { if (last) m += Math.hypot(x - last[0], y - last[1]); last = [x, y]; const [a, b] = P(x, y, lerp(zc, zd, f[k] * dip(x))); p.push([a, b, x > 0 ? -0.01 : 0.01, m]); }; // right of the web: behind the beam
+    const run = (a, b, k) => { for (let i = 0; i <= 60; i++) add(lerp(a, b, i / 60), ys[k], k); };
+    const turn = (x, y, dir, k) => { for (let i = 1; i < 16; i++) { const w = (i / 16) * Math.PI; add(x + dir * R * Math.sin(w), y + R * Math.cos(w), k); } };
+    run(x0 - 0.2, x1, 0); turn(x1, R, 1, 0); run(x1, x0, 1); turn(x0, -R, -1, 1); run(x0, x1 + 0.2, 2);
+    const zb = 0.05, zt = 0.62, tf = 0.07, bf = 0.17, tw = 0.025, ya = -0.68, yb = 0.66, ctx = [], F = (a, o = {}) => poly(a.map((v) => P(...v)), o), zs = 0.72;
+    ctx.push(F([[-0.84, ya, zs], [0.84, ya, zs], [0.84, yb, zs], [-0.84, yb, zs]], { w: 0.6, a: 0.5, fill: null }));
+    for (const y of ys) for (const x of [-0.6, 0.6]) ctx.push(ink([P(x, y, zs), P(x, y, zc)], { w: 0.6, a: 0.7 }));
+    ctx.push(F([[-bf, ya, zt - tf], [-tw, ya, zt - tf], [-tw, yb, zt - tf], [-bf, yb, zt - tf]], { mid: true, w: 0.7 }), F([[-tw, ya, zb + tf], [-tw, yb, zb + tf], [-tw, yb, zt - tf], [-tw, ya, zt - tf]], { mid: true, w: 0.7 }),
+      F([[-bf, ya, zt - tf], [-bf, yb, zt - tf], [-bf, yb, zt], [-bf, ya, zt]], { mid: true }), F([[-bf, ya, zb], [-bf, yb, zb], [-bf, yb, zb + tf], [-bf, ya, zb + tf]], { mid: true }), F([[-bf, ya, zb], [bf, ya, zb], [bf, yb, zb], [-bf, yb, zb]], { mid: true }),
+      F([[-bf, ya, zb], [bf, ya, zb], [bf, ya, zb + tf], [tw, ya, zb + tf], [tw, ya, zt - tf], [bf, ya, zt - tf], [bf, ya, zt], [-bf, ya, zt], [-bf, ya, zt - tf], [-tw, ya, zt - tf], [-tw, ya, zb + tf], [-bf, ya, zb + tf]], { mid: true }));
+    ys.forEach((y, k) => { const c = P(-tw, y, zc), a = 1 - clamp(f[k] * 4), g = clamp((f[k] - 0.92) / 0.08), z1 = zd + 0.055; // blue: where a run hits the web, later the gap under the flange
+      if (a > 0.02) ctx.push(ink(ring(c[0], c[1], 0.105, 22), { c: BLUE, w: 1.7, a, front: true, seed: 400 + k }));
+      if (g > 0.02) ctx.push(...[[P(0, y, zb), P(0, y, z1)], [P(-0.1, y, zb), P(0.1, y, zb)], [P(-0.1, y, z1), P(0.1, y, z1)]].map((l, i) => ink(l, { c: BLUE, w: 1.5, a: g, front: true, seed: 410 + 4 * k + i }))); });
+    return { s: resample(p, N), w: 1.2, ctx, ext: [-0.88, 0.74] };
+  },
+  // student work, Parallel (2020): one timber corner of the building, five floors high. Its two glass walls and its roof come off and close again.
+  // The strand is the showcase stair: in at the ground floor, up a flight, back along the floor to the next one, up to the fifth floor
   'student-work'(t) {
-    const V = view(0.5, 0.42, 0.05, 0), c = 0.17, xc = 0.2, z0 = -0.92, z1 = 0.78, bw = 0.09, zb0 = -0.16, zb1 = 0.14, zt0 = -0.1, zt1 = 0.08, xp = xc + c + 0.1, pw = 0.03, pd = 0.06;
-    const f = t % 6.5, inn = f < 5.6 ? ease((f - 0.3) / 0.75) : 1 - ease((f - 5.6) / 0.7), o = -0.45 * (1 - inn), key = f < 5.2 ? drop((f - 1.1) / 0.6) : 1 - ease((f - 5.2) / 0.4);
-    const xL = -0.78 + o, xs = xc - c + o, xe = xc + c + 0.42 + o, kz0 = zt0 - 0.1 + 0.5 * (1 - key), kz1 = zt1 + 0.14 + 0.5 * (1 - key);
-    const p = [[xL, -bw, zb0], [xs, -bw, zb0], [xs, -bw, zt0], [xe, -bw, zt0], [xe, -bw, zt1], [xs, -bw, zt1], [xs, -bw, zb1], [xL, -bw, zb1], [xL, bw, zb1], [xs, bw, zb1]].map((q) => V(...q));
-    const S = resample(p, N), vi = S.vi, on = (f) => lerp(vi[4], vi[5], clamp((xe - f) / (xe - xs))); // hv / h: the beam's other faces ride on the strand's samples
-    const sq = (pts, op) => poly(pts.map((q) => V(...q)), op), ctx = [];
-    // seed: fixed per item (tenon tops, key slot and key come and go, so the item index would re-seed the outlines after them)
-    const block = (x0, y0, a, x1, y1, b, top, sd) => [sq([[x0, y0, a], [x0, y1, a], [x0, y1, b], [x0, y0, b]], { seed: sd }), sq([[x0, y0, a], [x1, y0, a], [x1, y0, b], [x0, y0, b]], { seed: sd + 1 }), ...(top ? [sq([[x0, y0, b], [x1, y0, b], [x1, y1, b], [x0, y1, b]], { seed: sd + 2 })] : [])];
-    ctx.push(sq([[xL, -bw, zb0], [xL, bw, zb0], [xL, bw, zb1], [xL, -bw, zb1]], { w: 0.7, hv: [vi[0], vi[0], vi[8], vi[7]] }), // beam end, plies along the beam
-      ...[0.1, 0.2].map((d) => ink([V(xL + 0.03, -bw, zb0 + d), V(xs - 0.03, -bw, zb0 + d)], { w: 0.45, a: 0.35, hv: [vi[0], vi[1]] })),
-      sq([[xc - c, -c, z0], [xc - c, c, z0], [xc - c, c, z1], [xc - c, -c, z1]], { w: 0.8 }), sq([[xc - c, -c, z1], [xc + c, -c, z1], [xc + c, c, z1], [xc - c, c, z1]], { w: 0.8 }), // column side, top
-      sq([[xc - c, -bw, zt0], [xc - c, bw, zt0], [xc - c, bw, zt1], [xc - c, -bw, zt1]], { w: 0.55 })); // mortise
-    if (xe > xc + c) ctx.push(sq([[xc + c, -bw, zt1], [xe, -bw, zt1], [xe, bw, zt1], [xc + c, bw, zt1]], { w: 0.6, seed: 400, hv: [on(xc + c), vi[4], vi[4], on(xc + c)] })); // tenon top, past the column
-    if (xs < xc - c) ctx.push(sq([[xs, -bw, zt1], [Math.min(xe, xc - c), -bw, zt1], [Math.min(xe, xc - c), bw, zt1], [xs, bw, zt1]], { w: 0.6, seed: 401, hv: [vi[5], on(Math.min(xe, xc - c)), on(Math.min(xe, xc - c)), vi[5]] })); // and before it
-    if (xp + o - pw > xc + c && key < 0.98) ctx.push(ink([[xp + o - pw, -pd, zt1], [xp + o + pw, -pd, zt1], [xp + o + pw, pd, zt1], [xp + o - pw, pd, zt1]].map((q) => V(...q)), { close: true, w: 0.5, seed: 402, h: on(xp + o) })); // key slot
-    const thru = xe > xp + pw; // the key passes through the tenon: hide the part inside it
-    if (!thru || kz0 >= zt1) ctx.push(...block(xp - pw, -pd, kz0, xp + pw, pd, kz1, true, 410));
-    else { if (kz1 > zt1) ctx.push(...block(xp - pw, -pd, zt1, xp + pw, pd, kz1, true, 413)); if (kz0 < zt0) ctx.push(...block(xp - pw, -pd, kz0, xp + pw, pd, Math.min(zt0, kz1), false, 416)); }
-    ctx.push(sq([[xc - c, -c, z0], [xc + c, -c, z0], [xc + c, -c, z1], [xc - c, -c, z1]], { w: 0.8, front: true, seed: 420 }), // column front: hides the tenon inside it
-      ...Array.from({ length: 8 }, (_, k) => ink([V(xc - c + 0.02, -c, lerp(z0, z1, (k + 1) / 9)), V(xc + c - 0.02, -c, lerp(z0, z1, (k + 1) / 9))], { w: 0.45, a: 0.3, front: true, seed: 421 + k })));
-    return { s: S, w: 0.85, ctx };
+    const V = view(0.72, 0.5, -0.23, 0.23), w = 0.96, d = 0.4, h = 0.24, z = (k) => k * h - 0.62, a = 0.27 * w, b = 0.8 * w, q = 0.15, top = (y) => z(5) + 0.35 * y;
+    const f = t % 8, e = f < 6.4 ? ease((f - 1) / 0.9) : 1 - ease((f - 6.4) / 0.9), p = [], ctx = [], go = (x, y, k, far = 0) => p.push([...V(x, y, z(k)).slice(0, 2), far]); go(-0.14, 0.07, 0); // far: -1 = behind the flights
+    for (let k = 0; k < 4; k++) { go(a, 0.07, k); go(b, 0.07, k + 1); go(b + 0.08, 0.07, k + 1, -0.2); go(b + 0.08, q + 0.06, k + 1, -1); if (k < 3) { go(a - 0.08, q + 0.06, k + 1, -1); go(a - 0.08, 0.07, k + 1, -0.2); } }
+    const plate = (line, at, th, o) => [th, 0].map((s) => poly(line.map(([x, y]) => V(x, y, at(y) - s)), o)), post = (x, y, z0, z1, o) => poly([[-1, z0], [1, z0], [1, z1], [-1, z1]].map(([s, v]) => { const c = V(x, y, v); return [c[0] + 0.011 * s, c[1]]; }), { w: 0.6, ...o });
+    const open = (x0, x1, y1) => [[0, 0], [x0, 0], [x0, y1], [x1, y1], [x1, 0], [w, 0], [w, d], [0, d]], roof = open(0.12 * w, 0.88 * w, 0.17);
+    for (let k = 0; k < 5; k++) ctx.push(...plate(k ? open(a, b, q) : [[0, 0], [w, 0], [w, d], [0, d]], () => z(k), 0.035, { w: 0.75 }), ...[0, 0.5, 1].map((u) => post(u * w, d, z(k), k < 4 ? z(k + 1) - 0.035 : top(d) - 0.03, { a: 0.7 }))); // floors with the opening of the stair, columns at the back
+    for (const [lift, th] of [[0.1, 0.03], [0.21, 0.012]]) ctx.push(...plate(roof, (y) => top(y) + lift * e, th, { w: 0.75 }));
+    const pane = (y) => top(y) + 0.3 * e; ctx.push(poly([[0.12 * w, 0], [0.88 * w, 0], [0.88 * w, 0.17], [0.12 * w, 0.17]].map(([x, y]) => V(x, y, pane(y))), { w: 0.6, fill: null }), ...[1, 2, 3, 4].map((k) => { const x = (0.12 + 0.152 * k) * w; return ink([V(x, 0, pane(0)), V(x, 0.17, pane(0.17))], { w: 0.45, a: 0.7 }); })); // glass of the skylight
+    for (const u of [0, 0.36, 0.68, 1]) ctx.push(post(u * w, 0, z(0), z(5), { front: true })); // columns in front of the stair
+    const wall = (at, height, lines) => [ink([at(0, z(0)), at(1, z(0)), at(1, height(1)), at(0, height(0))], { close: true, w: 0.7, front: true }), ...[2, 4].map((k) => ink([at(0, z(k)), at(1, z(k))], { w: 0.6, a: 0.8, front: true })), ...lines.map((u) => ink([at(u, z(0)), at(u, height(u))], { w: 0.4, a: 0.5, front: true }))];
+    ctx.push(...wall((u, v) => V(u * w, -0.42 * e, v), () => z(5), [0.07, 0.13, 0.22, 0.28, 0.36, 0.45, 0.51, 0.6, 0.66, 0.75, 0.82, 0.92]), ...wall((u, v) => V(-0.36 * e, u * d, v), (u) => top(u * d), [0.2, 0.42, 0.6, 0.82])); // the two glass walls
+    return { s: resample(round(bends(p, 0.07)), N), w: 0.8, ctx, ext: [-1.03, 0.97] };
   },
   // computer science, 3D vision: the chair of the point-cloud project, made of points; the strand outlines it. A plane cuts it, and the points
   // beyond the plane turn blue and fall to the floor, as in the clip on the project page (gold: points kept, blue: points removed)
@@ -343,14 +349,14 @@ const SHAPES = {
   'one-print-three-scans'(t) {
     const a = 0.6, d = 0.15, V = view(0.62, 0.72, 0.04, 0.24), hb = 0.075, z = (x, y) => { const r = Math.max(Math.abs(x), Math.abs(y)); return r > a + d / 2 ? 0 : hb * (0.5 + 0.5 * Math.cos((TAU * (a - r)) / d)); };
     const p = [], turns = Math.floor(a / d); for (let k = 0; k < turns; k++) { const r = a - k * d; p.push([-r, r + (k ? d : 0)], [-r, -r], [r, -r], [r, r]); }
-    const near = ([x, y], [u, v]) => { const l = Math.hypot(u - x, v - y), k = Math.min(0.05, l / 2) / l; return [x + (u - x) * k, y + (v - y) * k]; }, soft = p.flatMap((q, i) => (i && i < p.length - 1 ? [near(q, p[i - 1]), near(q, p[i + 1])] : [q])); // corners as a nozzle turns them
-    const W3 = soft.map(([x, y]) => V(x, y, hb * 0.5)), S = resample([[-0.99, W3[0][1]], ...W3], N);
+    const W3 = bends(p, 0.05).map(([x, y]) => V(x, y, hb * 0.5)), S = resample([[-0.99, W3[0][1]], ...W3], N);
     const f = t % 7.2, go = f < 3.3 ? ease(f / 3.3) : f < 3.9 ? 1 : f < 6.9 ? 1 - ease((f - 3.9) / 3) : 0, x = lerp(-a - 0.05, a + 0.05, go), b = a + 0.1, top = V(x, 0, 0.92);
     const line = Array.from({ length: 91 }, (_, i) => { const y = lerp(-b, b, i / 90); return V(x, y, z(x, y) * 1.5 + 0.035); });
     const board = [[-b, -b], [b, -b], [b, b], [-b, b]].map(([u, v]) => V(u, v, 0)), box = boxItems((u, v, w) => V(x + u, v, 0.92 + w), -0.07, -0.13, 0, 0.07, 0.13, 0.12, { w: 0.8, front: true, seed: 500 });
     return { s: S, w: 0.8, ctx: [poly(board, { w: 0.7, a: 0.7 }), ink(line, { c: BLUE, w: 1.3, front: true, seed: 510 }), ink([top, V(x, -b, 0.03)], { c: BLUE, w: 0.6, a: 0.7, front: true, seed: 511 }), ink([top, V(x, b, 0.03)], { c: BLUE, w: 0.6, a: 0.7, front: true, seed: 512 }), ...box] };
   },
 };
+SHAPES['robotic-printing'] = SHAPES['system-design']; // the arm that tilts its nozzle stands for the whole collection
 const ORDER = Object.keys(SHAPES);
 
 // ---- drawing

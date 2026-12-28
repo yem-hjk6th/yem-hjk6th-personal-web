@@ -12,9 +12,9 @@ const { data, poster, narrow } = Astro.props;
 const { words } = data;
 const maps = PAIRS.map((pairs) => ({ pairs, runs: seen(pairs) as number[][], part: `${Math.round(share(pairs) * 100)}%` }));
 const tags = [ // labels of the close-up: from and to (s), point in the head's frame (mm), side of the text
-  { k: 'broke', when: [1.25, 2.8], at: [52.6, -21, 140], side: 'left' },
-  { k: 'flat', when: [3.2, 99999], at: [48.6, -21.1, 153], side: 'left' },
-  { k: 'ribs', when: [3.2, 99999], at: [55.2, -21, 139.5], side: 'left' },
+  { k: 'broke', when: [1.2, 2.85], at: [49.5, -21, 141.8], side: 'left' },
+  { k: 'ribs', when: [3.25, 99999], at: [55.2, -21, 139.5], side: 'left' },
+  { k: 'flat', when: [5.2, 99999], at: [48.2, -21.1, 157], side: 'left' }, // after the time of the automatic round: only for a visitor who stays
 ];
 ---
 <figure class="cage-fig" data-cage-fig data-now="0" data-model={data.model} data-cages={data.cages} data-words={JSON.stringify(words)}>
@@ -67,8 +67,8 @@ const tags = [ // labels of the close-up: from and to (s), point in the head's f
   .hub { stroke: var(--muted); stroke-width: 6; }
   .tabs .lens { fill: var(--muted); } .tabs .dot { fill: var(--ink); stroke: #000; stroke-width: 6; visibility: hidden; }
   .is-live .tabs [aria-pressed='true'] .dot { visibility: visible; }
-  .name { align-self: end; font-weight: 700; font-size: .9375rem; font-variation-settings: 'wdth' 84; white-space: nowrap; }
-  .part { align-self: start; color: var(--muted); font-size: .875rem; font-variation-settings: 'wdth' 88; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .name { align-self: end; font-weight: 700; font-size: .9375rem; font-variation-settings: 'wdth' var(--w-text); white-space: nowrap; }
+  .part { align-self: start; color: var(--muted); font-size: .875rem; font-variation-settings: 'wdth' var(--w-text); font-variant-numeric: tabular-nums; line-height: 1.25; } /* two lines: "100% of path", "in view" */
   .part b { color: var(--blue); }
   .is-live .tabs [aria-pressed='true'] { border-color: var(--ink); background: var(--surface); }
   .scene { position: relative; aspect-ratio: 16 / 10; margin-top: .75rem; overflow: hidden; background: #000; }
@@ -88,7 +88,7 @@ const tags = [ // labels of the close-up: from and to (s), point in the head's f
   .tag span { position: absolute; top: -.65em; white-space: nowrap; text-shadow: 0 0 8px #000, 0 0 3px #000; }
   .tag.left::before { right: 0; } .tag.left span { right: 4rem; } .tag.right::before { left: 0; } .tag.right span { left: 4rem; }
   .ctl { display: grid; margin-top: .75rem; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; align-items: start; }
-  .ctl button { visibility: hidden; font-size: .9375rem; font-weight: 600; min-width: 5rem; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; font-variation-settings: 'wdth' 90; }
+  .ctl button { visibility: hidden; font-size: .9375rem; font-weight: 600; min-width: 5rem; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; font-variation-settings: 'wdth' var(--w-text); }
   .is-live .ctl button { visibility: visible; }
   .texts { display: grid; } .texts p { margin: 0; max-width: 62ch; grid-area: 1 / 1; visibility: hidden; opacity: 0; transition: opacity .35s; } .texts p:global(.is-on) { visibility: visible; opacity: 1; }
   .texts p { display: grid; } .texts span { grid-area: 1 / 1; transition: opacity .35s; } .long, .is-own .short { visibility: hidden; opacity: 0; } .is-own .long, .is-off .long { visibility: inherit; opacity: 1; } .is-off .short { display: none; } /* the automatic round says one short sentence; who chooses a version, turns the view or pauses gets the full text. The room is that of the longest one */

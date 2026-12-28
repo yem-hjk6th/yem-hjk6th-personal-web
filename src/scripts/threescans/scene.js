@@ -1,7 +1,7 @@
 // One printed panel as a relief, drawn from three height maps in one texture. `mix` says how much of each measurement is shown, so that the surface can
 // change from one into another. Shadows are worked out once from the heights, because the light stands still. Units: mm, z up, board at z = 0.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshStandardMaterial, NoBlending, OrthographicCamera, PlaneGeometry, Raycaster, RGBAFormat, Scene, ShaderMaterial, Plane, Vector2, Vector3, WebGLRenderTarget } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp } from '../printcell/pack.js';
 
 export const SHOW = 3; // heights in the picture are three times as large
@@ -10,7 +10,7 @@ const BASE = 9.2, FOV = 9, HOME = { az: -Math.PI / 2, el: 0.98 };
 const SUN = { az: 2.42, el: 0.42 }; // a low light from the back left brings up the beads
 
 export async function createPanel(canvas, quality, data) {
-  const stage = createStage(canvas, quality), { scene, camera, renderer } = stage, { N, step, first, maps, hole, edge } = data, SIZE = N * step;
+  const stage = await openStage(canvas, quality), { scene, camera, renderer } = stage, { N, step, first, maps, hole, edge } = data, SIZE = N * step;
   renderer.shadowMap.enabled = false; scene.environmentIntensity = 0.8;
   const lamps = scene.children.filter((o) => o.isDirectionalLight); lamps[0].castShadow = false; lamps[0].position.set(420, -780, 1250); lamps[0].intensity = 0.5; lamps[1].intensity = 2.2;
 
@@ -86,7 +86,7 @@ export async function createPanel(canvas, quality, data) {
     },
     /** the place on the board under a point of the picture, mm */
     under(v, px, py) { aim(v.at, v.span, v.el ?? HOME.el, v.drop ?? 0, 0); const [x, y, w, h] = v.at; ray.setFromCamera(mouse.set(((px - x) / w) * 2 - 1, 1 - ((py - y) / h) * 2), camera); return ray.ray.intersectPlane(ground, V) ? [V.x, V.y] : null; },
-    async warm() { bake(); await renderer.compileAsync(scene, camera); },
+    async warm() { bake(); await stage.prepare(); },
     dispose() { heights.dispose(); sunny.dispose(); open.dispose(); body.dispose(); skin.dispose(); stage.dispose(); },
   };
 }

@@ -17,9 +17,9 @@ export function comb(x, D, g) { const v = Float32Array.from(x); for (let n = D; 
 export function peaks(x, w) { const out = new Float32Array(Math.ceil(x.length / w)); for (let i = 0; i < x.length; i++) { const k = Math.floor(i / w), a = Math.abs(x[i]); if (a > out[k]) out[k] = a; } return out; }
 /** scaled to a largest value of 1, with a soft end */
 export function finish(x, tail = 0.25) { let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); const n = Math.round(tail * FS), out = new Float32Array(x.length); for (let i = 0; i < x.length; i++) out[i] = (x[i] / (p || 1)) * Math.min(1, (x.length - 1 - i) / n); return out; }
-/** strength of overtone 1, 2, ... of a string around sample n: a Hann window over four rounds */
+/** strength of harmonic 1 (the pitch itself), 2, ... of a string around sample n: a Hann window over four rounds; none above half the sample rate */
 export function overtones(y, n, N, out) {
   const P = N + 0.5, M = Math.round(4 * P), a = Math.max(0, Math.min(y.length, Math.max(n, M)) - M);
-  for (let k = 0; k < out.length; k++) { const w = (2 * Math.PI * (k + 1)) / P, c = 2 * Math.cos(w); let u = 0, v = 0; for (let i = 0; i < M; i++) { const t = y[a + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / M)) + c * u - v; v = u; u = t; } out[k] = (Math.sqrt(Math.max(0, u * u + v * v - c * u * v)) * 4) / M; }
+  for (let k = 0; k < out.length; k++) { if (2 * (k + 1) > P) { out[k] = 0; continue; } const w = (2 * Math.PI * (k + 1)) / P, c = 2 * Math.cos(w); let u = 0, v = 0; for (let i = 0; i < M; i++) { const t = y[a + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / M)) + c * u - v; v = u; u = t; } out[k] = (Math.sqrt(Math.max(0, u * u + v * v - c * u * v)) * 4) / M; }
   return out;
 }

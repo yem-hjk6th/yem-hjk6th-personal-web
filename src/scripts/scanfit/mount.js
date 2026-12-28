@@ -20,7 +20,7 @@ export function mountScanFit(fig) {
     for (let i = 0; i < 40; i++) { const v = S.free(r, z) - M.BALL - 0.15; if (v >= 0) return [r, z]; const a = S.free(r + 1.5, z) - S.free(r - 1.5, z), b = S.free(r, z + 1.5) - S.free(r, z - 1.5), l = Math.hypot(a, b) || 1; r = clamp(r - (a / l) * (v - 0.1), -REACH, REACH); z = clamp(z - (b / l) * (v - 0.1), low, HIGH); }
     return null;
   }
-  const fits = () => S.ballAt.gap >= M.AIR - 0.05; // the number is shown with one decimal
+  const fits = () => S.ballAt.gap >= M.AIR, air = () => { const g = S.ballAt.gap; return Math.abs(g - M.AIR) < 0.05 ? (Math.floor(g * 100) / 100).toFixed(2) : g.toFixed(1); }; // one decimal; next to the limit two, cut off, so that the number and the words agree: 2.96, less than 3
 
   // ---- numbers in the picture: a short line leads from the place to its number
   function number(i, p, to, text, on, lead = true) {
@@ -41,7 +41,7 @@ export function mountScanFit(fig) {
     const p = Math.round(s.sweep * 1000) / 10, a = deg(S.stage.user.az); if (Math.abs(Number(sweep.value) - p) > 0.05) sweep.value = String(p); sweep.setAttribute('aria-valuetext', `${Math.round(p)}% ${W.scan.done}`);
     if (s.view === 'free' && Number(turn.value) !== a) turn.value = String(a); turn.setAttribute('aria-valuetext', `${turn.value}°`);
     const on = s.show > 0.5; grip.style.visibility = on ? 'inherit' : 'hidden'; if (!on) return; const [x, y] = S.project(S.ballAt.p); grip.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
-    const g = S.ballAt.gap.toFixed(1); if (grip.getAttribute('aria-valuenow') !== g) { grip.setAttribute('aria-valuenow', g); grip.setAttribute('aria-valuetext', `${g} mm, ${fits() ? W.free.fits_what : W.free.tight_what}`); }
+    const g = air(); if (grip.getAttribute('aria-valuenow') !== g) { grip.setAttribute('aria-valuenow', g); grip.setAttribute('aria-valuetext', `${g} mm, ${fits() ? W.free.fits_what : W.free.tight_what}`); }
   }
 
   // ---- picture
@@ -52,7 +52,7 @@ export function mountScanFit(fig) {
     if (now) Object.assign(mark, { place: s.place, a: s.mark }); else if (mark.place !== s.place) { mark.a = Math.max(0, mark.a - dt / 0.25); if (!mark.a) mark.place = s.place; } else mark.a += clamp(s.mark - mark.a, -dt / 0.25, dt / 0.35); s.place = mark.place; s.mark = mark.a; // one place after the other
     if (s.view !== shown) { const u = S.stage.user; if (shown && !now) S.stage.leave(FLY); u.az = u.el = u.vaz = u.vel = 0; shown = s.view; } seen = s;
     S.frame(dt, s); hands(s); const { lines: L } = M.MARKS[s.place];
-    if (s.show > 0) { const to = at[0] < 0 ? -1 : 1, up = smooth((at[1] - 95) / 30), wide = clamp(h / 530, 1, 2); lean = now ? to : lean + (to - lean) * (1 - Math.exp(-dt * 9)); number(0, S.ballAt.p, [lean * (54 + 64 * up) * wide, (-44 + 30 * up) * wide], mm(S.ballAt.gap), s.show, false); /* beside the side plate, not on it */ number(1, S.inSlice(-66, M.BALL + M.BED), [0, 20], W.low, s.show * more, false); tags[0].classList.toggle('tight', !fits()); }
+    if (s.show > 0) { const to = at[0] < 0 ? -1 : 1, up = smooth((at[1] - 95) / 30), wide = clamp(h / 530, 1, 2); lean = now ? to : lean + (to - lean) * (1 - Math.exp(-dt * 9)); number(0, S.ballAt.p, [lean * (54 + 64 * up) * wide, (-44 + 30 * up) * wide], `${air()} mm`, s.show, false); /* beside the side plate, not on it */ number(1, S.inSlice(-66, M.BALL + M.BED), [0, 20], W.low, s.show * more, false); tags[0].classList.toggle('tight', !fits()); }
     else { tags[0].classList.remove('tight'); [0, 1].forEach((i) => { const l = L[i]; if (l) number(i, l.level ? { x: l.line[0][0], y: l.line[0][1], z: 0 } : V(...l.line), [l.to[0] * Math.min(w, h * 1.6), l.to[1] * h], l.mm ? mm(l.mm) : W.level, s.mark, !l.level); else number(i, null, null, '', 0); }); }
   }
   const put = () => { draw(0, true); S.land(seen); draw(0, true); say(); }; // the picture without a way there

@@ -3,23 +3,28 @@ import { getImage } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import MediaFrame from '../../components/MediaFrame.astro';
 import StoryFigure from '../../components/StoryFigure.astro';
+import WipePair from '../../components/WipePair.astro';
+import FigureRow from '../../components/FigureRow.astro';
 import ClipFigure from '../../components/ClipFigure.astro';
 import { inline } from '../../lib/media';
 import LiveFigure from '../../components/LiveFigure.astro';
+import ChapterHead from '../../components/ChapterHead.astro';
 import LayerSection from '../../components/LayerSection.astro';
 import PrintCell from '../../components/PrintCell.astro';
 import HeadTour from '../../components/HeadTour.astro';
-import StairBuild from '../../components/StairBuild.astro';
 import PlyTenon from '../../components/PlyTenon.astro';
 import PairChart from '../../components/PairChart.astro';
-import ParallelBay from '../../components/ParallelBay.astro';
-import ParallelFrame from '../../components/ParallelFrame.astro';
+import Parallel from '../../components/Parallel.astro';
 import WoodBend from '../../components/WoodBend.astro';
 import BellowsFold from '../../components/BellowsFold.astro';
 import CloudTest from '../../components/CloudTest.astro';
 import TiltPlan from '../../components/TiltPlan.astro';
 import RosReplay from '../../components/RosReplay.astro';
 import ThreeScans from '../../components/ThreeScans.astro';
+import ModelView from '../../components/ModelView.astro';
+import SeriesFigure from '../../components/SeriesFigure.astro';
+import StoryFold from '../../components/StoryFold.astro';
+import FigureKind from '../../components/FigureKind.astro';
 import ClayColumn from '../../components/ClayColumn.astro';
 import MycoPanel from '../../components/MycoPanel.astro';
 import RailPrint from '../../components/RailPrint.astro';
@@ -27,7 +32,7 @@ import HeatBox from '../../components/HeatBox.astro';
 import SoundLoop from '../../components/SoundLoop.astro';
 import SheetWalk from '../../components/SheetWalk.astro';
 import FullView from '../../components/FullView.astro';
-import { profile, projects, publicationsFor, tagLabel, placesOf, type Project, firstSentence } from '../../lib/content';
+import { profile, projects, catalog, entryOf, seriesOf, publicationsFor, tagLabel, placesOf, type Project, firstSentence } from '../../lib/content';
 import { rasterAsset, resolveAudio, resolveImage, resolveVideo } from '../../lib/media';
 import { projectData } from '../../lib/structured';
 import '../../styles/theme.css';
@@ -36,10 +41,9 @@ export function getStaticPaths() {
   return projects.map((p) => ({ params: { slug: p.slug }, props: { project: p } }));
 }
 const { project: p } = Astro.props as { project: Project };
-const i = projects.findIndex((x) => x.slug === p.slug);
-const next = projects[(i + 1) % projects.length];
+const next = seriesOf(p.slug) ?? catalog[(catalog.findIndex((x) => x.slug === p.slug) + 1) % catalog.length];
 // Portfolio pages hold several small projects: Problem and Approach read as one block with no labels.
-const portfolio = ['hsr-station-competitions', 'student-work', 'cs-projects'].includes(p.slug);
+const portfolio = ['hsr-station-competitions', 'student-work', 'cs-projects', 'clay-paste-extruder', 'selected-vdc-work', 'robotic-printing'].includes(p.slug);
 // TODO labels show on the dev server only (not for Result); the public build skips empty sections.
 const sections = [
   { id: 'problem', h: 'Problem', body: p.problem },
@@ -56,21 +60,28 @@ const story = (p.story ?? []).map((s) => ({
   ...s,
   videos: (s.videos ?? []).map(clip),
   audios: (s.audios ?? []).map((a) => resolveAudio(a, p.slug)),
-  parts: (s.parts ?? []).map((q) => ({ ...q, videos: (q.videos ?? []).map(clip) })),
+  parts: s.parts ?? [],
 }));
 const before = sections.filter((s) => s.id !== 'result');
 const after = sections.filter((s) => s.id === 'result');
 const early = story.filter((s) => !s.after_result), late = story.filter((s) => s.after_result), inOrder = [...early, ...late];
 const papers = publicationsFor(p);
+// Sections that stood here before and stand on another page now (`was_on:`): their old addresses lead there.
+const gone = Object.fromEntries(projects.flatMap((x) => (x.story ?? []).filter((s) => s.was_on === p.slug).map((s) => [s.id, `/projects/${x.slug}/#${s.id}`])));
 const paperLink = (x: (typeof papers)[number]) => x.url ?? (x.doi ? `https://doi.org/${x.doi}` : null);
-// On this page: the story sections plus Result and Publication. Role, Credits and Links stay out; fewer than 4 entries: no TOC.
-const toc = [
-  ...early.map((s) => ({ id: s.id, h: s.heading })),
+// Chapters (`chapter:` in a section): larger headings above some sections each; the first one stands above the lead figure.
+const firstChapter = inOrder[0]?.chapter, chapters = inOrder.some((s) => s.chapter);
+if (chapters && !firstChapter) throw new Error(`${p.slug}: the first section must begin a chapter when a later one does`);
+// On this page: the story sections (below their chapters, if there are any) plus Result and Publication. Role, Credits and Links stay out; fewer than 4 entries: no TOC.
+type Entry = { id: string; h: string; of?: Entry[] };
+const listed = (list: typeof story) => { const out: Entry[] = []; for (const s of list) { if (s.chapter) out.push({ id: s.chapter.id, h: s.chapter.heading, of: [] }); (out.at(-1)?.of ?? out).push({ id: s.id, h: s.heading }); } return out; };
+const toc: Entry[] = [
+  ...listed(early),
   ...after,
-  ...late.map((s) => ({ id: s.id, h: s.heading })),
+  ...listed(late),
   ...(papers.length ? [{ id: 'publication', h: papers.length > 1 ? 'Publications' : 'Publication' }] : []),
 ];
-const showToc = toc.length >= 4;
+const showToc = toc.reduce((n, e) => n + 1 + (e.of?.length ?? 0), 0) >= 4;
 // A link whose URL the Publication block already shows is not repeated.
 const shown = new Set(papers.map(paperLink).filter(Boolean));
 const links = p.links.filter((l) => !shown.has(l.url));
@@ -80,7 +91,7 @@ const evidence = p.key_result ?? p.card_summary, mail = `mailto:${profile.contac
 const opening = firstSentence(p.problem), both = `${evidence} ${opening}`;
 const shared = p.share?.text ?? (!evidence ? p.problem : evidence.length < 110 && both.length <= 200 && !opening.endsWith('?') ? both : evidence);
 // Back / Next follow the audience chosen on the home page (sessionStorage 'yem.for'; script below).
-const order = JSON.stringify(projects.map((x) => ({ slug: x.slug, title: x.title, a: placesOf(x) })));
+const order = JSON.stringify(catalog.map((x) => ({ slug: x.slug, title: x.title, a: placesOf(x) })));
 const images = (p.media.images ?? []).map((m) => resolveImage(m, p.slug)!);
 const [lead, ...rest] = images;
 const video = resolveVideo(p.media.video, p.slug);
@@ -91,16 +102,17 @@ const cellPosterOf = (c: { poster: string }) => posterOf(c.poster);
 const cellPoster = cell && cellPosterOf(cell);
 // Figures kept under `media` itself: the project's video stands in for them without JavaScript or WebGL.
 // The project's own live figure for the lead slot: the first of these that its media lists.
-const OWN = { stair_build: StairBuild, wood_bend: WoodBend, bellows_fold: BellowsFold, cloud_test: CloudTest, clay_column: ClayColumn, myco_panel: MycoPanel, rail_print: RailPrint, three_scans: ThreeScans };
+const OWN = { wood_bend: WoodBend, bellows_fold: BellowsFold, cloud_test: CloudTest, clay_column: ClayColumn, myco_panel: MycoPanel, rail_print: RailPrint, three_scans: ThreeScans, model_view: ModelView };
 const ownKey = (Object.keys(OWN) as (keyof typeof OWN)[]).find((k) => p.media[k]);
 const own: { poster: string; label: string; narrow_poster?: string } | null = ownKey ? p.media[ownKey]! : null;
 const OwnFigure = OWN[ownKey ?? 'wood_bend'] as any;
+const oneLive = ownKey === 'clay_column' && story.some((s) => s.clay_bench); // of the live figures at the top and in a section only one is alive at a time (scripts/onelive.ts)
 // `media.lead_section`: the live figure of that story section stands in the lead slot; the section keeps its text.
 const leadSection = p.media.lead_section ? story.find((s) => s.id === p.media.lead_section) : undefined;
-const leadFigure = leadSection && (leadSection.skyline_station ?? leadSection.layer_print ?? leadSection.clay_bench ?? leadSection.four_pairs ?? leadSection.cage_fig ?? leadSection.print_cell ?? leadSection.section_x ?? leadSection.tower_skin);
+const leadFigure = leadSection && (leadSection.skyline_station ?? leadSection.layer_print ?? leadSection.clay_bench ?? leadSection.four_pairs ?? leadSection.cage_fig ?? leadSection.print_cell ?? leadSection.section_x ?? leadSection.tower_skin ?? leadSection.reach_story);
 if (p.media.lead_section && !leadFigure) throw new Error(`${p.slug}: lead_section ${p.media.lead_section} has no live figure`);
 const leadVideo = !leadFigure && !cell && !lead && video?.url ? video : null;
-const noLead = !leadFigure && !cell && !own && !lead && !leadVideo && story.some((s) => s.section_x); // the live figure stands in its own section: the page starts with the text
+const noLead = !leadFigure && !cell && !own && !lead && !leadVideo && story.some((s) => s.section_x || s.figure_of); // the live figure stands in its own section: the page starts with the text
 const caption = (v: { caption?: string; credit?: string }) => [v.caption, v.credit].filter(Boolean).join(' ');
 // Link-preview image: the picture named in `share`, else the one on the home card, cut to the 1200 x 630 that LinkedIn and others show.
 const ogPick = p.share?.picture ?? p.media.thumbnail, ogAsset = ogPick ? rasterAsset(ogPick.src) : null;
@@ -109,14 +121,15 @@ const ogJpg = ogAsset ? await getImage({ src: ogAsset, width: 1200, height: 630,
 const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefined;
 ---
 <Base title={p.title} description={shared} image={ogImage} data={projectData(p, shared, ogImage?.src, Astro.site!)}>
-  <main id="main" class="wrap project">
+  <main id="main" class="wrap project" data-one-live={oneLive || undefined}>
+    {Object.keys(gone).length > 0 && <script is:inline define:vars={{ gone }}>const id = location.hash.slice(1); if (Object.hasOwn(gone, id)) location.replace(gone[id]);</script>}
     <aside class="side" aria-label="Project summary">
       <div class="side-inner">
         <p class="who"><a class="who-name" href="/">{profile.name}</a> <a class="back" href="/#work" data-back>Back to all projects</a></p>
         <header class="head">
-          <h1 transition:name={`title-${p.slug}`}>{p.title}</h1>
+          <h1 transition:name={`title-${p.slug}`} class:list={[p.title.split(' ').some((w) => w.length > 13) && 'long-word']}>{p.title}</h1>
           {evidence && <p class="evidence">{evidence}</p>}
-          <p class="meta"><span class="years">{p.years}</span> · {p.meta.role}{p.status === 'draft' && <> <span class="draft-label">In progress</span></>}</p>
+          <p class="meta"><span class="years">{p.years}</span> · {p.meta.role}</p>
           {p.status === 'draft' && p.draft_note && <p class="draft-note">{p.draft_note}</p>}
         </header>
         <dl class="facts">
@@ -125,13 +138,15 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
         </dl>
         {showToc && (
           <nav class="toc toc-side" aria-label="On this page">
-            <ul>{toc.map((s) => <li><a href={`#${s.id}`}>{s.h}</a></li>)}</ul>
+            <ul>{toc.map((s) => <li><a href={`#${s.id}`}>{s.h}</a>{s.of && <ul>{s.of.map((x) => <li><a href={`#${x.id}`}>{x.h}</a></li>)}</ul>}</li>)}</ul>
           </nav>
         )}
       </div>
     </aside>
 
     {!noLead && <div class:list={["lead", (leadFigure || cell || own) && "lead-wide"]} transition:name={`media-${p.slug}`}>
+      {firstChapter && <ChapterHead {...firstChapter} />}
+      {leadSection?.kind && <FigureKind kind={leadSection.kind} />}
       {leadSection ? <LiveFigure s={leadSection} slug={p.slug} lead />
         : cell && cellPoster ? <PrintCell data={cell} poster={cellPoster} narrow={cell.narrow_poster ? posterOf(cell.narrow_poster) : undefined} />
         : own ? <OwnFigure data={own} poster={cellPosterOf(own)} narrow={own.narrow_poster ? posterOf(own.narrow_poster) : undefined}>{video?.url && <ClipFigure v={video} title={p.title} manual />}</OwnFigure>
@@ -146,14 +161,14 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
       <details class="toc toc-m">
         <summary>On this page</summary>
         <nav aria-label="On this page, list">
-          <ul>{toc.map((s) => <li><a href={`#${s.id}`}>{s.h}</a></li>)}</ul>
+          <ul>{toc.map((s) => <li><a href={`#${s.id}`}>{s.h}</a>{s.of && <ul>{s.of.map((x) => <li><a href={`#${x.id}`}>{x.h}</a></li>)}</ul>}</li>)}</ul>
         </nav>
       </details>
     )}
 
-    <div class="content">
+    <div class:list={['content', chapters && 'chapters']} data-one-live={story.some((s) => s.figure_of) || undefined}>
       {portfolio ? (
-        <section id="problem">
+        <section id="problem" data-entry={firstChapter?.id}>
           {p.problem && <p>{p.problem}</p>}
           {p.what_i_did && <p id="approach">{p.what_i_did}</p>}
         </section>
@@ -164,22 +179,27 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
         </section>
       ))}
       {inOrder.map((s, k) => (<>{late.length > 0 && k === early.length && after.map((r) => <section id={r.id}><h2>{r.h}</h2><p>{r.body}</p></section>)}
-        <section id={s.id} class="story">
+        {s.chapter && (k > 0 || noLead) && <ChapterHead {...s.chapter} />}
+        {s.fold ? <StoryFold s={s}><LiveFigure s={s} slug={p.slug} /></StoryFold> : <section id={s.id} class="story">
           {s.group && s.group !== inOrder[k - 1]?.group && <p class="group-label">{s.group}</p>}
-          <h2>{s.heading}</h2>
+          {chapters ? <h3 class="below">{s.heading}</h3> : <h2>{s.heading}</h2>}
+          {s.sub && <p class="sub">{s.sub}</p>}
           {s.body.split('\n\n').map((t) => <p>{t}</p>)}
           {s.list && !s.list_when && (s.list_style === 'bullets'
             ? <ul class="steps">{s.list.map((t) => <li set:html={inline(t)} />)}</ul>
             : <ol class="steps">{s.list.map((t) => <li set:html={inline(t)} />)}</ol>)}
           {s.list && s.list_when && <noscript><ol class="steps">{s.list.map((t) => <li set:html={inline(t)} />)}</ol></noscript>}
           {s.list_after && <p set:html={inline(s.list_after)} />}
-          {s.head_tour && <HeadTour data={s.head_tour} poster={cellPosterOf(s.head_tour)} narrow={s.head_tour.narrow_poster ? posterOf(s.head_tour.narrow_poster) : undefined}>{(s.images ?? []).map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}</HeadTour>}
+          {s.kind && s !== leadSection && <FigureKind kind={s.kind} />}
+          {s.head_tour && <HeadTour data={s.head_tour} poster={cellPosterOf(s.head_tour)} narrow={s.head_tour.narrow_poster ? posterOf(s.head_tour.narrow_poster) : undefined}>{(s.images ?? []).map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} />)}</HeadTour>}
           {s.pair_chart && <PairChart data={s.pair_chart} />}
           {(s.tower_skin || s.lanling_cups || s.section_x) && s !== leadSection && <LiveFigure s={s} slug={p.slug} />}
           {s.videos_first && <div class="clips">{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={v.manual} />)}</div>}
-          {!s.head_tour && s.images && s.images.length > 0 && (
-            <div class:list={['figs', s.images_layout === 'pair' && 'figs-pair']}>
-              {s.images.map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}
+          {s.images && s.images_layout === 'wipe' && <WipePair slug={p.slug} images={s.images.slice(0, 2)} />}
+          {s.images && s.images_layout === 'row' && <FigureRow slug={p.slug} images={s.images} />}
+          {!s.head_tour && s.images && s.images_layout !== 'row' && s.images.length > (s.images_layout === 'wipe' ? 2 : 0) && (
+            <div class:list={['figs', s.images_layout === 'pair' && 'figs-pair', s.images_layout === 'wide' && 'figs-wide']}>
+              {s.images.slice(s.images_layout === 'wipe' ? 2 : 0).map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} large={s.images_layout === 'wide'} />)}
             </div>
           )}
           {s.ply_tenon && <PlyTenon data={s.ply_tenon} poster={posterOf(s.ply_tenon.poster)} narrow={posterOf(s.ply_tenon.narrow_poster)} />}
@@ -188,8 +208,10 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
           {s === leadSection && s.layer_section && <LayerSection data={s.layer_section} />} {/* a drawing that stays with the text while the live figure stands in the lead slot */}
           {s.ros_replay && <RosReplay data={s.ros_replay} poster={cellPosterOf(s.ros_replay)} narrow={s.ros_replay.narrow_poster ? posterOf(s.ros_replay.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</RosReplay>}
           {s.tilt_plan && <TiltPlan data={s.tilt_plan} poster={cellPosterOf(s.tilt_plan)} narrow={s.tilt_plan.narrow_poster ? posterOf(s.tilt_plan.narrow_poster) : undefined}>{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</TiltPlan>}
+          {s.rail_print && <RailPrint data={s.rail_print} poster={cellPosterOf(s.rail_print)} narrow={posterOf(s.rail_print.narrow_poster)} loading="lazy">{s.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</RailPrint>}
+          {s.figure_of && <SeriesFigure of={s.figure_of} first={k === 0} />}
           {s.heat_box && <HeatBox data={s.heat_box} poster={cellPosterOf(s.heat_box)} narrow={posterOf(s.heat_box.narrow_poster)} />}
-          {!s.tilt_plan && !s.ros_replay && !s.skyline_station && !s.four_pairs && !s.videos_when && !s.videos_first && s.videos.length > 0 && (
+          {!s.rail_print && !s.tilt_plan && !s.ros_replay && !s.skyline_station && !s.four_pairs && !s.videos_when && !s.videos_first && s.videos.length > 0 && (
             <div class="clips">
               {s.videos.map((v) => (
                 <ClipFigure v={v} title={p.title} manual={v.manual} />
@@ -211,18 +233,16 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
             );
             return s.sound_loop ? <SoundLoop data={s.sound_loop} poster={cellPosterOf(s.sound_loop)} narrow={posterOf(s.sound_loop.narrow_poster)}>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</SoundLoop> : <>{files}{s.link && <p class="story-link"><a href={s.link.url}>{s.link.label}</a></p>}</>;
           })()}
-          {s.parallel_frame && <ParallelFrame data={s.parallel_frame} poster={cellPosterOf(s.parallel_frame)} narrow={posterOf(s.parallel_frame.narrow_poster)} />}
-          {s.parts.map((q) => (
+          {s.parts.map((q) => q.fold ? <StoryFold s={q} part>{q.kind && <FigureKind kind={q.kind} />}<LiveFigure s={q} slug={p.slug} />{q.link && <p class="story-link"><a href={q.link.url}>{q.link.label}</a></p>}</StoryFold> : (
             <section id={q.id} class="story part">
               <h3>{q.heading}</h3>
               {q.body.split('\n\n').map((t) => <p>{t}</p>)}
-              {q.steps && <noscript><ol class="steps">{q.steps.map((t) => <li set:html={inline(t)} />)}</ol></noscript>}
-              {q.parallel_bay && <ParallelBay data={q.parallel_bay} poster={cellPosterOf(q.parallel_bay)} narrow={posterOf(q.parallel_bay.narrow_poster)} />}
-              {q.stair_build && <StairBuild data={q.stair_build} poster={cellPosterOf(q.stair_build)} narrow={posterOf(q.stair_build.narrow_poster)}>{q.videos.map((v) => <ClipFigure v={v} title={p.title} manual={true} />)}</StairBuild>}
-              {q.images && <div class="figs">{q.images.map((m) => <StoryFigure slug={p.slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} credit={m.credit} parts={m.parts} />)}</div>}
+              {q.kind && <FigureKind kind={q.kind} />}
+              <LiveFigure s={q} slug={p.slug} />
             </section>
           ))}
-        </section></>
+          {s.parallel && <Parallel data={s.parallel} poster={cellPosterOf(s.parallel)} narrow={posterOf(s.parallel.narrow_poster)} />}
+        </section>}</>
       ))}
       {late.length === 0 && after.map((s) => (
         <section id={s.id}>
@@ -309,7 +329,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
   /* Below 64rem the sidebar's parts join the page grid and are ordered: back, title block, lead media, facts, "On this page", body. */
   .side, .side-inner { display: contents; }
   .who { order: 1; margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1.25rem; }
-  .who-name { font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; font-variation-settings: 'wdth' 112; } /* as at the top of the home page */
+  .who-name { font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; font-variation-settings: 'wdth' var(--w-head); } /* as at the top of the home page */
   .who-name:hover { color: var(--gold); text-decoration: underline; text-decoration-thickness: 3px; }
   .head { order: 2; display: grid; gap: .6rem; }
   .lead { order: 3; }
@@ -330,28 +350,31 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
     .who { justify-content: flex-start; }
     .lead, .content { grid-column: 2; order: 0; }
     /* the print cell runs on to the right edge of the window (at most 75rem wide) */
-    .lead-wide { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); }
+    .lead-wide, .figs-wide { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); }
     .lead-wide > :global(figure) { width: 100% !important; } /* the slot is wide already; in a section these figures widen themselves */
     .toc-m { display: none; }
     .toc-side { display: block; }
   }
-  h1 { font-variation-settings: 'wdth' 110; font-weight: 750; font-size: clamp(2rem, 5.5vw, 3.6rem); line-height: 1.04; letter-spacing: -.012em; margin: 0; max-width: 22ch; }
-  @media (min-width: 64rem) { h1 { font-size: clamp(2rem, 2.6vw, 2.6rem); } }
-  .evidence { margin: 0; max-width: 40ch; font-size: 1.1875rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' 96; font-variant-numeric: tabular-nums; }
+  h1 { font-variation-settings: 'wdth' var(--w-head); font-weight: 700; font-size: clamp(2rem, 5.5vw, 3.6rem); line-height: 1.04; letter-spacing: -.012em; margin: 0; max-width: 22ch; }
+  @media (min-width: 64rem) { h1 { font-size: clamp(2rem, 2.6vw, 2.6rem); } h1.long-word { font-size: clamp(2rem, 2.6vw, 2.3rem); } } /* a word of 14 letters fills the column */
+  .evidence { margin: 0; max-width: 40ch; font-size: 1.1875rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' var(--w-text); font-variant-numeric: tabular-nums; }
   .draft-note { margin: 0; color: var(--gold); font-size: .9375rem; line-height: 1.4; }
-  .meta { margin: 0; color: var(--muted); font-weight: 550; font-variant-numeric: tabular-nums; }
+  .meta { margin: 0; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
   .facts { margin: 0; display: grid; gap: .6rem; font-variant-numeric: tabular-nums; }
   .facts div { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; }
-  .facts dt { color: var(--muted); font-size: .875rem; font-weight: 600; font-variation-settings: 'wdth' 82; }
-  .facts dd { margin: 0; font-weight: 550; }
+  .facts dt { color: var(--muted); font-size: .875rem; font-weight: 600; font-variation-settings: 'wdth' var(--w-text); }
+  .facts dd { margin: 0; font-weight: 400; }
   .toc { border-top: 1px solid var(--rule); padding-top: 1rem; }
   .toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
   .toc-side ul { display: grid; gap: .1rem; }
+  .toc ul ul { padding-left: .9rem; } /* the sections of a chapter */
+  .toc li:has(> ul) { flex-basis: 100%; margin-bottom: .5rem; }
+  .toc a:has(+ ul) { font-weight: 600; }
   .toc a { display: inline-block; padding: .3rem 0; text-decoration: none; color: var(--blue); }
   .toc-side a[aria-current] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .3em; }
   .toc a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
   .toc-m { padding-top: .5rem; }
-  .toc-m summary { cursor: pointer; font-weight: 650; padding: .4rem 0; }
+  .toc-m summary { cursor: pointer; font-weight: 600; padding: .4rem 0; }
   .toc-m[open] summary { margin-bottom: .25rem; }
 
   .content { display: grid; gap: 2.75rem; align-content: start; min-width: 0; }
@@ -360,11 +383,13 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
   section { scroll-margin-top: 1.5rem; }
   section p { margin: 0; max-width: 66ch; }
   section > p + p { margin-top: .75rem; }
-  h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 700; margin: 0 0 .5rem; font-variation-settings: 'wdth' 100; }
-  h3 { font-size: 1.0625rem; line-height: 1.25; font-weight: 700; margin: 0; font-variation-settings: 'wdth' 100; } /* one part of a project (`parts:`) */
+  h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 700; margin: 0 0 .5rem; font-variation-settings: 'wdth' var(--w-head); }
+  h3 { font-size: 1.0625rem; line-height: 1.25; font-weight: 700; margin: 0; font-variation-settings: 'wdth' var(--w-head); } /* one part of a section (`parts:`) */
+  .part { margin-top: .5rem; }
+  .part + .part { margin-top: 1.5rem; } /* as far from the part before as one section from the next */
   section ul { margin: 0; padding-left: 1.1rem; }
   section .papers { list-style: none; padding: 0; display: grid; gap: .75rem; max-width: 66ch; }
-  .paper-title { font-weight: 650; }
+  .paper-title { font-weight: 600; }
   .paper-cite { display: block; color: var(--muted); }
   .gallery { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .video { margin: 0; }
@@ -373,9 +398,10 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
   /* Illustrated sections: text first, then figures and clips. Clips are one per row at every width; image pairs sit side by side from 40rem. */
   .story { display: grid; gap: 1.25rem; }
   .story > :is(h2, h3) { margin-bottom: -.6rem; }
-  .part { margin-top: .5rem; }
-  .part + .part { margin-top: 1.5rem; } /* as far from the part before as one section from the next */
-  .group-label { margin: 0 0 -.9rem; color: var(--muted); font-size: .9375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .story > .below { font-size: 1.25rem; } /* a section of a chapter looks like a section elsewhere; the chapter's heading is larger */
+  .chapters > #role { border-top: 1px solid var(--rule); padding-top: 1.75rem; } /* here the last chapter ends */
+  .story > .sub { margin: -.3rem 0 -.75rem; color: var(--muted); font-size: .9375rem; }
+  .group-label { margin: 0 0 -.9rem; color: var(--muted); font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .figs, .clips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   @media (min-width: 40rem) {
     .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -383,6 +409,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
     .figs-pair > :global(.landscape) { grid-column: auto; }
   }
   .story-link { font-weight: 600; }
+  :global(details > div) > .story-link { margin-top: 1rem; }
   .steps { margin: 0; padding-left: 1.4rem; max-width: 66ch; display: grid; gap: .35rem; }
   .steps :global(strong) { color: var(--ink); }
   .audios { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1.5rem; }
@@ -391,7 +418,7 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
   .audio-note { margin-top: .4rem; color: var(--muted); font-size: .9375rem; }
   .next { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); display: grid; gap: .25rem; }
   .next span { color: var(--muted); font-size: .9375rem; }
-  .next a { font-size: 1.375rem; font-weight: 650; }
+  .next a { font-size: 1.375rem; font-weight: 600; text-wrap: balance; }
   .end { padding-top: 1.5rem; border-top: 1px solid var(--rule); display: grid; gap: .5rem; }
   .end p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1.25rem; }
   .end span { color: var(--muted); }
@@ -400,7 +427,6 @@ const ogImage = ogJpg && ogPick ? { src: ogJpg.src, alt: ogPick.alt } : undefine
      padding, which does not move the line. */
   @media (pointer: coarse), (max-width: 40rem) {
     .project :global(figure [role='group']:not(.stage, .scene, .bench)), .project :global(figure .acts) { gap: 8px; }
-    .project :global(a.full) { padding-block: 12px; }
     .project :global(.story-fig details) { margin-top: 1.1rem; }
     #links a, .papers a, .story-link a { padding-block: 11px; }
     #links li + li { margin-top: 1.4rem; }

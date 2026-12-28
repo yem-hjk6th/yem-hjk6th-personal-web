@@ -1,0 +1,47 @@
+---
+// Two pictures from one camera with an edge between them: `images_layout: wipe` of a story section in projects.yaml, its first two images, each with a `name`.
+// The edge looks and works like the one between render and model in LanlingCups.astro. The first picture lies over the second. The first time they are seen it
+// stands alone for two seconds, then the edge comes in once and rests where what is new in the second picture stands free: `rest` of the second image, in percent
+// from the left, `narrow_rest` in the crop for a phone. From then on only the reader moves it: mouse, finger, tap, arrow keys (scripts/wipe-pair.ts). With reduced
+// motion it rests there at once. On paper and without JavaScript the two pictures stand beside each other, on a phone one below the other. A `credit` belongs to both.
+import StoryFigure from './StoryFigure.astro';
+interface Shot { src: string; alt: string; narrow_src?: string; caption?: string; credit?: string; name?: string; rest?: number; narrow_rest?: number }
+interface Props { slug: string; images: Shot[] }
+const { slug, images } = Astro.props, [first, second] = images.map((m) => m.name), rest = images[1]?.rest ?? 50, small = images[1]?.narrow_rest ?? rest, note = images.map((m) => m.credit).filter(Boolean).join(' ');
+if (images.length !== 2 || !first || !second) throw new Error(`${slug}: images_layout wipe needs two images, each with a name`);
+---
+<figure class="wipe-pair" data-wipe-pair style={`--rest: ${rest}%; --rest-small: ${small}%`}>
+  {images.map((m) => <StoryFigure slug={slug} src={m.src} alt={m.alt} narrow={m.narrow_src} caption={m.caption} />)}
+  {note && <p class="note">{note}</p>}
+  <div class="cover">
+    <p class="name plate l" aria-hidden="true">{first}</p><p class="name plate r" aria-hidden="true">{second}</p>
+    <div class="knob" role="slider" tabindex="0" aria-label={`Share of the picture that shows: ${first}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /></svg></div>
+  </div>
+</figure>
+<script>
+  import '../scripts/wipe-pair';
+</script>
+<style>
+  .wipe-pair { --x: 100%; --stay: var(--rest); margin: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  @media (min-width: 40rem) { .wipe-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 40rem) { .wipe-pair { --stay: var(--rest-small); } }
+  @media (prefers-reduced-motion: reduce) { .wipe-pair { --x: var(--stay); } }
+  .note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  .cover { display: none; }
+  /* one over the other, the words below them */
+  @media screen and (scripting: enabled) {
+    .wipe-pair { row-gap: 0; }
+    .note { margin-top: .75rem; }
+    .wipe-pair > :global(.story-fig) { display: contents; }
+    .wipe-pair > :global(.story-fig > picture), .cover { grid-row: 1; grid-column: 1 / -1; min-width: 0; }
+    .wipe-pair > :global(.story-fig:first-child > picture) { z-index: 1; clip-path: inset(0 calc(100% - var(--x)) 0 0); }
+    .cover { display: block; position: relative; z-index: 2; overflow: hidden; border-radius: 10px; cursor: ew-resize; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+    .cover::before { content: ''; position: absolute; inset-block: 0; left: var(--x); width: 2px; margin-left: -1px; background: rgb(255 255 255 / .85); }
+  }
+  .knob { position: absolute; left: clamp(1.9rem, var(--x), 100% - 1.9rem); top: 82%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--ink); color: #000; outline: none; }
+  .knob svg { display: block; width: 44px; height: 44px; padding: 10px; }
+  .knob:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 50%; }
+  .name { position: absolute; bottom: 1.1rem; left: 1.3rem; margin: 0; font-size: .9375rem; font-weight: 600; line-height: 1.3; color: var(--ink); pointer-events: none; transition: opacity .25s; }
+  .name.r { left: auto; right: 1.3rem; }
+  .is-second .l, .is-first .r { opacity: 0; } /* the name of a picture that is not seen */
+</style>

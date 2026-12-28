@@ -17,7 +17,7 @@ export function mountCageFig(fig) {
   async function load() {
     try {
       const [{ createCageScene }, { loadPack }] = await Promise.all([import('./scene.js'), import('../printcell/pack.js')]), [head, cages] = await Promise.all([loadPack(fig.dataset.model, signal), loadPack(fig.dataset.cages, signal)]); if (dead) return;
-      const phone = matchMedia('(max-width: 40rem)').matches; scene = createCageScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, head, cages); ghost = createGhost(canvas);
+      const phone = matchMedia('(max-width: 40rem)').matches; scene = await createCageScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, head, cages); if (dead) return scene.dispose(); ghost = createGhost(canvas);
       size(); await scene.warm(); if (dead) return scene.dispose(); if (rm.matches) { S = 74; laid = LOOP; } fig.classList.add('is-live'); label(); draw(0); kick();
       fig.cageFig = { scene, get step() { return step; }, get S() { return S; }, get laid() { return laid; }, get t() { return t; }, show: (k, now) => { tour = false; go(k, now); }, set(o) { tour = false; playing = false; if ('S' in o) S = o.S; if ('laid' in o) laid = o.laid; if ('t' in o) t = o.t; scene.old.length = 0; label(); draw(1); }, play() { playing = true; label(); kick(); }, run(s) { ice = true; for (let k = Math.round(s * 60); k > 0; k--) { advance(1 / 60); draw(1 / 60); again(); } } }; // used by the picture tests
     } catch (e) { if (!dead) { console.warn('cage figure:', e); fig.classList.add('is-off'); tabs.forEach((b) => (b.tabIndex = -1)); } }
@@ -40,7 +40,7 @@ export function mountCageFig(fig) {
     for (const e of tags) { const [a, b] = JSON.parse(e.dataset.when), show = step === 2 && t > a && t < b && !scene.stage.blending; e.classList.toggle('is-on', show); if (show) { const [x, y] = scene.project(JSON.parse(e.dataset.at)); e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; } }
   }
   function draw(dt) {
-    const now = scene.frame(dt, { S, laid, t, speed: v, calm: rm.matches && !playing }); marks();
+    const now = scene.frame(dt, { S, laid, t, speed: playing ? v : 0 /* after Pause the screw stands, too */, calm: rm.matches && !playing }); marks();
     const say = step === 2 || laid < 15 || t < CHANGE ? '' : now >= 0 ? words.seen : words.blind; if (say !== lead) { lead = say; status.textContent = say; status.classList.toggle('is-seen', now >= 0); status.classList.toggle('is-on', !!say); }
   }
   function frame(now) {

@@ -5,7 +5,8 @@ import { buildArm, material } from '../printcell/arm.js';
 import { beadGeometry, photoFilter } from '../printcell/bead.js';
 import { readCages } from '../cagefig/read.js';
 import { below, clamp, lerp, readArrays, smooth } from '../printcell/pack.js';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
+import { rest } from '../slices.js';
 
 const NEAR = 12.5, FAR = 24.5, AXIS = [2.147, 0.264], TURN = (24 * Math.PI) / 180; // strip that a camera reads behind the nozzle; ring axis; the borescopes sit 24 degrees further round
 const HEAD = ['nozzle', 'heater', 'barrel', 'screw', 'melt', 'screw_pellets', 'thermocouple'];
@@ -74,8 +75,8 @@ function dress(name, u) {
 const named = (m) => ['black', 'steel', 'glass', 'printed', 'cast', 'cover', 'clear', 'pellet', 'screw'].find((k) => m === material(k)) ?? 'black';
 const part = (g, keep) => { const p = g.attributes.position, i = g.index.array, out = []; for (let k = 0; k < i.length; k += 3) if (keep(p.getX(i[k]), p.getZ(i[k]))) out.push(i[k], i[k + 1], i[k + 2]); const o = new BufferGeometry(); for (const n in g.attributes) o.setAttribute(n, g.attributes[n]); o.setIndex(out); return o; };
 
-export function createFour({ canvas, model, cages, pairs, after, before, video, quality }) {
-  const stage = createStage(canvas, quality), { scene, camera } = stage, D = readArrays(pairs), H = pairs.head, hz = H.hz, [ox, oy] = H.origin, bed = H.bed, N = D.v[0].length;
+export async function createFour({ canvas, model, cages, pairs, after, before, video, quality }) {
+  const stage = await openStage(canvas, quality), { scene, camera } = stage, D = readArrays(pairs), H = pairs.head, hz = H.hz, [ox, oy] = H.origin, bed = H.bed, N = D.v[0].length;
   const [lx, ly] = D.line, lt = D.lt[0], lw = D.lw[0], rel = ([a, b, c, d]) => [a - ox, b - ox, c - oy, d - oy];
 
   // ---- photos, time map, fields, film
@@ -88,6 +89,7 @@ export function createFour({ canvas, model, cages, pairs, after, before, video, 
   const bead = new Mesh(beadGeometry({ x: lx, y: ly, t: lt, w: lw }, () => 0, H.height), beadMaterial(U)); bead.receiveShadow = true; scene.add(bead);
 
   // ---- the head: extruder, printed cage, four pairs (each a camera and a borescope)
+  await rest();
   const G = readCages(cages), rig = new Group(), body = { uOn: { value: 0 }, uShow: { value: 1 }, uCut: { value: 999 } }, top = { ...body, uCut: { value: 124 } }, turning = []; scene.add(rig);
   const head = buildArm({ ...model, head: { ...model.head, parts: model.head.parts.filter((p) => HEAD.includes(p.name) || /^(cam_bodies|cam_trims|lens_glass|bore_heads|bore_boots)/.test(p.name)) } }).tool; head.removeFromParent(); head.position.set(0, 0, 0); head.quaternion.identity();
   const sensors = []; for (const m of [...head.children]) { if (/^(cam_|lens|bore_)/.test(m.name)) { sensors.push(m); m.removeFromParent(); } else if (/^(screw|coupling)/.test(m.name)) turning.push(m); } rig.add(head);
@@ -122,7 +124,7 @@ export function createFour({ canvas, model, cages, pairs, after, before, video, 
     head: { target: new Vector3(0, 0, 24), az: -1.95, el: 0.84, dist: 600, fov: 30, fit: 1.3, reach: 260 },
     top: { target: new Vector3(0, 0, 0), az: -Math.PI / 2, el: 1.45, dist: 640, fov: 30, fit: 1.32, reach: 260 },
   };
-  let view = 'head', time = 0, show = 1, read = 0; const shadowAt = new Vector3(), ray = new Raycaster(), floor = new Plane(new Vector3(0, 0, 1), 0), v3 = new Vector3();
+  let view = 'head', time = 0, pace = 1, show = 1, read = 0; const shadowAt = new Vector3(), ray = new Raycaster(), floor = new Plane(new Vector3(0, 0, 1), 0), v3 = new Vector3();
 
   const api = {
     stage, S, U, tip, H, D, views, line: { x: lx, y: ly, t: lt, w: lw }, along,
@@ -131,12 +133,13 @@ export function createFour({ canvas, model, cages, pairs, after, before, video, 
     set,
     /** the film shows the print at time t; live = 0: no film yet */
     film(t, live) { if (live) nozzleAt(t, U.uNoz.value); this.liveTo = live; }, liveTo: 0,
-    frame(dt, { drift = 1, still = false } = {}) {
-      time += dt; const e = (r) => (still ? 1 : 1 - Math.exp(-dt * r)), reading = S.mode === 1 && S.w > 0; rig.position.copy(tip);
+    /** run: false after Pause, the slow swing of the view comes to rest */
+    frame(dt, { drift = 1, still = false, run = true } = {}) {
+      pace += ((run ? 1 : 0) - pace) * (1 - Math.exp(-dt * 3)); if (!run && pace < 0.01) pace = 0; time += dt * pace; const e = (r) => (still ? 1 : 1 - Math.exp(-dt * r)), reading = S.mode === 1 && S.w > 0; rig.position.copy(tip);
       U.uLive.value += (this.liveTo - U.uLive.value) * e(5); show += ((view === 'top' ? 0 : 1) - show) * e(5); body.uShow.value = show < 0.01 ? 0 : show > 0.99 ? 1 : show; rig.visible = show > 0.01;
       four.forEach((f, k) => { f.on += ((S.lead === k + 1 && S.mode ? (reading ? 1 : 0.45) : 0) - f.on) * e(12); f.u.uOn.value = f.on; }); U.uLead.value.set(four[0].on, four[1].on, four[2].on, four[3].on);
       ring.position.set(tip.x, tip.y, H.height + 0.4); ring.material.opacity = 0.95 * (1 - show); ring.visible = show < 0.99;
-      for (const m of turning) m.rotation.z += dt * (S.v > 1 ? 1.4 : 0);
+      for (const m of turning) m.rotation.z += dt * (run && S.v > 1 ? 1.4 : 0);
       // the strip follows the bead behind the nozzle
       read += ((reading ? 1 : 0) - read) * e(14); fan.visible = strip.visible = read > 0.01; fan.material.uniforms.uA.value = (0.55 + 0.55 * show) * read; strip.material.uniforms.uA.value = read;
       if (fan.visible && S.lead) {
@@ -153,7 +156,7 @@ export function createFour({ canvas, model, cages, pairs, after, before, video, 
       const [W, HH] = stage.size; ray.setFromCamera(new Vector2((px / W) * 2 - 1, 1 - (py / HH) * 2), camera); if (!ray.ray.intersectPlane(floor, v3)) return null;
       let best = 1e9, at = -1; for (let i = 0; i < lx.length; i++) { const e = (lx[i] - v3.x) ** 2 + (ly[i] - v3.y) ** 2; if (e < best) { best = e; at = i; } } return best < 60 ? lt[at] : null;
     },
-    async warm() { set(120); fan.visible = strip.visible = true; stage.look(views.head, 1); for (const t of [after, before, U.uWhen.value, field, has]) stage.renderer.initTexture(t); await stage.renderer.compileAsync(scene, camera); stage.render(); },
+    async warm() { set(120); fan.visible = strip.visible = true; stage.look(views.head, 1); for (const t of [after, before, U.uWhen.value, field, has]) { await rest(); stage.renderer.initTexture(t); } await stage.prepare(); },
     dispose() { for (const t of [after, before, U.uWhen.value, field, has, film]) t.dispose(); Object.values(worn).forEach((m) => m.dispose()); stage.dispose(); },
   };
   set(H.t0);

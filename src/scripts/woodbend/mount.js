@@ -1,46 +1,48 @@
 // Steps, time, models, labels and the two charts of the wood-bending figure.
+import { createGhost } from '../printcell/ghost.js';
 import { clamp, smooth } from '../printcell/pack.js';
 import { curvature, HOURS, MEASURED, MODELS, PARTS } from './data.js';
 
 const BLUE = '#A3C8FF', INK = '#F2F2F2', MUTED = '#C8C8C8', RULE = '#3A3A3A', NAMES = Object.keys(MODELS);
 const SPAN = 42, RUN = 5, REST = 3, EACH = 3.1; // seconds: humidity chart; after a click: 3.6 hours of bending, pause at its end, one model
-// The tour, 18 s in all: chamber with one short sentence and one label, the bending seen from the front, three models (closest, too stiff, bent too far). Full text, all labels, the look past the webcam and all ten models come with a click.
-const TOUR = { chamber: 3.2, run: 2.9, rest: 0.9, first: 3.7, each: 2.9, models: ['catboost', 'forest', 'mlp'] };
+// The tour, 19 s in all: chamber with one short sentence and one label, the bending seen from the front, three models (the closest one stands for 4 s, one too stiff, one that fails). Full text, all labels, the look past the webcam and all ten models come with a click.
+const TOUR = { chamber: 3.2, run: 2.9, rest: 1.1, first: 5, each: 2.9, models: ['catboost', 'forest', 'mlp'] }, FADE = 0.45;
 // label -> side (-1 left, 1 right) and the point it names, mm
 const AT = {
   chamber: { sensors: [-1, () => [-143, -112, 74]], inside: [-1, () => [-84, -70, 122]], tanks: [-1, () => [-136, 106, 34]], boards: [1, () => [276, 16, 12]], display: [1, () => [348, -112, 32]], relay: [1, () => [212, -122, 20]] },
   bending: { maple: [-1, (S) => S.edge(5, 90, 2.6)], glass: [1, (S) => S.edge(5, 101, 0)], webcam: [1, () => [22, -640, 138]] },
-  prediction: { measured: [-1, (S) => S.at(S.held, 0.93)], predicted: [1, (S) => S.at(S.guess, 0.5)] },
 };
+// the held-out strip: measured radius inside the bend, predicted one outside; that of a ring beside the clamp, in an upright picture above it. mm from the clamp, mm above the bench
+const SPOT = { measured: [-53, 84], predicted: [12, 105], ring: [24, 62], ringUp: [12, 98] };
 const LATE = { maple: (S) => S.edge(5, 50, 2.6), glass: (S) => S.edge(5, 50, 0) }; // phones, once the detail of the layers is gone: at the last strip itself
 
 export function mountWoodBend(fig) {
   const $ = (s) => fig.querySelector(s), rm = matchMedia('(prefers-reduced-motion: reduce)'), ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o }), W = JSON.parse(fig.dataset.words);
   const box = $('.stage'), canvas = $('.stage canvas'), tagBox = $('.tags'), svg = $('.tags svg'), note = $('[data-out="note"]'), play = $('[data-act="play"]'), slider = $('input'), eye = $('.live'), lens = $('.lens'), pills = [...fig.querySelectorAll('[data-step]')], picks = [...fig.querySelectorAll('[data-model]')], out = Object.fromEntries([...fig.querySelectorAll('[data-out]')].map((e) => [e.dataset.out, e]));
   const charts = Object.fromEntries(['chamber', 'bending'].map((k) => { const c = $(`[data-panel="${k}"] canvas`); return [k, { c, g: c.getContext('2d'), W: 0, H: 0, D: 1 }]; }));
-  let S = null, step = 'chamber', shown = step, model = 'catboost', playing = !rm.matches, tour = playing, veil = null, stay = 0, rest = 0, back = false, raf = 0, last = 0, vis = false, dead = false, tags = [], slow = 0, small = false, idle = 0, tick = 0, t = 0, frozen = false, hole = [0, 0, 0, 0]; const log = [];
+  let S = null, step = 'chamber', shown = step, model = 'catboost', playing = !rm.matches, tour = playing, ghost = null, stay = 0, rest = 0, back = false, raf = 0, last = 0, vis = false, dead = false, tags = [], slow = 0, small = false, idle = 0, tick = 0, t = 0, frozen = false, hole = [0, 0, 0, 0], ring = false, fresh = 0; const log = [], duo = ['measured', 'predicted'].map((n) => $(`[data-duo="${n}"]`));
   const mark = ['polyline', 'circle'].map((n) => { const e = document.createElementNS(svg.namespaceURI, n); e.setAttribute('class', 'mark'); if (n === 'circle') e.setAttribute('r', 7); e.style.opacity = 0; svg.append(e); return e; }); // where the detail is taken from; not seen before the first picture has placed it
   const rads = Array.from({ length: 6 }, () => { const e = document.createElement('b'); tagBox.append(e); return e; });
 
   async function load() {
     try {
       const { createWoodScene } = await import('./scene.js'); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches;
-      S = createWoodScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }); for (let i = 0, off = false; i < SPAN * 10 || !(off && S.S.on); i++) { off = !S.S.on; reading(0.1); } size(); // starts as the mist comes on
+      S = await createWoodScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }); if (dead) return S.dispose(); ghost = createGhost(canvas); for (let i = 0, off = false; i < SPAN * 10 || !(off && S.S.on); i++) { off = !S.S.on; reading(0.1); } size(); // starts as the mist comes on
       await S.warm(); if (dead) return S.dispose(); show('chamber', true); S.frame(0, { instant: true }); fig.classList.add('is-live'); size(); place(0); paint(); kick();
       fig.woodBend = { scene: S, show, pick, still(k, h = HOURS, m = 'catboost') { playing = tour = false; show(k, true); if (k === 'bending') S.S.hours = h; pick(m); for (let i = 0; i < 3; i++) S.frame(0, { instant: true, drift: 0, moving: false }); place(0); paint(); label(); }, get hours() { return S.S.hours; }, set hours(h) { S.S.hours = h; }, get step() { return step; }, pause() { playing = tour = false; label(); }, run() { playing = true; label(); wake(); }, advance(seconds) { frozen = true; cancelAnimationFrame(raf); raf = 0; for (let s = 0; s < seconds; s += 1 / 30) picture(1 / 30); } }; // advance: pictures at an exact time
     } catch (e) { if (!dead) { console.warn('wood bending:', e); fig.querySelector('.still').append(fig.querySelector('template').content.cloneNode(true)); fig.classList.add('is-off'); } }
   }
   const brief = () => tour && playing; // the figure plays by itself: short text
   const say = () => { const q = W.steps[shown], s = shown === 'prediction' && MODELS[model] === null ? W.none_text : (brief() && q.start) || q.text; if (note.textContent !== s) note.textContent = s; }, label = () => { play.textContent = playing ? W.pause : W.play; say(); }; say();
-  const melt = (then) => { veil = { t: 0, then }; fig.classList.add('is-cut'); }, clear = () => { veil = null; fig.classList.remove('is-cut'); }; // the picture fades out, changes and comes back
   const reading = (dt) => { S.humidity(dt); t += dt; log.push([t, S.S.rh, S.S.on]); while (log[0][0] < t - SPAN - 1) log.shift(); };
   const still = () => { if (rm.matches && !playing && S) { for (let i = 0; i < 3; i++) S.frame(0, { instant: true, drift: 0, moving: false }); texts(true); place(0); paint(); } };
   // The button answers at once; text, numbers and chart fade out and come back with the picture they belong to.
-  const there = () => { const Q = S.S; return step === 'chamber' ? Q.out < 0.45 : step === 'bending' ? Q.out > 0.4 && Q.pair < 0.35 : Q.pair > 0.6; };
+  const there = () => (step === 'chamber' ? S.S.out < 0.45 : S.S.out > 0.4);
   function texts(now) { const ok = now || shown === step || there(); fig.classList.toggle('is-turning', !ok); if (!ok || shown === step) return; shown = fig.dataset.now = step; say(); paint(); }
   function show(k, first) {
-    if (veil) clear(); const was = step; step = k; stay = rest = 0; back = false; pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === k))); if (k === 'bending' && was !== k) S.S.hours = playing ? 0 : HOURS; if (k === 'prediction' && (was !== k || first)) pick('catboost');
-    S.go(k, first ? 0.01 : 1.4, tour); if (first) S.frame(0, { instant: true }); texts(first); label(); tags.forEach((q) => { q.el.remove(); q.line.remove(); q.dot.remove(); });
+    const was = step, cut = !first && was !== k && (k === 'prediction' || was === 'prediction'), soft = cut && !rm.matches; if (soft) { S.frame(0, { moving: false }); ghost.take(); } // chamber and bending are one movement; the held-out strip is another one: a dissolve
+    step = k; stay = rest = 0; back = false; pills.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === k))); if (k === 'bending' && was !== k) S.S.hours = playing ? 0 : HOURS; if (k === 'prediction' && (was !== k || first)) { ring = false; pick('catboost'); }
+    S.go(k, first || cut ? 0.01 : 1.4, tour); if (cut && k === 'chamber') S.mist(); if (first || cut) S.frame(0, { instant: true }); if (soft) { S.fresh(); ghost.fade(FADE); } texts(first || cut); label(); tags.forEach((q) => { q.el.remove(); q.line.remove(); q.dot.remove(); });
     tags = PARTS[k].map((n, i) => {
       const [side, at] = AT[k][n], el = document.createElement('span'), num = document.createElement('i'), line = document.createElementNS(svg.namespaceURI, 'polyline'), dot = document.createElementNS(svg.namespaceURI, 'circle'); num.textContent = i + 1; el.append(num, W.parts[n]); el.dataset.part = line.dataset.part = dot.dataset.part = n; dot.setAttribute('r', 2.5); svg.append(line, dot); tagBox.append(el);
       return { n, at, side, el, line, dot, y: null, u: 0 };
@@ -49,15 +51,20 @@ export function mountWoodBend(fig) {
   }
   function pick(m) { model = m; stay = 0; S.S.model = MODELS[m]; picks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.model === m))); say(); idle = 0; still(); }
 
+  // the two radii of the held-out strip stand at the strips; where the second one changes its place it fades out first
+  function pair(dt) {
+    const q = S.S.told, far = S.rolls, [w, h] = S.stage.size; if (far !== ring) { fresh = dt ? Math.max(0, fresh - dt / 0.12) : 0; if (!fresh) { ring = far; paint(); } } else fresh = dt ? Math.min(1, fresh + dt / 0.2) : 1;
+    const put = (el, [x, z], mid, a) => { const [u, v] = S.project(S.beside(x, z)), l = clamp(u - mid * el.offsetWidth, 8, w - el.offsetWidth - 8); el.style.opacity = a.toFixed(2); el.style.transform = `translate(${l.toFixed(1)}px,${v.toFixed(1)}px) translate(0,-50%)`; }; put(duo[0], SPOT.measured, 0.5, smooth(q / 0.5)); put(duo[1], ring ? (h > w ? SPOT.ringUp : SPOT.ring) : SPOT.predicted, 0, fresh * smooth((q - 0.3) / 0.4));
+  }
   function place(dt) {
-    const [w, h] = S.stage.size; if (!w) return; const Q = S.S, flying = S.flying, k = dt ? 1 - Math.exp(-dt * 7) : 1, late = step === 'bending' ? smooth((Q.hours - (Q.direct ? 1.9 : 0.95)) / 0.25) : 0, settled = step === 'chamber' ? Q.out < 0.05 : step === 'bending' ? Q.out > 0.9 : Q.pair > 0.95 && Q.held > 0.8;
+    const [w, h] = S.stage.size; if (!w) return; if (step === 'prediction') pair(dt); const Q = S.S, flying = S.flying, k = dt ? 1 - Math.exp(-dt * 7) : 1, late = step === 'bending' ? smooth((Q.hours - (Q.direct ? 1.9 : 0.95)) / 0.25) : 0, settled = step === 'chamber' ? Q.out < 0.05 : Q.out > 0.9;
     // radii of the six strips, above each tip
-    rads.forEach((e, i) => { const r = 1 / Math.max(S.strip(i).k, 1e-6), a = r < 995 ? late * clamp(Q.row ?? 1) * (1 - clamp(Q.pair * 2)) : 0; e.style.opacity = a.toFixed(2); if (a < 0.02) return; const [x, y] = S.project(S.tip(i)), s = `${Math.round(r / 10) * 10}${small ? '' : ' mm'}`; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${x.toFixed(1)}px,${(y - (small ? 12 : 16)).toFixed(1)}px) translate(-50%,-50%)`; });
+    rads.forEach((e, i) => { const r = 1 / Math.max(S.strip(i).k, 1e-6), a = r < 995 ? late * clamp(Q.row ?? 1) : 0; e.style.opacity = a.toFixed(2); if (a < 0.02) return; const [x, y] = S.project(S.tip(i)), s = `${Math.round(r / 10) * 10}${small ? '' : '\u00a0mm'}`; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${x.toFixed(1)}px,${(y - (small ? 12 : 16)).toFixed(1)}px) translate(-50%,-50%)`; });
     eye.style.opacity = (Q.eye ?? 0).toFixed(2); const a0 = Q.lens ?? 0, [lx, ly, lw, lh] = S.lens.rect, inLens = (q) => q.n === 'maple' || q.n === 'glass'; lens.style.opacity = mark[0].style.opacity = mark[1].style.opacity = a0.toFixed(2);
     if (a0) { const [x, y] = S.project(S.lens.spot()), under = Q.direct && x > lx, bx = under ? clamp(x, lx + 10, lx + lw - 10) : lx, by = under ? ly + lh : clamp(y, ly + 10, ly + lh - 10), d = Math.hypot(bx - x, by - y); mark[1].setAttribute('cx', x.toFixed(1)); mark[1].setAttribute('cy', y.toFixed(1)); mark[0].setAttribute('points', d > 9 ? `${(x + ((bx - x) * 7) / d).toFixed(1)},${(y + ((by - y) * 7) / d).toFixed(1)} ${bx},${by.toFixed(1)}` : ''); }
     // phones: the names stand in a list below the picture, so their numbers stay too: 1 and 2 move from the detail to the last strip, 3 from the webcam to its picture
     tags.forEach((q) => { q.to = small && step === 'bending' && (inLens(q) ? a0 < 0.1 && Q.hours > 0.5 : Q.direct || Q.hours > 0.5); if (!dt || q.u < 0.03) q.late = q.to; });
-    const pts = tags.map((q) => (q.late ? (inLens(q) ? S.project(LATE[q.n](S)) : [hole[0], hole[1] + 11]) : inLens(q) && S.lens.rect ? S.lens.project(q.at(S)) : S.project(q.at(S)))), show1 = (q) => (q.late !== q.to ? 0 : q.late ? (settled && !flying ? 1 : 0) : inLens(q) ? (a0 > 0.9 ? 1 : 0) : !settled || flying || (small && step === 'prediction') || (!small && (step === 'chamber' ? brief() && q.n !== 'inside' : step === 'bending' && Q.direct)) ? 0 : step === 'bending' ? (small ? 1 : 1 - smooth((Q.hours - 0.3) / 0.4)) : q.n === 'predicted' && MODELS[model] === null ? 0 : 1);
+    const pts = tags.map((q) => (q.late ? (inLens(q) ? S.project(LATE[q.n](S)) : [hole[0], hole[1] + 11]) : inLens(q) && S.lens.rect ? S.lens.project(q.at(S)) : S.project(q.at(S)))), show1 = (q) => (q.late !== q.to ? 0 : q.late ? (settled && !flying ? 1 : 0) : inLens(q) ? (a0 > 0.9 ? 1 : 0) : !settled || flying || (!small && (step === 'chamber' ? brief() && q.n !== 'inside' : step === 'bending' && Q.direct)) ? 0 : step === 'bending' ? (small ? 1 : 1 - smooth((Q.hours - 0.3) / 0.4)) : 1);
     tags.forEach((q) => { q.u += (show1(q) - q.u) * k; const o = q.u < 0.01 ? 0 : inLens(q) && !q.late ? Math.min(q.u, a0) : q.u; q.el.style.opacity = q.line.style.opacity = q.dot.style.opacity = o.toFixed(2); });
     if (small) { // phones: a number beside each part, the names stand below the picture
       const spots = tags.map((q, i) => q.late ? [clamp(pts[i][0] + (q.n === 'glass' ? 24 : -24), 13, w - 13), pts[i][1]] : inLens(q) ? [q.side < 0 ? lx + 16 : lx + lw - 16, ly + lh * (q.side < 0 ? 0.74 : 0.3)] : [clamp(pts[i][0] + q.side * 24, 13, w - 13), clamp(pts[i][1] - 8, 60, h - 13)]); if (a0) spots.forEach((p, i) => { if (!inLens(tags[i]) && p[0] > lx - 14 && p[1] < ly + lh + 14) p[1] = ly + lh + 16; });
@@ -78,8 +85,8 @@ export function mountWoodBend(fig) {
   function paint() { // numbers and the chart of the current step
     const Q = S.S;
     if (step === 'chamber') { put('rh', `${Q.read.toFixed(1)}%`); put('mist', Q.on ? W.on : W.off); trace(); }
-    else if (step === 'bending') { const r = [0, 1, 2, 3, 4, 5].map((i) => 1 / Math.max(1e-6, curvature(i, Q.hours))), hi = Math.max(...r), lo = Math.min(...r), ten = (x) => Math.round(x / 10) * 10; put('time', `${Q.hours.toFixed(1)} h`); put('radii', hi > 995 ? `> ${ten(lo)} mm` : `${ten(lo)}–${ten(hi)} mm`); slider.value = Q.hours; slider.setAttribute('aria-valuetext', `${out.time.textContent}, ${W.radii} ${out.radii.textContent}`); curves(); }
-    else { const p = MODELS[model]; put('model', (small && W.short[model]) || W.models[model]); put('pred', p ? `${p} mm` : '–'); put('diff', p ? `${p > MEASURED ? '+' : '−'}${Math.abs(Math.round((p / MEASURED - 1) * 100))}%` : '–'); }
+    else if (step === 'bending') { const r = [0, 1, 2, 3, 4, 5].map((i) => 1 / Math.max(1e-6, curvature(i, Q.hours))), hi = Math.max(...r), lo = Math.min(...r), ten = (x) => Math.round(x / 10) * 10; put('time', `${Q.hours.toFixed(1)}\u00a0h`); put('radii', hi > 995 ? `>\u00a0${ten(lo)}\u00a0mm` : `${ten(lo)}–${ten(hi)}\u00a0mm`); slider.value = Q.hours; slider.setAttribute('aria-valuetext', `${out.time.textContent}, ${W.radii} ${out.radii.textContent}`); curves(); }
+    else if (ring === S.rolls) { const p = MODELS[model]; put('model', (small && W.short[model]) || W.models[model]); put('pred', p ? `${p}\u00a0mm` : W.none); out.fails.hidden = !ring; put('diff', p ? `${p > MEASURED ? '+' : '−'}${Math.abs(Math.round((p / MEASURED - 1) * 100))}%` : '–'); }
   }
   const clean = (q) => { q.g.setTransform(q.D, 0, 0, q.D, 0, 0); q.g.clearRect(0, 0, q.W, q.H); q.g.lineJoin = 'round'; q.g.font = '500 13px "Archivo Variable", Archivo, sans-serif'; q.g.textBaseline = 'middle'; };
   function trace() {
@@ -90,7 +97,7 @@ export function mountWoodBend(fig) {
   }
   function curves() {
     const q = charts.bending, { g, W: w, H: h } = q; if (!w) return; clean(q); const L = 30, R = 8, b = h - 20, y = (v) => b - ((v + 1) / 6.5) * (b - 18), x = (s) => L + (s / HOURS) * (w - L - R), now = S.S.hours;
-    g.fillStyle = MUTED; g.textAlign = 'right'; g.strokeStyle = RULE; g.lineWidth = 1; for (const v of [0, 2, 4]) { g.fillText(v, L - 8, y(v)); g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - R, y(v)); g.stroke(); } g.textAlign = 'left'; g.fillText(W.curvature, L, 8); g.textAlign = 'center'; for (const s of [0, 1, 2, 3]) g.fillText(`${s} h`, x(s) + (s ? 0 : 8), h - 8);
+    g.fillStyle = MUTED; g.textAlign = 'right'; g.strokeStyle = RULE; g.lineWidth = 1; for (const v of [0, 2, 4]) { g.fillText(v, L - 8, y(v)); g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - R, y(v)); g.stroke(); } g.textAlign = 'left'; g.fillText(W.curvature, L, 8); g.textAlign = 'center'; for (const s of [0, 1, 2, 3]) g.fillText(`${s}\u00a0h`, x(s) + (s ? 0 : 8), h - 8);
     for (const past of [false, true]) { g.save(); g.beginPath(); g.rect(past ? 0 : x(now), 0, past ? x(now) : w, h); g.clip(); g.strokeStyle = BLUE; g.globalAlpha = past ? 1 : 0.3; g.lineWidth = past ? 2 : 1.3; for (let i = 0; i < 6; i++) { g.beginPath(); for (let n = 0; n <= 120; n++) { const s = (n / 120) * HOURS, v = y(curvature(i, s) * 1000); n ? g.lineTo(x(s), v) : g.moveTo(x(s), v); } g.stroke(); } g.restore(); }
     g.strokeStyle = INK; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(x(now), 16); g.lineTo(x(now), b - 2); g.stroke(); g.globalAlpha = 1; g.fillStyle = INK; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x(now), y(curvature(i, now) * 1000), 3, 0, 7); g.fill(); }
   }
@@ -101,7 +108,7 @@ export function mountWoodBend(fig) {
     else if (step === 'bending') {
       if (back) { Q.hours = Math.max(0, Q.hours - dt * HOURS / 1.4); if (!Q.hours) back = false; } else if (Q.direct ? Q.out > 0.8 : Q.out > 0.97 && !(S.flying && !Q.hours)) Q.hours = Math.min(HOURS, Q.hours + (dt * HOURS) / (Q.direct ? TOUR.run : RUN));
       if (!back && Q.hours >= HOURS && (rest += dt) > (tour ? TOUR.rest : REST)) { rest = 0; if (tour) show('prediction'); else back = true; }
-    } else if (tour) { const i = TOUR.models.indexOf(model); if (stay > (i ? TOUR.each : TOUR.first)) { if (i < TOUR.models.length - 1) pick(TOUR.models[i + 1]); else melt(() => { S.mist(); show('chamber', true); }); }
+    } else if (tour) { const i = TOUR.models.indexOf(model); if (stay > (i ? TOUR.each : TOUR.first)) { if (i < TOUR.models.length - 1) pick(TOUR.models[i + 1]); else show('chamber'); }
     } else if (stay > EACH + (NAMES.indexOf(model) ? 0 : 1.6)) pick(NAMES[(NAMES.indexOf(model) + 1) % NAMES.length]);
   }
   function frame(now) {
@@ -109,7 +116,7 @@ export function mountWoodBend(fig) {
     picture(dt); if (slow > 40) { slow = 0; S.stage.calmer(); }
     idle = playing || S.flying || S.stage.user.held ? 0 : idle + dt; if (idle < 2.5) kick(); else last = 0; // nothing moves any more: rest until the next input
   }
-  function picture(dt) { if (veil) { if ((veil.t += dt) > 0.27) { const { then } = veil; clear(); then(); } } else if (playing) advance(dt); S.frame(dt, { moving: playing, drift: playing ? 1 : 0 }); texts(); place(dt); if (tick++ % 3 === 0 || !playing) paint(); }
+  function picture(dt) { ghost.step(dt); if (playing) advance(dt); S.frame(dt, { moving: playing, drift: playing ? 1 : 0 }); texts(); place(dt); if (tick++ % 3 === 0 || !playing) paint(); }
   const kick = () => { if (!raf && vis && !dead && !frozen) raf = requestAnimationFrame(frame); }, wake = () => { idle = 0; kick(); };
   function size() {
     if (!S) return; const b = box.getBoundingClientRect(); small = b.width < 520; fig.classList.toggle('is-small', small); S.stage.resize(b.width, b.height); S.stage.camera.clearViewOffset(); S.thin(small); const r = eye.getBoundingClientRect(); S.inset = hole = [r.left - b.left, r.top - b.top, r.width, r.height]; const l = lens.getBoundingClientRect(); S.detail = [l.left - b.left, l.top - b.top, l.width, l.height]; svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);

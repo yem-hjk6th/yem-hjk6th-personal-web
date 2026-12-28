@@ -1,0 +1,2 @@
+// Weeks of the frame, six stories and seven. The schedule is assumed: zoning/prototype/la/weeks.py writes this file
+export default {"assumed": true, "concrete": [{"name": "Columns and shaft walls", "weeks": 2.2}, {"name": "Shores, forms, bars and tendons", "weeks": 1.8}, {"name": "Pour, strength, stressing and release", "weeks": 1.0}], "wait": 5.0, "rate": 8000, "wood": [8.56, 7.16], "top": [8.56, 12.16], "later": 3.6, "range": {"start": [4, 8], "top": [3, 6]}};

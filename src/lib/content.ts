@@ -36,7 +36,20 @@ const entries = async <C extends Name>(c: C): Promise<CollectionEntry<C>['data']
 };
 
 export const profile = load<Profile>('profile.yaml');
-export const projects = (await entries('projects')) as Project[];
+const built = (await entries('projects')) as Project[];
+for (const p of built.filter((q) => q.after)) { built.splice(built.indexOf(p), 1); const k = built.findIndex((q) => q.slug === p.after); if (k < 0) throw new Error(`content.ts: ${p.slug} stands after ${p.after}, which is not there`); built.splice(k + 1, 0, p); }
+/** Addresses of older pages whose content stands on another one now (`replaces:` in projects.yaml): from, the page it leads to, and its part. */
+export const moved = built.flatMap((p) => (p.replaces ?? []).map(({ slug, to, ids }) => ({ from: slug, page: p, to, ids: { ...Object.fromEntries((p.story ?? []).flatMap((s) => [s.id, ...(s.parts ?? []).map((q) => q.id)]).map((id) => [id, id])), ...ids } })));
+export const projects = built.filter((p) => !moved.some((m) => m.from === p.slug));
+/** an entry by its slug: a series page shows the live figures of others (`figure_of` in a section) */
+export const entryOf = (slug: string): Project | undefined => built.find((p) => p.slug === slug);
+const figuresOf = (p: Project) => (p.story ?? []).flatMap((s) => (s.figure_of ? [s.figure_of.project] : []));
+/** the series page that shows the figure of this project */
+export const seriesOf = (slug: string) => projects.find((p) => figuresOf(p).includes(slug));
+/** what the home page, Next and the sitemap list: a project that stands in a series keeps its page and its address, and the series stands for it */
+const ORDER = ['vision-guided-pellet-extrusion', 'robotic-printing', 'clay-paste-extruder', 'selected-vdc-work', 'hsr-station-competitions', 'student-work', 'cs-projects', 'mycelium-mineral-panels', 'wood-hygroscopic-ml', 'tachi-miura-bellows']; // others follow in the order of projects.yaml
+const rank = (slug: string) => (ORDER.includes(slug) ? ORDER.indexOf(slug) : ORDER.length);
+export const catalog = projects.filter((p) => !seriesOf(p.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
 export const experience = load<Experience[]>('experience.yaml');
 export const publications = await entries('publications');
 export const presentations = await entries('presentations');
@@ -46,18 +59,17 @@ export const exhibitions = await entries('exhibitions');
 export const publicationsFor = (p: Project) =>
   (p.publications ?? []).map((r) => publications.find((x) => x.id === r.id)!);
 
-// Audience entries. A project belongs to an audience if it carries any of its tags,
-// so cross-over work (e.g. robotics + fabrication) shows up for both readers.
+// The two routes of the home page. What each one shows, and in which order, stands in `routes` below; a project that is in neither list goes by its tags.
 export const audiences = [
   {
     id: 'robotics-cv',
-    label: 'Robotics & CV',
+    label: 'Robotics and vision',
     headline: profile.headlines.robotics_cv,
     tags: ['robotics', 'cv', 'ml', 'software', '3d'],
   },
   {
     id: 'aec-fabrication',
-    label: 'AEC & fabrication',
+    label: 'Architecture and construction',
     headline: profile.headlines.aec_fabrication,
     tags: ['aec', 'fabrication', 'design'],
   },
@@ -65,19 +77,18 @@ export const audiences = [
 
 export type AudienceId = (typeof audiences)[number]['id'];
 
-export const audiencesFor = (p: Project): AudienceId[] =>
-  audiences.filter((a) => p.tags.some((t) => (a.tags as readonly string[]).includes(t))).map((a) => a.id);
-
-// With an audience chosen, the projects that say most to these readers come first; the others follow in the usual order.
-const first: Record<AudienceId, string[]> = {
-  'robotics-cv': ['vision-guided-pellet-extrusion', 'system-design', 'cs-projects', 'wood-hygroscopic-ml'],
-  'aec-fabrication': ['living-column', 'hsr-station-competitions', 'mycelium-mineral-panels', 'student-work'],
+// The projects that say most to these readers come first.
+const routes: Record<AudienceId, string[]> = {
+  'robotics-cv': ['vision-guided-pellet-extrusion', 'robotic-printing', 'cs-projects', 'clay-paste-extruder', 'mycelium-mineral-panels', 'wood-hygroscopic-ml'],
+  'aec-fabrication': ['selected-vdc-work', 'hsr-station-competitions', 'clay-paste-extruder', 'student-work', 'mycelium-mineral-panels', 'wood-hygroscopic-ml', 'tachi-miura-bellows'],
 };
-for (const s of Object.values(first).flat()) if (!projects.some((p) => p.slug === s)) throw new Error(`content.ts: no project ${s}`);
+for (const slug of [...ORDER, ...Object.values(routes).flat()]) if (!built.some((p) => p.slug === slug)) throw new Error(`content.ts: no project ${slug}`);
+export const audiencesFor = (p: Project): AudienceId[] =>
+  audiences.filter((a) => (Object.values(routes).flat().includes(p.slug) ? routes[a.id].includes(p.slug) : p.tags.some((t) => (a.tags as readonly string[]).includes(t)))).map((a) => a.id);
 /** Place of a project in the list of each audience it belongs to. */
 export const placesOf = (p: Project) => Object.fromEntries(audiencesFor(p).map((a) => {
-  const k = first[a].indexOf(p.slug);
-  return [a, k < 0 ? first[a].length + projects.indexOf(p) : k];
+  const k = routes[a].indexOf(p.slug);
+  return [a, k < 0 ? routes[a].length + projects.indexOf(p) : k];
 })) as Partial<Record<AudienceId, number>>;
 
 export const tagLabel: Record<string, string> = {

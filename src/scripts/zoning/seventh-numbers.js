@@ -1,0 +1,2 @@
+// The quantities of the page, six stories and seven. Written by zoning/prototype/la/page.py from takeoff.json, two.json and the two layouts; not edited by hand
+export default {"homes": [75, 75], "averageTwo": [890.3, 874.4], "area": [54781, 57210], "court": [7598, 9308], "decks": [20826, 31284], "newDeck": 10988, "concrete": [888, [1087, 1334]], "forms": [29240, 44632], "walls": [27800, 29160], "floors": [52912, 43952], "roof": [13696, 11456]};

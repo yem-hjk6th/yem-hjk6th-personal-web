@@ -53,7 +53,7 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
   .head { width: 50%; display: grid; justify-items: center; font-size: .9375rem; line-height: 1.35; color: var(--muted); text-align: center; }
   .head:nth-of-type(2) { left: 50%; }
   .is-live .head:nth-of-type(2) { left: 0; }
-  .head output { color: var(--ink); font-size: 1.875rem; font-weight: 700; line-height: 1.15; font-variation-settings: 'wdth' 92; font-variant-numeric: tabular-nums; }
+  .head output { color: var(--ink); font-size: 1.875rem; font-weight: 700; line-height: 1.15; font-variation-settings: 'wdth' var(--w-text); font-variant-numeric: tabular-nums; }
   .tag { display: none; grid-template-columns: auto auto; gap: 0 .45rem; justify-content: center; padding: .1rem .5rem .16rem; border-radius: 8px; background: rgb(0 0 0 / .72); color: var(--ink); font-size: .9375rem; line-height: 1.25; white-space: nowrap; }
   .is-live .tag:not([hidden]) { display: grid; }
   .tag b { font-variant-numeric: tabular-nums; }
@@ -62,7 +62,7 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
   .is-live .tools { visibility: visible; }
   .is-still .tools { display: none; }
   .ways { display: flex; flex-wrap: wrap; gap: .4rem; }
-  button, select { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: #000; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button, select { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: #000; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover, select:hover { border-color: var(--ink); }
   .ways button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   [data-act='play'] { min-width: 5rem; justify-self: end; }
@@ -92,5 +92,4 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
     .which { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .8rem; }
     .much { grid-area: 2 / 1; }
   }
-  @container (max-width: 20rem) { .head span { font-variation-settings: 'wdth' 86; } }
 </style>

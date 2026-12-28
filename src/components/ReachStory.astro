@@ -1,0 +1,87 @@
+---
+// The KR 120 on its rail and a long printed wall: the part that the nozzle reaches from one place, along the rail, and when it leans (`reach_story:` in projects.yaml). The
+// still picture is the first live picture; the number that stands over its dimension is text (`first`). Code: ../scripts/reach/. reach: the computed distances and the person; cell: the robot model of the rail figure.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+interface Props { data: { reach: string; cell: string; label: string; caption: string; legend?: string; words: any }; poster: ImageMetadata; narrow: ImageMetadata; loading?: 'eager' | 'lazy' }
+const { data, poster, narrow, loading } = Astro.props, { words } = data;
+---
+<figure class="reach-fig" data-reach-story data-reach={data.reach} data-cell={data.cell} data-words={JSON.stringify(words)}>
+  <div class="frame">
+    <div class="stage" role="group" aria-label={data.label} data-needs-ready>
+      <Still poster={poster} narrow={narrow} alt={data.label} loading={loading} media="(max-width: 43.4rem), (min-width: 64rem) and (max-width: 66.05rem)" />
+      <canvas aria-hidden="true"></canvas>
+      <svg class="mark" aria-hidden="true"><path class="ring" /><path /><path /><path class="axis" /></svg>
+      <span class="tag first" aria-hidden="true">{words.first}</span><span class="tag" data-out="long" aria-hidden="true"></span><span class="tag deg" data-out="deg" aria-hidden="true"></span>
+    </div>
+    <div class="say"><p class="name" data-out="name">{words.steps.fixed.name}</p><p class="what" data-out="what">{words.steps.fixed.text}</p></div>
+    <div class="set">
+      <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
+      <label data-keys><span>{words.carriage} <b data-out="carriage">0 ft</b></span><input type="range" data-act="carriage" min="0" max="3834" step="any" value="0" aria-label={words.carriage_slider} /></label>
+      <label data-keys><span>{words.lean} <b data-out="lean">0°</b></span><input type="range" data-act="lean" min="0" max="30" step="1" value="0" aria-label={words.lean_slider} /></label>
+    </div>
+  </div>
+  <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <noscript><style is:inline>.reach-fig .set { display: none !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountReach } from '../scripts/reach/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-reach-story]')].map(mountReach);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .reach-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .frame { position: relative; }
+  .stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; }
+  .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .6s; }
+  .stage canvas:active { cursor: grabbing; }
+  .is-ready .stage canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
+  .tag { position: absolute; z-index: 2; left: 0; top: 0; color: var(--blue); font-size: 2.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; will-change: transform; text-shadow: 0 0 3px #000, 0 0 9px #000, 0 0 16px #000; }
+  .deg { font-size: 1.5rem; opacity: 0; }
+  .tag.first { left: 26.45%; top: 22.36%; transform: translate(-50%, -100%); }
+  .is-ready .first, .reach-fig:not(.is-ready) :is(.tag:not(.first), .mark) { visibility: hidden; } /* the number of the still picture, or those of the live one */
+  .mark { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--blue); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; opacity: 0; }
+  .mark .ring { stroke-opacity: .5; stroke-dasharray: 2 4.5; } .mark .axis { stroke-width: 2.4; }
+  .say { position: absolute; z-index: 2; left: 1.1rem; top: .9rem; width: min(36rem, 100% - 6rem); pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+  .name { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: var(--ink); }
+  .what { margin: .15rem 0 0; font-size: 1.0625rem; line-height: 1.35; color: var(--ink); text-wrap: pretty; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; transition: border-color .25s; }
+  button:hover { border-color: var(--ink); }
+  .set { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 1.6rem; align-items: center; margin-top: .7rem; }
+  .play { min-width: 5rem; }
+  label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .9rem; align-items: center; color: var(--muted); font-size: .9375rem; }
+  label span { white-space: nowrap; }
+  label b { display: inline-block; min-width: 5.2em; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  label:last-child b { min-width: 2.2em; }
+  input[type='range'] { display: block; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; --track: linear-gradient(90deg, var(--blue) var(--at, 0%), rgb(190 194 202 / .34) var(--at, 0%)); }
+  input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
+  input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 0; }
+  input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); border: 0; }
+  .play, label { transition: opacity .4s; opacity: 0; visibility: hidden; }
+  .is-ready :is(.play, label) { opacity: 1; visibility: visible; }
+  .is-off .set { display: none; }
+  figcaption { margin-top: .5rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+
+  @container (max-width: 47rem) { /* the words below the picture */
+    .frame { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .8rem; row-gap: .3rem; }
+    .stage { grid-column: 1 / -1; }
+    .say { position: static; grid-column: 1; width: auto; margin-top: .35rem; } .name { font-size: 1.1875rem; } .what { font-size: 1rem; }
+    .set { display: contents; }
+    .play { grid-column: 2; grid-row: 2; align-self: start; margin-top: .35rem; padding: 0 .75rem; font-size: .875rem; min-width: 4.6rem; }
+    label { grid-column: 1 / -1; grid-template-columns: 11.2rem minmax(0, 1fr); gap: .6rem; }
+    .tag { font-size: 1.75rem; } .deg { font-size: 1.125rem; } .mark { stroke-width: 1.2; } .mark .axis { stroke-width: 1.8; }
+  }
+  @container (max-width: 40rem) { .stage { aspect-ratio: 5 / 4; } .tag.first { left: 35.02%; top: 20.6%; } }
+  @container (max-width: 22rem) { .name { font-size: 1.0625rem; } .what { font-size: .9375rem; } label { grid-template-columns: 9.8rem minmax(0, 1fr); font-size: .875rem; } }
+  @media (min-width: 64rem) { .reach-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
+</style>

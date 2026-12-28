@@ -1,7 +1,7 @@
 // The print head, part by part: groups fade in and out, the extruder is cut open along its axis, pellets travel to the nozzle and the
 // board passes below the standing head. Geometry: the print cell's own model (cell/model.bin). Units: mm, origin at the nozzle tip.
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Plane, ShaderMaterial, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { buildArm, LOOK } from '../printcell/arm.js';
 import { beadGeometry } from '../printcell/bead.js';
 import { below, clamp, lerp } from '../printcell/pack.js';
@@ -27,8 +27,8 @@ export const STEPS = {
 };
 const Z = new Vector3(0, 0, 1), HOME = -1.2; // the lights keep their place relative to the viewer
 
-export function createHeadScene(canvas, quality, pack) {
-  const stage = createStage(canvas, quality), { scene } = stage; stage.renderer.localClippingEnabled = true;
+export async function createHeadScene(canvas, quality, pack) {
+  const stage = await openStage(canvas, quality), { scene } = stage; stage.renderer.localClippingEnabled = true;
   const plane = new Plane(new Vector3(0, 1, 0), 70), open = { value: 0 }, dpr = { value: 1 };
   const G = Object.fromEntries(Object.keys(GROUPS).map((k) => [k, { show: { value: 1 }, dim: { value: 1 }, items: [] }]));
 
@@ -122,7 +122,7 @@ export function createHeadScene(canvas, quality, pack) {
       stage.light(cur.target, P.reach); key.shadow.normalBias = P.reach / 230; /* the wider the picture, the coarser its shadow map: the flat plates showed dots */ key.position.sub(cur.target).applyAxisAngle(Z, turn).add(cur.target); rim.position.copy(rim0).applyAxisAngle(Z, turn); scene.environmentRotation.set(0, 0, turn); stage.look(v, dt); stage.render();
     },
     project(p) { const v = new Vector3(...p).project(stage.camera), [W, HH] = stage.size; return [(v.x + 1) * 0.5 * W, (1 - v.y) * 0.5 * HH]; },
-    async warm() { plane.constant = 0.02; [...Object.values(eyes), ...tips].forEach((f) => { f.o.visible = true; }); await stage.renderer.compileAsync(scene, stage.camera); stage.render(); },
+    async warm() { plane.constant = 0.02; [...Object.values(eyes), ...tips].forEach((f) => { f.o.visible = true; }); await stage.prepare(); },
     dispose() { stage.dispose(); },
   };
   return api;

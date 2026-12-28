@@ -3,12 +3,15 @@
 // A clip with a portrait cut (narrow_src) can carry narrow_legend; Video.astro sets data-narrow on this figure
 // when the portrait file is the one playing, and only then does the narrow legend show (and the wide legend hide).
 // Without narrow_legend the legend stays where it is, after the caption, on phones too.
+// `about` folds into a native <details> like the one under a live figure (FigureText.astro); `words` (the film in words, with times) stands in the same fold.
+// What keeps a reader from a wrong belief belongs in the caption, never only in the fold.
 import Video from './Video.astro';
 import { inline } from '../lib/media';
 interface Props {
   v: {
     url: string | null; poster: any; caption?: string; credit?: string; legend?: string; terms?: { term: string; text: string }[];
     narrowUrl?: string | null; narrowPoster?: any; narrow_legend?: string; sound?: true;
+    label?: string; about?: string; words?: { at: string; text: string }[];
     list_intro?: string; list?: string[]; list_style?: 'bullets'; list_after?: string;
   };
   title: string;
@@ -21,7 +24,7 @@ const Tag = v.list_style === 'bullets' ? 'ul' : 'ol';
 ---
 <figure class="video clipfig">
   <Video src={v.url!} poster={v.poster} width={v.poster?.width ?? 1280} height={v.poster?.height ?? 720}
-    label={v.caption ?? `Video for ${title}`} sound={v.sound} manual={manual} narrowSrc={v.narrowUrl} narrowPoster={v.narrowPoster} />
+    label={v.label ?? v.caption ?? `Video for ${title}`} sound={v.sound} manual={manual} narrowSrc={v.narrowUrl} narrowPoster={v.narrowPoster} />
   {v.narrow_legend && <div class="legend legend-narrow">{paras(v.narrow_legend).map((t) => <p set:html={inline(t)} />)}</div>}
   {caption && <figcaption>{caption}</figcaption>}
   {v.legend && <div class="legend legend-wide">{paras(v.legend).map((t) => <p set:html={inline(t)} />)}</div>}
@@ -33,9 +36,16 @@ const Tag = v.list_style === 'bullets' ? 'ul' : 'ol';
   {v.list_intro && <p class="list-intro" set:html={inline(v.list_intro)} />}
   {v.list && <Tag class="steps">{v.list.map((t) => <li set:html={inline(t)} />)}</Tag>}
   {v.list_after && <p class="list-after" set:html={inline(v.list_after)} />}
+  {v.about && (
+    <details class="about">
+      <summary>About this film</summary>
+      {paras(v.about).map((t) => <p>{t}</p>)}
+      {v.words && <><p class="reel-head">The film in words</p><dl class="reel">{v.words.map((x) => <><dt>{x.at}</dt><dd>{x.text}</dd></>)}</dl></>}
+    </details>
+  )}
 </figure>
 <style>
-  .clipfig { margin: 0; }
+  .clipfig { margin: 0; position: relative; }
   .clipfig :global(video) { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--surface); }
   .clipfig figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; }
   .legend, .list-intro, .list-after { margin: .6rem 0 0; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
@@ -44,8 +54,19 @@ const Tag = v.list_style === 'bullets' ? 'ul' : 'ol';
   .legend-narrow { display: none; margin-top: .6rem; }
   .clipfig[data-narrow] .legend-narrow { display: block; }
   .clipfig[data-narrow]:has(.legend-narrow) .legend-wide { display: none; }
+  .about { margin-top: .15rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+  .about summary { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding-right: .5rem; font-weight: 600; font-variation-settings: 'wdth' var(--w-text); cursor: pointer; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary::before { content: ''; width: .45em; height: .45em; margin: -.1em .1em 0 .15em; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); }
+  .about[open] summary::before { transform: translateY(-.1em) rotate(45deg); }
+  .about summary:hover { color: var(--ink); }
+  .about p { margin: 0 0 .6rem; text-wrap: pretty; }
+  .about .reel-head { margin-top: 1rem; color: var(--ink); font-weight: 600; }
+  .reel { margin: 0 0 .6rem; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem 1rem; }
+  .reel dt { font-variant-numeric: tabular-nums; }
+  .reel dd { margin: 0; text-wrap: pretty; }
   .terms { margin: .6rem 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; max-width: 66ch; font-size: .9375rem; }
-  .terms dt { color: var(--ink); font-weight: 650; }
+  .terms dt { color: var(--ink); font-weight: 600; }
   .terms dd { margin: 0; color: var(--muted); }
   .steps { margin: .6rem 0 0; padding-left: 1.4rem; max-width: 66ch; font-size: .9375rem; }
   .steps :global(li) { margin: .2rem 0; padding-left: .2rem; }

@@ -3,23 +3,22 @@
 // The whole image is shown at its own aspect ratio: no frame, no display crop or
 // zoom. Files are only scaled down and re-encoded (AVIF/WebP) by astro:assets.
 // `narrow` is an optional second file for phones (< 40rem), e.g. a portrait layout
-// of a wide drawing whose labels would be too small there. Wide images wider than
-// 1600 px get an "Open full size" link so their labels can be read at full resolution: in a window over the page
-// (scripts/full-size.ts); without JavaScript the link opens the file. `parts`: the legend of a drawing as a text list below it.
+// of a wide drawing whose labels would be too small there. Pictures show at page size only.
+// `lead`: the picture stands in the wide slot at the top of the page, so it comes in larger files and is loaded at once. `large`: as wide further down the page, so the same files, loaded when it comes near.
 import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import { rasterAsset, svgAsset, svgSize } from '../lib/media';
-import PartsList from './PartsList.astro';
 interface Props {
   slug: string;
   src: string;
   alt: string;
   narrow?: string;
+  lead?: boolean;
+  large?: boolean;
   caption?: string;
   credit?: string;
-  parts?: { list: string; first?: string; names: Record<string, string> };
 }
-const { slug, src, alt, narrow, caption, credit, parts } = Astro.props;
+const { slug, src, alt, narrow, lead = false, large = lead, caption, credit } = Astro.props;
 // SVG drawings are served as files (vector, no re-encoding); everything below the SVG branch is raster-only.
 const svgUrl = rasterAsset(src) ? null : svgAsset(src);
 const need = (p: string) => {
@@ -36,9 +35,9 @@ const srcset = async (a: ImageMetadata, widths: number[], format: 'avif' | 'webp
   return parts.join(', ');
 };
 const portrait = wide ? wide.height > wide.width : false;
-const sizes = portrait ? '(min-width: 40rem) 22rem, 100vw' : '(min-width: 64rem) 44rem, 100vw';
+const sizes = large ? '(min-width: 64rem) min(75rem, 66vw), 100vw' : portrait ? '(min-width: 40rem) 22rem, 100vw' : '(min-width: 64rem) 44rem, 100vw';
 const PHONE = '(max-width: 40rem)';
-const WIDE_W = [640, 960, 1280, 1600];
+const WIDE_W = large ? [640, 960, 1280, 1600, 1920] : [640, 960, 1280, 1600];
 const SMALL_W = [400, 600, 800, 1200];
 const sources = !wide ? [] : [
   ...(small ? (['avif', 'webp'] as const).map(async (f) => ({ media: PHONE, type: `image/${f}`, srcset: await srcset(small, SMALL_W, f), sizes: '100vw', w: small.width, h: small.height })) : []),
@@ -46,9 +45,6 @@ const sources = !wide ? [] : [
 ];
 const resolved = await Promise.all(sources);
 const fallback = wide ? await getImage({ src: wide, width: Math.min(1280, wide.width), format: 'jpg' }) : null;
-// Full-size link only when the file is much larger than its display (44rem column, 2x screens ~1600 px):
-// a 1280 px chart already shows at full resolution, so the link would add nothing.
-const full = !wide || portrait || wide.width <= 1600 ? null : await getImage({ src: wide, width: wide.width, format: 'webp' });
 ---
 <figure class:list={['story-fig', portrait ? 'portrait' : 'landscape']}>
   {svgUrl ? (
@@ -56,40 +52,18 @@ const full = !wide || portrait || wide.width <= 1600 ? null : await getImage({ s
   ) : (
     <picture>
       {resolved.map((s) => <source media={s.media} type={s.type} srcset={s.srcset} sizes={s.sizes} width={s.w} height={s.h} />)}
-      <img src={fallback!.src} alt={alt} width={wide!.width} height={wide!.height} loading="lazy" decoding="async" />
+      <img src={fallback!.src} alt={alt} width={wide!.width} height={wide!.height} loading={lead ? 'eager' : 'lazy'} fetchpriority={lead ? 'high' : undefined} decoding="async" />
     </picture>
   )}
-  {(caption || credit || full) && (
+  {(caption || credit) && (
     <figcaption>
       {caption}{caption && credit && ' '}{credit}
-      {full && <> <a class="full" href={full.src}>Open full size</a></>}
     </figcaption>
   )}
-  {parts && <PartsList title={parts.list} first={parts.first} parts={Object.entries(parts.names)} />}
 </figure>
-<script>
-  import '../scripts/full-size';
-</script>
-<style is:global>
-  /* The picture in its window: the bar as at the films of the home page. */
-  .pic-win { width: calc(100vw - 1rem); height: calc(100vh - 1rem); height: calc(100dvh - 1rem); max-width: none; max-height: none; padding: 0; border: 1px solid #3C3C3C; border-radius: 10px; background: #000; color: var(--ink); overflow: hidden; }
-  .pic-win[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-  .pic-win::backdrop { background: rgb(0 0 0 / .8); }
-  html:has(.pic-win[open]) { overflow: hidden; }
-  .pic-bar { display: flex; align-items: center; gap: .5rem; padding: .35rem .35rem .35rem .9rem; }
-  .pic-bar h2 { margin: 0 auto 0 0; font-size: .9375rem; font-weight: 650; font-variation-settings: 'wdth' 100; line-height: 1.25; }
-  .pic-bar button { flex: none; height: 40px; padding: 0 .9rem; border: 1px solid #3C3C3C; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-size: .9375rem; cursor: pointer; }
-  .pic-bar .pic-close { width: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
-  .pic-bar button:hover { border-color: var(--gold); color: var(--gold); }
-  .pic-area { display: flex; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; }
-  .pic-area img { flex: none; max-width: none; margin: auto; background: center / 100% 100% no-repeat; }
-  .pic-win[data-zoom='in'] img { cursor: zoom-in; }
-  .pic-win[data-zoom='out'] img { cursor: zoom-out; }
-</style>
 <style>
   .story-fig { margin: 0; min-width: 0; }
   .story-fig img { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--surface); }
   .story-fig.portrait { max-width: 22rem; }
   figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
-  .full { white-space: nowrap; }
 </style>

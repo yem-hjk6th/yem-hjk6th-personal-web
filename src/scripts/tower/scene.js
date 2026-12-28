@@ -1,9 +1,10 @@
 // The tower as a 3D scene. Its parts stand still; what is there at a time T is cut in the shaders: the old front below a rising line, the new surface
 // behind its moving front, each fin and the metal trim along their own length. Gold = the part being set. Rooms behind the glass are drawn in the shader.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, ShapeUtils, Vector2, Vector3, Matrix4 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { APEX, BACK, clamp, COLUMN, depth, finAt, FIN_A, FIN_B, finCount, fins, finsDone, FLAT, FLOORS, GLASS, HALL, inside, lerp, LENGTH, NEW_BOXES, OLD, OLD_BOXES, oldAt, plan, R, RAMP, ROOF, skin, soffit, state, STAY_BOXES, TOP, TOTAL, trim, TURN, WALL } from './model.js';
 import { crop, poses, RENDER } from './views.js';
+import { aim } from '../skyline/film.js';
 
 const f1 = (v) => Number(v).toFixed(2), RAD = Math.PI / 180;
 const NOISE = /* glsl */ `
@@ -35,8 +36,8 @@ function faces() {
   return { pos, nor, q, idx, quad, box, cap };
 }
 
-export function createTower(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene, renderer, camera } = stage; renderer.shadowMap.autoUpdate = false;
+export async function createTower(canvas, quality) {
+  const stage = await openStage(canvas, quality), { scene, renderer, camera } = stage; renderer.shadowMap.autoUpdate = false;
   const fit = stage.resize; stage.resize = (w, h) => { fit(w, h); camera.clearViewOffset(); camera.updateProjectionMatrix(); }; // the middle stays the middle
   const lamps = []; scene.traverse((o) => { if (o.isLight) lamps.push(o); }); const key = lamps.find((l) => l.castShadow), rim = lamps.find((l) => l.isDirectionalLight && !l.castShadow), amb = lamps.find((l) => l.isAmbientLight);
   key.shadow.normalBias = 2.4; key.shadow.bias = -0.0009;
@@ -142,18 +143,18 @@ vec3 room(vec4 g, vec3 d, out float metal) { // d: view in the wall's own direct
   const cool = new Color(0xe3ebfb), day = new Color(0xfff9f2), rimDay = new Color(0xe4ebf7), rimDusk = new Color(0xb4c8ee), from = new Vector3();
   const api = {
     stage, state: st, setGap, get gap() { return gap; }, count: () => finsDone(st.fins ?? 1, finCount(gap)), pose: () => [...K], slim: () => camera.aspect < 1.12,
-    /** draws time T; tour: s of the slow way around the finished tower; fly = { from: pose, u }; place: 0..1 on the way to the place of the render */
-    frame(dt, T, { tour = 0, fly = null, place = 0, light = null } = {}) {
+    /** draws time T; tour: s of the slow way around the finished tower; fly = { from: pose, u }; place: 0..1 on the way to the place of the render; film: { cut, k, u } the eye where the film has it at its picture k (skyline/film.js) */
+    frame(dt, T, { tour = 0, fly = null, place = 0, light = null, film = null } = {}) {
       state(T, st); if (light !== null) st.dusk = light; U.uCut.value = st.cut; U.uFront.value = st.front; U.uGlow.value = st.glow; U.uTrim.value = st.trim; U.uFins.value = st.fins; U.uDusk.value = st.dusk; const n = st.dusk, rise = clamp((st.cut - ROOF) / 60); frameMesh.scale.z = Math.max(0.001, (TOP - 4 - ROOF) * rise * rise * (3 - 2 * rise)); frameMesh.visible = rise > 0; oldTower.visible = st.cut < 740; edge.visible = st.glow > 0.01;
       U.uSide.value = lerp(-1, 1, n); key.color.copy(day).lerp(cool, n); key.intensity = lerp(2.4, 2.5, n); rim.color.copy(rimDay).lerp(rimDusk, n); rim.intensity = lerp(2.2, 0.6, n); rim.position.set(lerp(-900, 1500, n), lerp(1500, 120, n), lerp(900, 520, n)); amb.intensity = lerp(0.12, 0.05, n); scene.environmentIntensity = lerp(0.75, 0.24, n);
       V.set(0, 10, 330); stage.light(V, 640); key.position.copy(V).addScaledVector(from.copy(KEY).lerp(SKY, n).normalize(), 1900);
       poses(T, tour, api.slim(), K); if (fly) K.forEach((v, i) => { K[i] = lerp(fly.from[i], v, fly.u); }); const u = stage.user, a0 = K[3] * RAD, e0 = K[4] * RAD; u.az = clamp(u.az, -150 * RAD - a0, 70 * RAD - a0); u.el = clamp(u.el, 0.03 - e0, 1.2 - e0);
       view.target.set(K[0], K[1], K[2]); view.az = a0; view.el = e0; view.fit = K[6]; view.dist = Math.max(K[5], room(view, a0 + u.az, e0 + u.el, camera.aspect)); stage.look(view, dt);
-      if (place > 0) { const near = camera.near, h = Math.tan(camera.fov * RAD / 2), w = h * camera.aspect, c = crop(camera.aspect), f = RENDER.f, L = [-w, w, h, -h], G = [(c.u0 - RENDER.cx) / f, (c.u1 - RENDER.cx) / f, (RENDER.cy - c.v0) / f, (RENDER.cy - c.v1) / f].map((v, i) => near * lerp(L[i], v, place)); camera.position.lerp(there.pos, place); camera.quaternion.slerp(there.quat, place); camera.projectionMatrix.makePerspective(G[0], G[1], G[2], G[3], near, camera.far, camera.coordinateSystem); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); off = true; } else if (off) { off = false; camera.updateProjectionMatrix(); }
+      if (place > 0) { const near = camera.near, h = Math.tan(camera.fov * RAD / 2), w = h * camera.aspect, c = crop(camera.aspect), f = RENDER.f, L = [-w, w, h, -h], G = [(c.u0 - RENDER.cx) / f, (c.u1 - RENDER.cx) / f, (RENDER.cy - c.v0) / f, (RENDER.cy - c.v1) / f].map((v, i) => near * lerp(L[i], v, place)); camera.position.lerp(there.pos, place); camera.quaternion.slerp(there.quat, place); camera.projectionMatrix.makePerspective(G[0], G[1], G[2], G[3], near, camera.far, camera.coordinateSystem); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); off = true; } else if (film) { aim(camera, film.cut, film.k, film.u, ...stage.size); off = true; } else if (off) { off = false; camera.updateProjectionMatrix(); }
       people.count = place > 0.6 ? PEOPLE.length : NEAR; if (T + n !== shadowOf) { renderer.shadowMap.needsUpdate = true; shadowOf = T + n; } stage.render();
     },
     project(q) { V.set(...q).project(camera); const [w, h] = stage.size; return { x: (V.x + 1) * 0.5 * w, y: (1 - V.y) * 0.5 * h, z: V.z }; },
-    async warm() { const seen = []; scene.traverse((q) => { if (q.isMesh) { seen.push([q, q.visible]); q.visible = true; } }); await renderer.compileAsync(scene, camera); for (const [q, v] of seen) q.visible = v; },
+    async warm() { const seen = []; scene.traverse((q) => { if (q.isMesh) { seen.push([q, q.visible]); q.visible = true; } }); await stage.prepare(); for (const [q, v] of seen) q.visible = v; },
     TOTAL, dispose() { stage.dispose(); },
   };
   return api;

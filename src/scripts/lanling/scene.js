@@ -1,7 +1,7 @@
 // The station as a 3D scene. All parts stand still; how far the story has come is decided in the shaders: the outline runs from the cup to the roof, the shell
 // grows back from the outline, the halves meet, the glass rises, the lattice spreads from the two feet. The square mirrors everything once more, turned over.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, MaxEquation, Mesh, OneFactor, PlaneGeometry, Quaternion, ShaderMaterial, ShapeUtils, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { CUP, HALF } from './data.js';
 import { AHEAD, build, clamp, D, GAP, H, lerp, panes, RIM, soft, state } from './model.js';
 import { crop, pose, RENDER, SWING } from './views.js';
@@ -21,8 +21,8 @@ vec3 mirrored(vec3 c, vec3 p) { if (uFlip > 0.) return c; vec3 v = normalize(uEy
 
 const FILL = '(uAu * vec3(1., .74, .7))'; // the thin veil of gold inside an outline
 
-export function createLanling(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene, renderer, camera } = stage; renderer.shadowMap.enabled = false;
+export async function createLanling(canvas, quality) {
+  const stage = await openStage(canvas, quality), { scene, renderer, camera } = stage; renderer.shadowMap.enabled = false;
   const fit = stage.resize; stage.resize = (w, h) => { fit(w, h); camera.clearViewOffset(); camera.updateProjectionMatrix(); };
   const U = { uDepth: { value: 1 }, uGap: { value: 0 }, uShell: { value: 1 }, uBorn: { value: 1 }, uFill: { value: 0 }, uGlass: { value: 1 }, uLight: { value: 1 }, uLat: { value: 1 }, uSeam: { value: 1 }, uNight: { value: 1 }, uAu: { value: new Color(0xf2ab22) }, uSize: { value: new Vector2(1, 1) }, uPix: { value: 0.001 } };
   const eye = new Vector3(), under = new Vector3(), twice = []; // the eye, and the eye as the square sees it
@@ -175,7 +175,7 @@ void main() { vec3 P = put(aCup.xy, aA, aS.x), Q = put(aCup.zw, aB, aS.x); vec4 
       eye.copy(camera.position); under.copy(eye); under.z *= -1; for (const b of twice) b.visible = show && eye.z > 0; U.uPix.value = (2 / camera.projectionMatrix.elements[5]) / Math.max(1, h * ratio); stage.render();
     },
     project(q) { V.set(...q).project(camera); const [w, h] = stage.size; return { x: (V.x + 1) * 0.5 * w, y: (1 - V.y) * 0.5 * h, z: V.z }; },
-    async warm() { const seen = []; scene.traverse((q) => { if (q.isMesh) { seen.push([q, q.visible]); q.visible = true; } }); await renderer.compileAsync(scene, camera); for (const [q, v] of seen) q.visible = v; },
+    async warm() { const seen = []; scene.traverse((q) => { if (q.isMesh) { seen.push([q, q.visible]); q.visible = true; } }); await stage.prepare(); for (const [q, v] of seen) q.visible = v; },
     dispose() { stage.dispose(); },
   };
   return api;

@@ -11,7 +11,7 @@ export const COURSE = [ // curvature in 1e-6 per mm, 61 readings from 0 to 3.6 h
   [1353, 1412, 1512, 1636, 1765, 1889, 1999, 2112, 2204, 2295, 2374, 2470, 2587, 2699, 2786, 2867, 2902, 2945, 3014, 3100, 3203, 3304, 3374, 3454, 3517, 3593, 3672, 3739, 3794, 3858, 3917, 3982, 4051, 4112, 4165, 4212, 4250, 4291, 4336, 4370, 4403, 4439, 4477, 4497, 4510, 4540, 4586, 4644, 4716, 4749, 4773, 4805, 4821, 4844, 4893, 4920, 4956, 4989, 5002, 5014, 5036],
   [564, 639, 730, 832, 945, 1056, 1161, 1265, 1361, 1462, 1570, 1669, 1760, 1839, 1910, 1983, 2055, 2137, 2214, 2283, 2352, 2413, 2469, 2532, 2596, 2656, 2741, 2826, 2914, 2997, 3062, 3122, 3191, 3267, 3344, 3412, 3453, 3484, 3524, 3574, 3620, 3659, 3681, 3716, 3749, 3784, 3824, 3817, 3855, 3878, 3883, 3927, 3983, 4018, 4078, 4084, 4087, 4102, 4108, 4111, 4108],
 ];
-export const PARTS = { chamber: ['sensors', 'inside', 'tanks', 'boards', 'display', 'relay'], bending: ['maple', 'glass', 'webcam'], prediction: ['measured', 'predicted'] }; // what the labels name, numbered in this order on phones
+export const PARTS = { chamber: ['sensors', 'inside', 'tanks', 'boards', 'display', 'relay'], bending: ['maple', 'glass', 'webcam'], prediction: [] }; // what the labels name, numbered in this order on phones
 export const MEASURED = 101;
 export const MODELS = { catboost: 112, xgboost: 117, timoshenko: 123, linear: 129, ridge: 129, forest: 226, lasso: 228, tree: 471, mlp: 26, gaussian: null }; // predicted radius, mm; closest first, null = no usable value
 

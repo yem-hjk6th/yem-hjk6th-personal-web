@@ -9,7 +9,8 @@ const GHOST = { tint: 0xaeb9c2, body: 0.17, edge: 0.42, sheen: 0.35, wide: 0.012
 const DENSE = { R8: 0.06, F6: 0.2, F7: 0.2, E2: 0, E3: 0, E4: 0, D7: 0, D6: 0.35, D5: 0.12, D4: 0.18, D3a: 0.1, D3b: 0.1, D2: 0.2, D1: 0.12, D9: 0.6, D10: 0.6, D13: 0.2, D15: 0.05, D17: 0.6, D18: 0.03 }; // how much of its outline a layer fills; a full board: 1
 const AXIS = { R: 2, F: 2, E: 1, D: 1, G: 0, S: 0 }, SIGN = { R: 1, F: -1, E: 1, D: -1, G: -1, S: 1 }, RECT = { 2: [0, X, 0, C], 1: [0, X, 0, H], 0: [0, C, 0.27, 3.33] };
 
-export function createUnit({ sky, shadow = 2048 }) {
+/** made a few parts at a time (`yield`), see ../../slices.js */
+export function* createUnit({ sky, shadow = 2048 }) {
   const scene = new Scene(), root = new Group(), shared = common(), O = shared.uO.value; scene.add(root); scene.environment = sky; scene.environmentIntensity = 0.95;
   const key = new DirectionalLight(0xfff9f2, 3.3), rim = new DirectionalLight(0xf3efe8, 1.0), amb = new AmbientLight(0xfff4e6, 0.22); scene.add(key, key.target, rim, rim.target, amb); rim.position.set(-20, 34, 22);
   key.castShadow = true; key.shadow.mapSize.set(shadow, shadow); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
@@ -24,21 +25,22 @@ export function createUnit({ sky, shadow = 2048 }) {
   const items = {}, rows = {}; for (const p of parts) {
     const box = new Group(); root.add(box); const it = { p, box, solid: solid(p.fn, box), ghost: p.clear ? see(p.clear, box, GHOST, 6) : null, pane: p.glass ? see(p.glass, box, PANE, 5) : null, a: AXIS[p.arm], lo: 0, hi: 0 }; items[p.id] = it; if (p.arm !== 'S' && it.solid) (rows[p.arm] ??= []).push(it);
     if (it.solid) { const u = it.solid.material.userData.u; u.uAxis.value = it.a; u.uRect.value.set(...RECT[it.a]); it.solid.geometry.computeBoundingBox(); const q = it.solid.geometry.boundingBox; it.lo = q.min.getComponent(it.a); it.hi = q.max.getComponent(it.a); }
+    yield;
   }
-  const furniture = solid(room, root), body = see((g) => ring(g, 'plain'), root, { ...GHOST, edge: 0.55 }, 7);
+  const furniture = solid(room, root), body = see((g) => ring(g, 'plain'), root, { ...GHOST, edge: 0.55 }, 7); yield;
 
   // ---- the casting: the cage is the layer S1, the mold stands for S5
-  const pit = new Group(), piece = {}, glass = {}; root.add(pit); for (const k of PIECES) { const m = piece[k] = solid((g) => mold(g, k), pit); m.onBeforeShadow = () => m.modelViewMatrix.scale(V.set(1, 1, m.material.opacity)); } // the shadow of a side that leaves sinks as it fades
+  const pit = new Group(), piece = {}, glass = {}; root.add(pit); for (const k of PIECES) { const m = piece[k] = solid((g) => mold(g, k), pit); m.onBeforeShadow = () => m.modelViewMatrix.scale(V.set(1, 1, m.material.opacity)); yield; } // the shadow of a side that leaves sinks as it fades
   for (const [k, b] of Object.entries({ x1: [H, H + 0.1, -T - 0.1, C + T + 0.1, 0, X + 0.02], y0: [-0.1, H + 0.1, -T - 0.1, -T, 0, X + 0.02] })) glass[k] = see((g) => g.box(['plain', ...b]), pit, { tint: 0xaeb9c2, body: 0.1, edge: 0.5, sheen: 0.4, wide: 0.012, slope: 0.4 }, 8);
   const level = new Plane(new Vector3(0, 0, -1), 0), cast = solid((g) => ring(g, 'concrete', 'cored'), root, { clip: [level], side: DoubleSide }), cap = solid((g) => { for (const q of [[0, H, -T, 0], [0, H, C, C + T], [F0, F1, 0, C], [R0, R1, 0, C]]) g.face('plain', 2, 1, 0, ...q); }, pit); cap.castShadow = false; cast.material.shadowSide = DoubleSide;
   const front = new Mesh(cast.geometry, new MeshBasicMaterial({ colorWrite: false, side: DoubleSide })); front.renderOrder = -1; cast.add(front); // while the shell gives way to the unit of the house: only its nearest faces are drawn, not what lies behind them
   const plate = solid((g) => { g.box(['dark', -2.9, H + 0.62, -T - 0.72, C + T + 0.72, -0.17, -0.031]); g.box(['dark', -2.9, -0.021, -T - 0.72, C + T + 0.72, -0.031, 0]); }, pit); // beside the mold it is as high as its floor: there the unit stands up
-  // the shell can take on the exact measures of the unit in the model of the house: positions and places on the panels between both
+  yield; // the shell can take on the exact measures of the unit in the model of the house: positions and places on the panels between both
   const both = [RING, EXACT].map((q) => { const g = builder(); ring(g, 'concrete', 'cored', q); const n = g.geometry(); return ['position', 'aQ'].map((k) => n.attributes[k].array); }); let mixed = 0;
   const shape = (u) => { if (u === mixed) return; mixed = u; ['position', 'aQ'].forEach((k, j) => { const a = cast.geometry.attributes[k], [p, q] = [both[0][j], both[1][j]]; for (let i = 0; i < p.length; i++) a.array[i] = p[i] + (q[i] - p[i]) * u; a.needsUpdate = true; }); };
 
   // ---- hook, rope and slings
-  const rig = new Group(); root.add(rig); const rope = Array.from({ length: 4 }, () => solid((g) => g.rod('steel', [0, 0, 0], [0, 0, 1], 0.024), rig)), eye = rope.map(() => solid((g) => g.pipe('steel', [0, 0, -0.02], [0, 0, 0.12], 0.035, 10), rig));
+  yield; const rig = new Group(); root.add(rig); const rope = Array.from({ length: 4 }, () => solid((g) => g.rod('steel', [0, 0, 0], [0, 0, 1], 0.024), rig)), eye = rope.map(() => solid((g) => g.pipe('steel', [0, 0, -0.02], [0, 0, 0.12], 0.035, 10), rig));
   const block = solid((g) => { g.box(['dark', -0.13, 0.13, -0.2, 0.2, 0.12, 0.7]); g.lathe('steel', [0, 0, 0.5], 1, [[-0.23, 0], [-0.23, 0.17], [0.23, 0.17], [0.23, 0]], 16); g.lathe('steel', [0, 0, 0], 1, [[-0.05, 0.05], [-0.05, 0.12], [0.05, 0.12], [0.05, 0.05]], 14); for (const y of [-0.13, 0.13]) g.rod('steel', [0, y, 0.7], [0, y, 34], 0.03); }, rig);
   const Z = new Vector3(0, 0, 1), A = new Vector3(), B = new Vector3();
   function hang(c) {

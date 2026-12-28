@@ -1,6 +1,7 @@
 // Page side of the four-camera figure: loading, clock, film, reading strip, buttons, slider. The 3D part is loaded only when the figure comes near.
 import { createGhost } from '../printcell/ghost.js';
 import { below, clamp, loadPack } from '../printcell/pack.js';
+import { hush } from '../hush.js';
 
 const image = (url, signal) => fetch(url, { signal }).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }));
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -11,15 +12,16 @@ export function mountFourPairs(fig) {
   const box = $('.stage'), canvas = $('.stage > canvas'), play = $('[data-act="play"]'), slider = $('input[type="range"]'), rateBtn = $('[data-act="rate"]'), full = $('[data-act="full"]'), video = $('video'), band = $('.band canvas'), g = band.getContext('2d'), views = [...fig.querySelectorAll('[data-view]')], tags = [...fig.querySelectorAll('.tag')];
   const out = { w: $('[data-out="w"]'), goal: $('[data-out="goal"]'), v: $('[data-out="v"]'), by: $('[data-out="by"]'), clock: $('[data-out="clock"]'), cam: $('[data-out="cam"]') };
   // Until the visitor takes over, the figure plays in shots of about four seconds: [view, seconds, moment of the log]. The camera has arrived before the next corner, and in each shot the reading passes on twice. After the last one the picture cross-fades back to the first.
-  const RATES = [1, 2, 4, 8, 16], TOUR = [['head', 4.35, 200], ['top', 3.9, 217.4], ['head', 4.6, 233], ['top', 3.8, 251.4]];
+  const quiet = hush(!rm.matches), RATES = [1, 2, 4, 8, 16], TOUR = [['head', 4.35, 200], ['top', 3.9, 217.4], ['head', 4.6, 233], ['top', 3.8, 251.4]];
   let shot = 0, left = TOUR[0][1], picked = false, cut = false, hold = 0, rate = 4, playing = !rm.matches, t = 200, end = 0, wait = 0.4, renew = false, ghost = null, zones = [], gap = [], S4 = null, roll = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, filmT = -1, due = false, H = null;
 
   async function load() {
     try {
       const [{ createFour }, { createRoll }, { Texture }, model, cages, pairs, after, before] = await Promise.all([import('./scene.js'), import('./chart.js'), import('three'), loadPack(fig.dataset.model, signal), loadPack(fig.dataset.cages, signal), loadPack(`${base}pairs.bin`, signal), image(`${base}after.webp`, signal), image(`${base}before.webp`, signal)]);
       if (dead) return; const tex = (b) => { const p = new Texture(b); p.flipY = false; p.needsUpdate = true; return p; }, phone = matchMedia('(max-width: 40rem)').matches;
-      fetch(`${base}film.mp4`, { signal }).then((r) => r.blob()).then((b) => { film = URL.createObjectURL(b); video.addEventListener('error', () => { video.src = `${base}film.mp4`; video.load(); }, { once: true, signal }); video.src = film; video.load(); }).catch(() => {}); // as one block, so that any moment can be reached at once; a browser that refuses the block gets the file itself
-      S4 = createFour({ canvas, model, cages, pairs, after: tex(after), before: tex(before), video, quality: { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 } }); H = S4.H; if (words.target) out.goal.textContent = words.target.replace('%', H.target.toFixed(1)); // before size(): the camera numbers keep clear of the readouts
+      S4 = await createFour({ canvas, model, cages, pairs, after: tex(after), before: tex(before), video, quality: { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 } }); if (dead) return S4.dispose(); H = S4.H; if (words.target) out.goal.textContent = words.target.replace('%', H.target.toFixed(1)); // before size(): the camera numbers keep clear of the readouts
+      const direct = () => { if (dead) return; video.src = `${base}film.mp4`; video.load(); }; // as one block, so that any moment can be reached at once; a browser that refuses the block, or a download that broke off, gets the file itself
+      fetch(`${base}film.mp4`, { signal }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => { film = URL.createObjectURL(b); video.addEventListener('error', direct, { once: true, signal }); video.src = film; video.load(); }).catch(direct);
       slider.min = H.t0; slider.max = H.tEnd; roll = createRoll($('.chart canvas'), { D: S4.D, H, words }); if (rm.matches) t = calm(150);
       size(); await S4.warm(); if (dead) { S4.dispose(); return; } ghost = createGhost(canvas); S4.set(t); S4.frame(0, { still: true }); w = lastWidth(); v = S4.S.v; // the camera stands where it follows the nozzle, so the picture does not move while it takes the place of the still
       fig.classList.add('is-live'); label(); state(true); watch(); kick();
@@ -43,7 +45,7 @@ export function mountFourPairs(fig) {
   // the lower band of the film: the fresh bead as the reading camera sees it, with the measured edges
   function drawBand() {
     if (!S4 || !band.width || video.readyState < 2) return; const { band: B, w: fw, h: fh, step, t0 } = F(), W = band.width, k = W / fw, bh = fh - fw; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(video, 0, fw, fw, bh, 0, 0, W, bh * k); fig.classList.add('has-film');
-    const D = S4.D, i = clamp(Math.round((filmT - H.t0) * H.hz), 0, D.v[0].length - 1), n = Math.round((filmT - t0) / step), q = H.bands[Math.max(0, below(H.bands.map((b) => b[0]), n))], ux = q[2], uy = q[3]; if (D.mode[0][i] !== 1) return;
+    const D = S4.D, i = clamp(Math.round((filmT - H.t0) * H.hz), 0, D.v[0].length - 1), n = Math.round((filmT - t0) / step), q = H.bands[Math.max(0, below(H.bands.map((b) => b[0]), n))], ux = q[2], uy = q[3]; out.cam.textContent = words.recorded.replace('%', q[1]); /* the camera of this frame */ if (D.mode[0][i] !== 1) return;
     const L = S4.line, s = below(L.t, filmT), x0 = L.x[s], y0 = L.y[s], P = [[], []]; g.setTransform(k, 0, 0, k, 0, 0); g.lineJoin = 'round';
     const at = (d, side, r) => { const p = S4.along(s - d), x = p[0] + p[2] * side * r - x0, y = p[1] + p[3] * side * r - y0; return [(x * ux + y * uy + B.x) * B.px, bh / 2 - (y * ux - x * uy) * B.px]; };
     for (let j = 0; j < 13; j++) { const r = D.rows[j][i] / 2; if (!(r > 0)) continue; P[0].push(at(12.5 + j, -1, r)); P[1].push(at(12.5 + j, 1, r)); }
@@ -58,7 +60,7 @@ export function mountFourPairs(fig) {
     const { S } = S4; shown += 1; if (!now && shown < 8) return; shown = 0;
     const reading = S.mode === 1 && S.w > 0; out.w.textContent = w > 0 ? `${w.toFixed(2)} mm` : '–'; out.w.classList.toggle('is-old', !reading); // at the corners the last reading stays, in gray
     out.v.textContent = `${v.toFixed(1)} mm/s`; out.by.textContent = !S.mode ? words.preset : reading ? words.camera.replace('%', S.lead) : words.held; out.by.classList.toggle('is-cam', reading); out.by.classList.toggle('is-old', !!S.mode && !reading);
-    out.clock.textContent = `${clock(t - H.t0)} / ${clock(H.tEnd - H.t0)}`; if (S.lead) out.cam.textContent = words.recorded.replace('%', S.lead); tags.forEach((e, k) => { e.classList.toggle('is-cam', S.lead === k + 1 && reading); e.classList.toggle('is-held', S.lead === k + 1 && S.mode === 2); });
+    out.clock.textContent = `${clock(t - H.t0)} / ${clock(H.tEnd - H.t0)}`; tags.forEach((e, k) => { e.classList.toggle('is-cam', S.lead === k + 1 && reading); e.classList.toggle('is-held', S.lead === k + 1 && S.mode === 2); });
     slider.value = t; slider.setAttribute('aria-valuetext', [out.clock.textContent, `${words.by} ${out.by.textContent}`, reading && `${words.width} ${out.w.textContent}`, `${words.speed} ${out.v.textContent}`].filter(Boolean).join(', '));
   }
   const label = () => { play.textContent = playing ? words.pause : words.play; rateBtn.textContent = `${rate}×`; views.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === (S4?.view ?? 'head')))); fig.dataset.now = S4?.view ?? 'head'; };
@@ -73,13 +75,13 @@ export function mountFourPairs(fig) {
     raf = 0; if (!vis || dead || !ghost) { last = 0; return; } // the ghost is the last thing made
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; if (last && now - last > 30) slow += 1; else slow = Math.max(0, slow - 0.5); last = now;
     if (playing) advance(dt); guide(dt); S4.set(t); const { S } = S4, k = 1 - Math.exp(-dt * 6); if (S.w > 0) w = w ? w + (S.w - w) * k : S.w; v += (S.v - v) * k; if (!playing) { w = S.w > 0 ? S.w : lastWidth(); v = S.v; }
-    if (!(playing && hold > 0)) ghost.step(dt); S4.frame(dt, { drift: rm.matches ? 0 : 1, still: rm.matches && !playing }); tags.forEach((e, i) => number(e, i, dt)); roll.draw(t);
+    if (!(playing && hold > 0)) ghost.step(dt); S4.frame(dt, { drift: rm.matches ? 0 : 1, still: rm.matches && !playing, run: playing }); tags.forEach((e, i) => number(e, i, dt)); roll.draw(t);
     if (cut) { cut = false; ghost.take(); ghost.fade(0.6); hold = 0.8; t = TOUR[shot][2]; end = 0; // the last picture stands until the film has found the new moment, a third of a second
       S4.set(t); S4.setView(TOUR[shot][0], 0.001); S4.frame(0.016, { still: true }); w = lastWidth(); v = S4.S.v; label(); state(true); sync(true); }
     else if (renew) { renew = false; end = 0; ghost.take(); ghost.fade(1); t = H.t0; w = 0; sync(true); }
     sync(false); state(false); if (due && video.readyState > 1 && !video.seeking) { due = false; drawBand(); }
     if (slow > 40) { slow = 0; S4.stage.calmer(); }
-    if (playing || S4.busy || S4.stage.blending || !rm.matches) kick();
+    if (quiet.more(dt, playing || S4.busy || S4.stage.blending)) next(); else last = 0;
   }
   // the number of a camera stands on its lens; under a button or a picture it moves aside, and it goes when there is no room near
   function number(e, i, dt) {
@@ -89,7 +91,7 @@ export function mountFourPairs(fig) {
     const far = Math.hypot(to[0] - x, to[1] - y) > 48 || under(to, 0) || under(now, 5) || now[0] < 13 || now[1] < 13 || now[0] > W - 13 || now[1] > HH - 13, k = rm.matches ? 1 : 1 - Math.exp(-dt * 10);
     o[0] += (to[0] - x - o[0]) * k; o[1] += (to[1] - y - o[1]) * k; o[2] += ((far ? 0 : 1) - o[2]) * Math.min(1, k * (far ? 2 : 1)); e.style.opacity = o[2] < 0.02 ? 0 : o[2].toFixed(2); e.style.transform = `translate(${(x + o[0]).toFixed(1)}px,${(y + o[1]).toFixed(1)}px) translate(-50%,-50%)`;
   }
-  const kick = () => { if (!raf && vis && !dead && ghost) raf = requestAnimationFrame(frame); };
+  const next = () => { if (!raf && vis && !dead && ghost) raf = requestAnimationFrame(frame); }, kick = () => { quiet.wake(); next(); };
   function size() { if (!S4) return; const b = box.getBoundingClientRect(); S4.stage.resize(b.width, b.height); roll.resize(); roll.draw(t); zones = [...fig.querySelectorAll('.views, .full, .band, .read')].map((e) => { const r = e.getBoundingClientRect(); return [r.left - b.left - 16, r.top - b.top - 16, r.right - b.left + 16, r.bottom - b.top + 16]; }); const q = band.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); if (q.width) { band.width = Math.round(q.width * d); band.height = Math.round(q.height * d); drawBand(); } }
 
   // ---- controls

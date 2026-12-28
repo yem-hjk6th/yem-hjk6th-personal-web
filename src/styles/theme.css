@@ -29,11 +29,18 @@
   --todo-bg: #F2C14E;
   --todo-ink: #3D2E00;           /* 7.87:1 on --todo-bg */
   --font: 'Archivo Variable', system-ui, sans-serif;
+  /* Three styles of one typeface, only the size differs inside each. Hero: the large words of the home page. Heading: titles of pages,
+   * chapters, sections and projects, the name in the bar. Text: everything else. */
+  --w-hero: 125;
+  --w-head: 112;
+  --w-text: 100;
   color-scheme: dark;
 }
 
 html { background: var(--bg); }
-body { background: var(--bg); color: var(--ink); font: 400 1.0625rem/1.6 var(--font); }
+body { background: var(--bg); color: var(--ink); font: 400 1.0625rem/1.6 var(--font); font-variation-settings: 'wdth' var(--w-text); }
+h1, h2, h3 { font-weight: 700; font-variation-settings: 'wdth' var(--w-head); text-wrap: balance; } /* no single word alone in a second line */
+b, strong { font-weight: 700; } /* not "bolder": inside a button that would be 900 */
 
 a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .18em; }
 a:hover { color: var(--gold); text-decoration-thickness: 3px; }
@@ -54,9 +61,13 @@ a:active { color: var(--gold); }
   :where(input[type='range'])::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--slide, var(--ink)); }
 }
 
+/* The browser took the graphics context of a live figure away (scripts/printcell/stage.js): its still picture stands in until the context is back. */
+figure.is-lost :is(.stage, .pic, .scene) > canvas { opacity: 0 !important; transition: none !important; }
+figure.is-lost .poster { opacity: 1 !important; transition: none !important; }
+
 /* Words that stand on the picture of a live figure: a dark, soft plate in the page's black, without an edge. */
 .plate { background: rgb(0 0 0 / .56); box-shadow: 0 0 20px 10px rgb(0 0 0 / .56); border-radius: 3px; }
 
-.todo { display: inline-block; border: 1px dashed var(--todo-ink); background: var(--todo-bg); color: var(--todo-ink); padding: .05rem .5rem; border-radius: 4px; font-size: .875rem; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
-.draft-label { display: inline-block; background: var(--todo-bg); color: var(--todo-ink); font-size: .8125rem; font-weight: 650; padding: .05rem .55rem; border-radius: 999px; vertical-align: middle; font-variation-settings: 'wdth' 90; }
+.todo { display: inline-block; border: 1px dashed var(--todo-ink); background: var(--todo-bg); color: var(--todo-ink); padding: .05rem .5rem; border-radius: 4px; font-size: .875rem; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
+.draft-label { display: inline-block; background: var(--todo-bg); color: var(--todo-ink); font-size: .8125rem; font-weight: 600; padding: .05rem .55rem; border-radius: 999px; vertical-align: middle; font-variation-settings: 'wdth' var(--w-text); }
 .wrap { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); }

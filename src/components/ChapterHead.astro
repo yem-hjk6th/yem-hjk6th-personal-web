@@ -1,0 +1,19 @@
+---
+// The larger heading of a chapter on a project page (`chapter:` at a section in projects.yaml): the first one stands above the lead figure.
+interface Props { id: string; heading: string; label?: string; text?: string }
+const { id, heading, label, text } = Astro.props;
+---
+<header class="chapter" id={id}>
+  {label && <p class="label">{label}</p>}
+  <h2>{heading}</h2>
+  {text && <p>{text}</p>}
+</header>
+
+<style>
+  .chapter { scroll-margin-top: 1.5rem; display: grid; gap: .5rem; }
+  .chapter p { margin: 0; max-width: 66ch; }
+  .chapter .label { color: var(--muted); font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  h2 { margin: 0; font-size: clamp(1.4rem, 1.1rem + 1.6vw, 1.625rem); line-height: 1.2; font-weight: 700; font-variation-settings: 'wdth' var(--w-head); text-wrap: balance; }
+  :global(.lead) > .chapter { margin-bottom: 1.1rem; }
+  :global(.content) > .chapter { margin-top: 1.25rem; padding-top: 2rem; border-top: 1px solid var(--rule); }
+</style>

@@ -22,7 +22,7 @@ export function mountHeatBox(fig) {
   function size() { if (!S) return; const b = box.getBoundingClientRect(); if (!b.width) return; S.stage.resize(b.width, b.height); S.stage.camera.clearViewOffset(); tall = b.width < 1.2 * b.height; for (const k in S.views) { const v = S.views[k]; v.fit = tall ? v.tall : 1.6; } }
   async function load() {
     try {
-      const { createBox } = await import('./scene.js'); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches; S = createBox(canvas, { dpr: phone ? 1.75 : 2, shadow: 2048 }); size(); await S.warm(); if (dead) return S.dispose();
+      const { createBox } = await import('./scene.js'); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches; S = await createBox(canvas, { dpr: phone ? 1.75 : 2, shadow: 2048 }); if (dead) return S.dispose(); size(); await S.warm(); if (dead) return S.dispose();
       jump = true; tick(0); fig.classList.add('is-live'); mark(); wake();
       fig.heatBox = { S, go(v) { tour = false; go(v); }, pause() { tour = run = false; mark(); }, get view() { return S.view; }, get run() { return run; }, get shown() { return shown; }, at(v, t = 0) { frozen = true; cancelAnimationFrame(raf); raf = 0; tour = run = false; S.setView(v, 0.001); mark(); jump = true; tick(t); jump = true; tick(0); }, advance(s, hz = 30) { frozen = true; cancelAnimationFrame(raf); raf = 0; run = true; for (let t = 0; t < s; t += 1 / hz) tick(1 / hz); }, thaw() { frozen = false; run = true; wake(); } }; // for the tests
     } catch (e) { if (!dead) { console.warn('heat box:', e); fig.classList.add('is-off'); } }

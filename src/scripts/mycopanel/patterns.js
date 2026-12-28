@@ -16,11 +16,11 @@ export const PATTERNS = [ // rail: strand width on the sheet, mm
   { key: 'hilbert', rail: 3, path: () => { const s = 5.75, p = Array.from({ length: 256 }, (_, k) => { const [x, y] = hilbert(16, k); return [(x - 7.5) * s, (y - 7.5) * s]; }); return rounded([[p[0][0] - 1.6, p[0][1]], ...p, [p[255][0] + 1.6, p[255][1]]], 1.3); } },
 ];
 
-/** distance to the centre line on a grid of n x n cells over the square (mm) */
-export function distances(path, n, side = SQUARE, reach = 9) {
+/** distance to the centre line on a grid of n x n cells over the square (mm); made in slices (../slices.js) */
+export function* distances(path, n, side = SQUARE, reach = 9) {
   const d = new Float32Array(n * n).fill(reach), c = side / n;
   for (let k = 0; k < path.length - 1; k++) {
-    const [ax, ay] = path[k], [bx, by] = path[k + 1], vx = bx - ax, vy = by - ay, l = vx * vx + vy * vy || 1e-9, i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach + side / 2) / c)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + reach + side / 2) / c)), j0 = Math.max(0, Math.floor((Math.min(ay, by) - reach + side / 2) / c)), j1 = Math.min(n - 1, Math.ceil((Math.max(ay, by) + reach + side / 2) / c));
+    if (!(k % 8)) yield; const [ax, ay] = path[k], [bx, by] = path[k + 1], vx = bx - ax, vy = by - ay, l = vx * vx + vy * vy || 1e-9, i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach + side / 2) / c)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + reach + side / 2) / c)), j0 = Math.max(0, Math.floor((Math.min(ay, by) - reach + side / 2) / c)), j1 = Math.min(n - 1, Math.ceil((Math.max(ay, by) + reach + side / 2) / c));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (i + 0.5) * c - side / 2 - ax, y = (j + 0.5) * c - side / 2 - ay, t = Math.max(0, Math.min(1, (x * vx + y * vy) / l)), e = Math.hypot(x - vx * t, y - vy * t); if (e < d[j * n + i]) d[j * n + i] = e; }
   }
   return d;

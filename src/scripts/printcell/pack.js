@@ -9,6 +9,9 @@ export async function loadPack(url, signal) {
   return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), buf: b, at: 4 + n };
 }
 
+/** A short break between two pieces of a figure's start: the page answers in between. */
+export const rest = () => new Promise((r) => { setTimeout(r); });
+
 // Arrays are int16 differences, stored column by column: -> { name: [Float32Array per column] }
 export function readArrays({ head, buf, at }) {
   const out = {};

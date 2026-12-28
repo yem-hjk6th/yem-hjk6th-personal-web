@@ -1,0 +1,136 @@
+---
+// A print bed as a landscape: 31 touches with a sheet of paper under the nozzle, the surface through them, and one print program in two versions,
+// flat and following the bed (`uneven_bed:` in projects.yaml). The still picture is the first live picture. Code and data: ../scripts/unevenbed/.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+import { COURSE, GAPS, LENGTH, PATH, STEPS, TIMES, TOUCH } from '../scripts/unevenbed/course.js';
+interface Props {
+  data: { label: string; caption: string; legend?: string; words: Record<string, string> & { steps: Record<string, { tab: string; name: string; text: string }> } };
+  poster: ImageMetadata;
+  narrow: ImageMetadata;
+}
+const { data, poster, narrow } = Astro.props, whole = (t = '') => t.replace(/(\d) (mm|m)\b/g, '$1\u00a0$2'), W: Props['data']['words'] = JSON.parse(whole(JSON.stringify(data.words))); // a number keeps its unit on the same line
+const y = (g: number) => (100 * (GAPS.high - g)) / (GAPS.high - GAPS.low), G = GAPS as any;
+const curve = (k: string) => 'M' + PATH.map((p: any, i: number) => [i, p]).filter(([i]: any) => i % 3 === 0 || i === PATH.length - 1).map(([i, p]: any) => `${((1000 * p.s) / LENGTH).toFixed(1)} ${y(G[k].all[i]).toFixed(2)}`).join('L');
+const range = (k: string) => `${G[k].min.toFixed(2)} to ${G[k].max.toFixed(2)}\u00a0mm`;
+---
+<figure class="bed-fig" data-uneven-bed data-now="bed" data-words={JSON.stringify(W)}>
+  <div class="frame">
+    <div class="views" data-keys role="group" aria-label={W.views}>
+      {STEPS.map((id: string, i: number) => <button type="button" data-view={id} aria-pressed={i ? 'false' : 'true'}>{W.steps[id].tab}</button>)}
+    </div>
+    <div class="stage" role="group" aria-label={data.label} data-needs-ready>
+      <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 43.4rem), (min-width: 64rem) and (max-width: 66.05rem)" />
+      <canvas aria-hidden="true"></canvas>
+      {[0, 1, 2, 3, 4, 5].map((i) => <span class:list={["tag", { edge: i > 2 }]} aria-hidden="true"></span>)}
+    </div>
+    <div class="facts"><p class="name" data-out="name">{W.steps.bed.name}</p><p class="what" data-out="what">{W.enlarged.replace('%', String(TIMES))}</p></div>
+    <div class="time">
+      <button type="button" class="play" data-keys data-act="play">{W.pause}</button>
+      <div class="panels" data-keys>
+        <label data-panel="bed"><span>{W.times}</span><input type="range" data-act="times" min="1" max="200" step="1" value={TIMES} /></label>
+        <label data-panel="touch"><span>{W.touches}</span><input type="range" data-act="touch" min="0" max={TOUCH.length} step="1" value="0" /></label>
+        <div data-panel="path">
+          <div class="chart">
+            <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+              {[1.1, 1.2, 1.3, 1.4].map((g) => <line class="grid" x1="0" x2="1000" y1={y(g)} y2={y(g)} />)}
+              <path class="flat" d={curve('flat')} /><path class="bent" d={curve('bed')} />
+            </svg>
+            {[1.1, 1.4].map((g) => <span class="tick" aria-hidden="true" style={`top:${y(g)}%`}>{g.toFixed(1)}&nbsp;mm</span>)}
+            <i class="now" aria-hidden="true"></i><i class="dot flat" aria-hidden="true"></i><i class="dot bent" aria-hidden="true"></i>
+            <input type="range" data-act="path" min="0" max={Math.round(LENGTH)} step="4" value="0" aria-label={W.place} />
+          </div>
+          <p class="key"><span class="axis">{W.axis}</span><span class="flat"><b>{W.steps.flat.tab}</b> {range('flat')}</span><span class="bent"><b>{W.steps.follow.tab}</b> {range('bed')}</span></p>
+        </div>
+      </div>
+    </div>
+    <p class="note" data-out="note">{W.steps.bed.text.replace('%', String(TIMES))}</p>
+  </div>
+  <figcaption><FigureText caption={whole(data.caption)} legend={whole(data.legend)} /></figcaption>
+  <ol class="all">{STEPS.slice(1).map((id: string) => <li>{W.steps[id].text}</li>)}</ol>{/* the story in words, for pages without JavaScript or WebGL */}
+  <noscript><style is:inline>.bed-fig :is(.views, .play, .now, .dot, .panels > label) { display: none !important; } .bed-fig .panels, .bed-fig .panels > div { visibility: visible !important; opacity: 1 !important; } .bed-fig .all { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountUnevenBed } from '../scripts/unevenbed/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-uneven-bed]')].map(mountUnevenBed);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .bed-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .frame { position: relative; }
+  .stage { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .6s; }
+  .stage canvas:active { cursor: grabbing; }
+  .is-ready .stage canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
+  .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 auto auto 0; width: 62%; height: 40%; pointer-events: none; background: radial-gradient(100% 100% at 0 0, rgb(0 0 0 / .8), rgb(0 0 0 / .45) 45%, transparent 78%); }
+  .tag { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; padding: .05rem .2rem; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000, 0 0 16px #000; color: var(--blue); font-size: 1rem; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; will-change: transform; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); transition: background-color .25s, border-color .25s, color .25s; }
+  button:hover { border-color: var(--ink); }
+  .views { position: absolute; z-index: 3; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
+  .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
+  .facts { position: absolute; z-index: 2; left: 1.1rem; top: 4.3rem; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+  .facts p { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' var(--w-text); }
+  .time { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.2rem; align-items: center; margin-top: .9rem; }
+  .play { min-width: 5rem; background: transparent; }
+  .panels { display: grid; min-width: 0; align-items: center; }
+  .panels > * { visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
+  .panels > * { grid-area: 1 / 1; min-width: 0; }
+  [data-now='bed'] [data-panel='bed'], [data-now='touch'] [data-panel='touch'], :is([data-now='flat'], [data-now='follow']) [data-panel='path'] { visibility: inherit; opacity: 1; }
+  label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: center; color: var(--muted); font-size: .9375rem; }
+  input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
+
+  .chart { position: relative; height: 62px; margin: 4px 4px 0 3.6rem; --u: 0; --a: 50; --b: 50; }
+  .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .chart path { fill: none; stroke: #7e8188; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; transition: stroke .35s, stroke-width .35s; }
+  .grid { stroke: rgb(255 255 255 / .13); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  [data-now='flat'] path.flat, [data-now='follow'] path.bent { stroke: var(--gold); stroke-width: 2.6; }
+  .tick { position: absolute; right: 100%; transform: translateY(-50%); padding: 0 .55rem 0 0; color: var(--muted); font-size: .8125rem; line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .now { position: absolute; top: -4px; bottom: -4px; left: calc(var(--u) * 1%); width: 1px; background: rgb(255 255 255 / .5); pointer-events: none; }
+  .dot { position: absolute; left: calc(var(--u) * 1%); bottom: calc(var(--a) * 1%); width: 7px; height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: #9a9da4; pointer-events: none; transition: background-color .35s, scale .35s; }
+  .dot.bent { bottom: calc(var(--b) * 1%); }
+  [data-now='flat'] .dot.flat, [data-now='follow'] .dot.bent { background: var(--gold); scale: 1.6; }
+  .chart input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: ew-resize; }
+  .chart:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 4px; }
+  .key { margin: .5rem 0 0 3.6rem; display: flex; flex-wrap: wrap; gap: .1rem 1.6rem; color: var(--muted); font-size: .9375rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  .key .axis { color: var(--ink); }
+  .key b { font-weight: 600; }
+  .key span { transition: color .35s; }
+  [data-now='flat'] .key .flat, [data-now='follow'] .key .bent { color: var(--gold); }
+  .note { margin: .7rem 0 0; max-width: 66ch; text-wrap: pretty; }
+  .views, .play, .panels { transition: opacity .4s; opacity: 0; visibility: hidden; }
+  .is-ready :is(.views, .play, .panels) { opacity: 1; visibility: visible; }
+  .is-off :is(.views, .play, .tag, .now, .dot, label) { display: none; }
+  .is-off :is(.panels, .panels > div) { visibility: visible; opacity: 1; }
+  .all { display: none; margin: .8rem 0 0; padding-left: 1.3rem; max-width: 66ch; color: var(--muted); font-size: .9375rem; list-style: decimal; }
+  .is-off .all { display: block; }
+  figcaption { margin-top: .4rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
+
+  @container (max-width: 47rem) { /* the words below the picture */
+    .frame { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: .55rem; }
+    .time { display: contents; }
+    .views, .stage, .facts, .play, .panels, .note { grid-column: 1; }
+    .views { position: static; grid-row: 1; gap: .3rem; }
+    .views button { flex: 1 1 auto; padding: 0 .4rem; font-size: .875rem; }
+    .stage { grid-row: 2; }
+    .stage::before { content: none; }
+    .facts { grid-row: 3; position: static; min-height: 3rem; padding-right: 5.4rem; }
+    .facts .name { font-size: 1.0625rem; }
+    .play { grid-row: 3; justify-self: end; align-self: start; padding: 0 .75rem; font-size: .875rem; min-width: 4.6rem; }
+    .note { grid-row: 4; margin-top: 0; font-size: .9375rem; }
+    .panels { grid-row: 5; align-items: start; }
+  }
+  @container (max-width: 40rem) { .stage { aspect-ratio: 1; } }
+  @container (max-width: 30rem) { .tag { font-size: .9375rem; } .views { display: grid; grid-template-columns: 1fr 1fr; } .chart { margin-left: 3.2rem; } .key { flex-direction: column; margin-left: 3.2rem; } }
+  @container (max-width: 22rem) { .facts .name { font-size: 1rem; } }
+  @media (min-width: 64rem) { .bed-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
+</style>

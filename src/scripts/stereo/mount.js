@@ -22,7 +22,7 @@ export function mountStereoPrint(fig) {
   // ---- where everything is at the moment x
   function moment() {
     const n = D.h.steps, s = view === 'print' ? x * steps() : steps(), i = Math.min(steps(), Math.floor(s + 1e-6)), i1 = Math.min(steps(), i + 1), u = clamp(s - i), mix = (a, b) => a.map((v, c) => lerp(v, b[c], u)), f = D.front[i], shot = view === 'shot', robot = view === 'robot';
-    return { mode: view, tip: mix(D.tip(n[i]), D.tip(n[i1])), row: Math.round(lerp(D.row[n[i]], D.row[n[i1]], u)), j: robot ? D.count : lerp(n[i], n[i1], u), plane: shot ? lerp(NEAR, FAR, smooth(clamp((x - 0.04) / 0.9))) : FAR, spot: f && !shot ? mix(f, D.front[i1]) : null, fresh: view === 'print' ? clamp((1 - x) * 12) * 0.85 : 0, alone: robot ? 1 - smooth(x) : 0, top: small && !shot ? 118 : 196 };
+    return { mode: view, tip: mix(D.tip(n[i]), D.tip(n[i1])), row: D.row[n[u < 0.5 ? i : i1]] /* the path ends at the nozzle: the trip round the vase between two pictures is skipped */, j: robot ? D.count : lerp(n[i], n[i1], u), plane: shot ? lerp(NEAR, FAR, smooth(clamp((x - 0.04) / 0.9))) : FAR, spot: f && !shot ? mix(f, D.front[i1]) : null, fresh: view === 'print' ? clamp((1 - x) * 12) * 0.85 : 0, alone: robot ? 1 - smooth(x) : 0, top: small && !shot ? 118 : 196 };
   }
   function settle(dt) { // points come and go in about a third of a second; none is shown before its picture was taken
     const m = moment(), k = (r) => 1 - Math.exp(-dt * r); if (dt === Infinity || rm.matches) { J = G = m.j; sight = m.spot ? 1 : 0; snap = true; } else { J = J > m.j + 0.5 ? lerp(J, m.j, k(11)) : m.j; G = Math.min(J, J - G < 0.05 ? J : lerp(G, J, k(4))); sight += clamp((m.spot ? 1 : 0) - sight, -dt / 0.3, dt / 0.3); } if (m.spot) spot = m.spot;
@@ -66,7 +66,7 @@ export function mountStereoPrint(fig) {
   }
 
   const live = run(fig, {
-    make: async (phone, signal) => { const [{ createStereoScene }, { loadPrint }, { Vector3 }] = await Promise.all([import('./scene.js'), import('./data.js'), import('three')]); D = await loadPrint(fig.dataset.file, signal); const s = createStereoScene(canvas, D, { dpr: phone ? 1.75 : 2, near: NEAR, far: FAR }); s.aim = new Vector3(); return s; },
+    make: async (phone, signal) => { const [{ createStereoScene }, { loadPrint }, { Vector3 }] = await Promise.all([import('./scene.js'), import('./data.js'), import('three')]); D = await loadPrint(fig.dataset.file, signal); const s = await createStereoScene(canvas, D, { dpr: phone ? 1.75 : 2, near: NEAR, far: FAR }); s.aim = new Vector3(); return s; },
     ready(s) {
       S = s; const n = D.h.steps, foot = [0, 1, 2, 3].flatMap((i) => [[28 * Math.cos(i * 1.571), 28 * Math.sin(i * 1.571), 0]]), tips = (list) => [...foot, ...list.flatMap((i) => { const p = D.tip(n[i]); return [...S.corners(p).map((q) => [...q, 1]), [p[0], p[1], p[2] + 90]]; })]; group = { print: tips([0, 20, 40, 60, steps()]), shot: tips([steps()]) }; // what must be seen: foot of the print, hot end and camera
       S.resize(...S.stage.size); x = 1; wait = FIRST; label(); settle(Infinity); say(); draw(0); // the finished print first, then how it came about

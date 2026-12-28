@@ -1,5 +1,6 @@
 // The clay bead of the whole column as one long tube, drawn up to the nozzle. A free loop leaves the nozzle at the program's height
 // and sinks to its rest position over the next SINK mm of path (rest positions: computed ahead, column.bin). Units: mm, z up, axis at 0.
+// Functions with a star take long: they are run in slices (../slices.js), and the page stays free.
 import { BufferAttribute, BufferGeometry, Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, RedFormat, RepeatWrapping, RGFormat } from 'three';
 import { below, clamp, lerp, readArrays, smooth } from '../printcell/pack.js';
 
@@ -12,8 +13,9 @@ export function readColumn(pack) {
   const A = readArrays(pack), H = pack.head, [px, py] = A.p, [dx, dy, dz] = A.d, q = A.q[0], count = Array.from(A.n[0], Math.round), N = px.length, L = count.length, start = new Uint32Array(L + 1), s = new Float32Array(N), z = new Float32Array(N), lay = new Float32Array(N), free = new Float32Array(N);
   for (let n = 0; n < L; n++) start[n + 1] = start[n] + count[n];
   for (let n = 0, i = 0; n < L; n++) for (; i < start[n + 1]; i++) { free[i] = clamp(q[i]); z[i] = (n + 1) * H.height; lay[i] = z[i] - lerp(H.height / 2 + PRESS, H.r, free[i]); s[i] = i ? s[i - 1] + Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1]) : 0; }
+  const lift = new Float32Array(L); for (let n = 1; n < L; n++) { const i = start[n], d = s[i] - s[i - 1]; lift[n] = lift[n - 1] + Math.hypot(d, z[i] - z[i - 1]) - d; } // s is the length seen from above; the nozzle climbs on its way to the next layer, and lift[n] is what that adds up to layer n
   const layerOf = (i) => below(start, i), ends = Float32Array.from({ length: L }, (_, n) => s[start[n + 1] - 1]), begins = Float32Array.from({ length: L }, (_, n) => s[start[n]]);
-  return { N, L, px, py, dx, dy, dz, free, z, lay, s, start, begins, ends, length: s[N - 1], R: H.r, height: H.height, layerOf };
+  return { N, L, px, py, dx, dy, dz, free, z, lay, s, start, begins, ends, lift, length: s[N - 1], R: H.r, height: H.height, layerOf };
 }
 
 /** nozzle on the program path at length v -> [x, y, z, node before, share] */
@@ -29,10 +31,10 @@ export function grain() { // tileable noise, drawn out along the bead, with a fe
 }
 
 /** tiling noise in 3D: red = three octaves (8 cells per tile), green = one octave (16 cells per tile); mipmaps take out what is finer than a pixel */
-export function noise3() {
+export function* noise3() {
   const N = 64, d = new Uint8Array(N * N * N * 2); let k = 3; const rnd = () => { k = (Math.imul(k, 1664525) + 1013904223) >>> 0; return k / 4294967296; };
   const add = (out, cells, w) => { const g = Float32Array.from({ length: cells ** 3 }, rnd), step = N / cells, L = Array.from({ length: N }, (_, i) => { const a = Math.floor(i / step); return [a, (a + 1) % cells, smooth(i / step - a)]; }); let q = 0; for (let z = 0; z < N; z++) { const [z0, z1, fz] = L[z]; for (let y = 0; y < N; y++) { const [y0, y1, fy] = L[y], a = (z0 * cells + y0) * cells, b = (z0 * cells + y1) * cells, c = (z1 * cells + y0) * cells, e = (z1 * cells + y1) * cells; for (let x = 0; x < N; x++, q++) { const [x0, x1, fx] = L[x], p = g[a + x0] + (g[a + x1] - g[a + x0]) * fx, r = g[b + x0] + (g[b + x1] - g[b + x0]) * fx, s = g[c + x0] + (g[c + x1] - g[c + x0]) * fx, t = g[e + x0] + (g[e + x1] - g[e + x0]) * fx, m = p + (r - p) * fy; out[q] += w * (m + (s + (t - s) * fy - m) * fz); } } } return out; };
-  const a = add(add(add(new Float32Array(N ** 3), 8, 0.54), 16, 0.29), 32, 0.17), b = add(new Float32Array(N ** 3), 16, 1); for (let i = 0; i < a.length; i++) { d[i * 2] = 255 * a[i]; d[i * 2 + 1] = 255 * b[i]; }
+  const a = new Float32Array(N ** 3); for (const [cells, w] of [[8, 0.54], [16, 0.29], [32, 0.17]]) { add(a, cells, w); yield; } const b = add(new Float32Array(N ** 3), 16, 1); yield; for (let i = 0; i < a.length; i++) { d[i * 2] = 255 * a[i]; d[i * 2 + 1] = 255 * b[i]; }
   const t = new Data3DTexture(d, N, N, N); t.format = RGFormat; t.wrapS = t.wrapT = t.wrapR = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 export const NOISE = /* glsl */`uniform highp sampler3D uNoise; const mat3 TURN = mat3(0., .8, .6, -.8, .36, -.48, -.6, -.48, .64);
@@ -72,11 +74,11 @@ export function depthOnly(uniforms) {
   return m;
 }
 
-export function beadGeometry(C) { // the whole tube at rest
+export function* beadGeometry(C) { // the whole tube at rest
   const { N, px, py, dx, dy, dz, lay, free, s, R, height } = C, pos = new Float32Array(N * RING * 3), nor = new Int8Array(N * RING * 4), off = new Float32Array(N * RING * 3), uv = new Float32Array(N * RING * 2);
   let rnd = 9; const rand = () => { rnd = (Math.imul(rnd, 1664525) + 1013904223) >>> 0; return rnd / 4294967296; }, X = (i) => px[i] + dx[i], Y = (i) => py[i] + dy[i], Z = (i) => lay[i] + dz[i]; let a = 0, b = 0;
   for (let i = 0, v = 0; i < N; i++) {
-    const p = Math.max(0, i - 1), n = Math.min(N - 1, i + 1); let tx = X(n) - X(p), ty = Y(n) - Y(p), tz = Z(n) - Z(p); const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+    if (!(i % 1024)) yield; const p = Math.max(0, i - 1), n = Math.min(N - 1, i + 1); let tx = X(n) - X(p), ty = Y(n) - Y(p), tz = Z(n) - Z(p); const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
     let bx = ty, by = -tx; const bl = Math.hypot(bx, by) || 1; bx /= bl; by /= bl; const ux = by * tz, uy = -bx * tz, uz = bx * ty - by * tx, sg = uz < 0 ? -1 : 1; // side and up of the section
     a += (rand() - 0.5) * 0.3 - a * 0.12; b += (rand() - 0.5) * 0.3 - b * 0.12; const f = free[i], w = lerp(W, R, f) * (1 + 0.07 * a), h = lerp(height / 2 + PRESS, R, f) * (1 + 0.05 * b * f);
     for (let j = 0; j < RING; j++, v++) {
@@ -87,18 +89,18 @@ export function beadGeometry(C) { // the whole tube at rest
     }
   }
   const faces = (ring) => { const idx = new Uint32Array((N - 1) * (ring.length - 1) * 6); for (let i = 0, k = 0; i < N - 1; i++) for (let j = 0; j < ring.length - 1; j++) { const m = i * RING + ring[j], n = m + RING, o = ring[j + 1] - ring[j]; idx[k++] = m; idx[k++] = n; idx[k++] = m + o; idx[k++] = n; idx[k++] = n + o; idx[k++] = m + o; } return { index: new BufferAttribute(idx, 1), per: (ring.length - 1) * 6 }; };
-  const g = new BufferGeometry(); g.userData = { full: faces(ARC.map((_, j) => j)), far: faces([0, 2, 3, 5, 7, 8, 10]) }; // six of the ten sides are enough from a distance
+  const g = new BufferGeometry(), full = faces(ARC.map((_, j) => j)); yield; g.userData = { full, far: faces([0, 2, 3, 5, 7, 8, 10]) }; // six of the ten sides are enough from a distance
   g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('aOff', new BufferAttribute(off, 3)); g.setAttribute('uv', new BufferAttribute(uv, 2)); g.setIndex(g.userData.full.index);
   return g;
 }
 
 /** relief of the outside (largest radius per angle and height) -> how far a point sits in a hollow: 1 open, 0 deep */
-export function cavity(C, geo) {
+export function* cavity(C, geo) {
   const A = 360, B = 306, D = 2, E = new Float32Array(A * B), pos = geo.attributes.position.array, V = pos.length / 3, out = new Uint8Array(V * 4), at = (i, j) => E[clamp(j, 0, B - 1) * A + ((i % A) + A) % A];
-  const th = new Float32Array(V), r = new Float32Array(V); for (let v = 0; v < V; v++) { const x = pos[v * 3], y = pos[v * 3 + 1]; r[v] = Math.hypot(x, y); th[v] = ((Math.atan2(y, x) / Math.PI / 2 + 1) % 1) * A; const i = Math.floor(th[v]) % A, j = clamp(Math.floor(pos[v * 3 + 2] / D), 0, B - 1), k = j * A + i; if (r[v] > E[k]) E[k] = r[v]; }
+  const th = new Float32Array(V), r = new Float32Array(V); for (let v = 0; v < V; v++) { if (!(v % 8192)) yield; const x = pos[v * 3], y = pos[v * 3 + 1]; r[v] = Math.hypot(x, y); th[v] = ((Math.atan2(y, x) / Math.PI / 2 + 1) % 1) * A; const i = Math.floor(th[v]) % A, j = clamp(Math.floor(pos[v * 3 + 2] / D), 0, B - 1), k = j * A + i; if (r[v] > E[k]) E[k] = r[v]; }
   for (let p = 0; p < 3; p++) for (let k = 0; k < E.length; k++) if (!E[k]) { const i = k % A, j = (k - i) / A; E[k] = Math.max(at(i - 1, j), at(i + 1, j), at(i, j - 1), at(i, j + 1)); }
   const dirs = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
-  for (let v = 0; v < V; v++) { const z = pos[v * 3 + 2] / D, mm = A / (2 * Math.PI * Math.max(r[v], 40)); let open = 0; for (const [cx, cz] of dirs) { let t = 0; for (const d of [5, 10, 19]) t = Math.max(t, (at(Math.floor(th[v] + cx * d * mm), Math.floor(z + (cz * d) / D)) - r[v]) / d); open += 1 - t / Math.hypot(1, t); } out[v * 4] = 255 * clamp(open / 8) ** 0.9; out[v * 4 + 2] = 255 * C.free[(v / RING) | 0]; }
+  for (let v = 0; v < V; v++) { if (!(v % 4096)) yield; const z = pos[v * 3 + 2] / D, mm = A / (2 * Math.PI * Math.max(r[v], 40)); let open = 0; for (const [cx, cz] of dirs) { let t = 0; for (const d of [5, 10, 19]) t = Math.max(t, (at(Math.floor(th[v] + cx * d * mm), Math.floor(z + (cz * d) / D)) - r[v]) / d); open += 1 - t / Math.hypot(1, t); } out[v * 4] = 255 * clamp(open / 8) ** 0.9; out[v * 4 + 2] = 255 * C.free[(v / RING) | 0]; }
   geo.setAttribute('aC', new BufferAttribute(out, 4, true)); return { E, A, B, D, at };
 }
 

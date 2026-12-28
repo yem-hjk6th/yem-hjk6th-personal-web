@@ -1,0 +1,43 @@
+---
+// A coordination model as VDC people know it: flat shading, cut faces with hatch, section box, grids and levels, clash list, sheets, schedule.
+// Everything it shows is data: `model` (JSON made from the IFC files by scripts/revitview/tools/ifc2rv.py) and `story` (steps, signs, sheets). How to write them: scripts/revitview/README.md.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+import Video from './Video.astro';
+import { rasterAsset } from '../lib/media';
+import '../scripts/revitview/revitview.css';
+interface Props { model: string; story: any; label: string; caption?: string; legend?: string; poster?: ImageMetadata; narrow?: ImageMetadata; words?: Record<string, string>; panel?: boolean; loading?: 'eager' | 'lazy' }
+const { model, story, label, caption, legend, poster, narrow, words = {}, panel = true, loading = 'lazy' } = Astro.props;
+const data = JSON.stringify({ model, story, words }).replace(/</g, '\\u003c'), days = story.steps.some((s: any) => s.moves?.some((m: any) => m.days)), folded = story.start?.some((m: any) => m.dock === 0), films = Object.values<any>(story.films ?? {}).filter((f) => f.poster); // folded: the panel stays away from the beginning, or it would stand empty on the still picture until the first frame
+---
+<figure class:list={['rv', story.lit && 'is-lit', story.stillWhole && 'is-whole']} style={folded && '--dock:0'} data-revit-view data-files={model}>
+  <div class="rv-field" style={story.side && `--side:${story.side}px`}>
+    <div class="stage" role="group" aria-label={label}>
+      {poster && <Still poster={poster} narrow={narrow} alt={label} loading={loading} media="(max-width: 42.5rem)" />}
+      <canvas aria-hidden="true"></canvas>
+      <canvas class="rv-ink" aria-hidden="true"></canvas>
+      {days && <div class="rv-days" data-keys></div>}
+      {panel && <div class="rv-foot" aria-hidden="true"></div>}
+    </div>
+    {panel && <div class="rv-dock" data-keys role="group" aria-label={words.panel ?? 'Model, clashes and sheets'} style={story.tall && `--tall:${story.tall}`}></div>}
+  </div>
+  <div class="rv-steps" data-keys role="group" aria-label={words.steps ?? 'Steps'}>
+    {story.steps.map((s: any, i: number) => <button type="button" data-step={i} aria-pressed={i === 0 && !story.opening ? 'true' : 'false'}><b>{i + 1}</b>{' '}{s.name}</button>)}
+    <button type="button" class="rv-play" data-act="play">{words.pause ?? 'Pause'}</button>
+  </div>
+  <p class:list={['rv-now-text', story.steps.some((s: any) => s.more) && 'is-two']}>{story.opening ?? story.steps[0].text}</p>
+  {caption && <figcaption><FigureText caption={caption} legend={legend} /></figcaption>}
+  <noscript><style is:inline>.rv :is(.rv-steps, .rv-now-text, .rv-dock, .rv-foot) { display: none !important; }</style></noscript>
+  <script type="application/json" is:inline set:html={data} />
+</figure>
+{/* a story that ends in films: without 3D, without script and with reduced motion they stand below the still picture, with their own buttons; side by side they have one height */}
+{films.length > 0 && <div class="rv-spare">
+  {films.map((f) => <div style={`flex-grow: ${(f.wide.size[0] / f.wide.size[1]).toFixed(4)}`}><Video src={f.wide.src} poster={rasterAsset(f.poster)} width={f.wide.size[0]} height={f.wide.size[1]} label={f.label} narrowSrc={f.tall?.src} narrowPoster={rasterAsset(f.narrow_poster ?? '')} /></div>)}
+  <noscript><style is:inline>.rv-spare { display: flex !important; }</style></noscript>
+</div>}
+
+<script>
+  import { figures } from '../scripts/onelive';
+  figures('figure[data-revit-view]', async () => (await import('../scripts/revitview/mount.js')).mountRevit);
+</script>

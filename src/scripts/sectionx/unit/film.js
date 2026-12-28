@@ -8,7 +8,7 @@ const span = (t, a, b) => clamp((t - a) / (b - a)), soft = (u) => { u = clamp(u)
 /** starts gently, runs out long: for things that come to rest far away */
 const glide = (u) => { u = clamp(u); const e = u * u * (3 - 2 * u); return 1 - (1 - e) ** 1.7; };
 
-export const LEN = { unit: 9.4, cast: 12.3 }, CAST = LEN.unit, END = LEN.unit + LEN.cast;
+export const LEN = { unit: 4.9, cast: 4.6 }, CAST = LEN.unit, END = LEN.unit + LEN.cast;
 export const DIR = { R: [0, 0, 1], F: [0, 0, -1], E: [0, 1, 0], D: [0, -1, 0], G: [-1, 0, 0], S: [1, 0, 0] };
 export const LIE = H / 2 - X / 2; // the mold lies: its middle is level with the middle of the unit
 // The unit that is cast here is the first one that the crane sets on the site. Drawing and model of the house differ by some centimeters: while the shell stands up, it takes on the measures of the house.
@@ -29,7 +29,7 @@ export const layout = (slim) => (slim ? TALL : WIDE), aside = (slim) => (slim ? 
 const far = new Map([WIDE, TALL].map((q) => { const m = {}; for (const p of parts) m[p.arm] = Math.max(m[p.arm] ?? 0, q[p.id]); return [q, m]; }));
 
 // ---- the three beats: [directions, start, seconds of one layer, seconds between the outermost and the innermost layer]
-export const BEATS = [[['D', 'E'], 1.15, 2.7, 0.6], [['R', 'F'], 2.8, 2.3, 0.6], [['G', 'S'], 4.1, 2.3, 0.6]], OPEN = 7;
+export const BEATS = [[['D', 'E'], 0.4, 1.15, 0.24], [['R', 'F'], 0.95, 1.0, 0.24], [['G', 'S'], 1.4, 1.0, 0.24]], OPEN = 2.64;
 const beatOf = Object.fromEntries(BEATS.flatMap(([arms, ...v]) => arms.map((a) => [a, v])));
 /** how far a layer is out at time t, 0 .. 1; the outermost leaves first, so that no layer overtakes another */
 export function out(p, t, slim) { const L = layout(slim), [t0, dur, lag] = beatOf[p.arm]; return glide((t - t0 - lag * (1 - L[p.id] / far.get(L)[p.arm])) / dur); }
@@ -50,11 +50,11 @@ export function seen(id, o, slim, ghost = false) {
 }
 /** the clear body in the middle appears where the concrete has left */
 export const shell = (o) => smooth((Math.min(o.d.R7, o.d.F5, o.d.E5, o.d.D8) - 0.3) / 1.6);
-export const lamp = (t) => 1 - smooth(span(t, BEATS[0][1] + 0.2, BEATS[1][1] + 0.6)); // the warm light in the room
+export const lamp = (t) => 1 - smooth(span(t, BEATS[0][1] + 0.1, BEATS[1][1] + 0.25)); // the warm light in the room
 
 // ---- the casting, seconds after CAST. One crane does all of it: it takes the cage, tips it onto its side, carries it over the mold and lets it down; it lifts the core; it stands the unit up.
-export const TIMES = { fade: [0, 0.6], hook: [0.05, 0.4], carry: [0.42, 2.75], turn: [0.45, 2.3], down: [2.95, 4.45], free: [4.5, 5.15], clear: [4.35, 4.95], pour: [4.95, 7.0], shut: [7.0, 7.35], sides: [7.3, 8.25], reach: [7.15, 7.75], core: [7.75, 9.0], back: [9.0, 9.5], stand: [9.55, 11.25], let: [11.75, 12.3], join: [11.7, 12.3], swap: [11.8, 12.2] };
-const Q = TIMES, q = (k, t) => soft(span(t, ...Q[k]));
+export const TIMES = { fade: [0, 0.3], hook: [0, 0.16], carry: [0.14, 1.08], turn: [0.16, 0.94], down: [1.0, 1.5], free: [1.5, 1.72], clear: [1.42, 1.65], pour: [1.65, 2.4], shut: [2.4, 2.52], sides: [2.5, 2.86], reach: [2.45, 2.66], core: [2.66, 3.12], back: [3.12, 3.3], stand: [3.3, 4.05], let: [4.25, 4.55], join: [4.2, 4.6], swap: [4.26, 4.52] };
+const Q = TIMES, share = ([a, b], u) => a + u * (b - a), q = (k, t) => soft(span(t, ...Q[k]));
 export const OVER = 2.5, CORE_UP = 8.4, SIDE_OUT = 1.15;
 const PINS = [[-X / 2 - 0.04, 3.19 - H / 2], [-X / 2 - 0.04, 0.38 - H / 2]], WIDTH = C / 2 + 0.1, REACH = 3.5, LONG2 = PINS[0][1] ** 2 + WIDTH ** 2 + REACH ** 2; // the slings hold the cage on the side that ends up on top
 /** The cage hangs on the hook: first by its upper edge, so that it tips under its own weight; then the slings of its foot are drawn in until it lies. cx, cz: its middle; a: angle. Writes hook and ends. */
@@ -70,11 +70,11 @@ function loose(u, o) {
 export function casting(t, slim, o) {
   const c = t - CAST, L = layout(slim), mx = L.S5, mz = LIE; o.ends ??= [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]; o.n = 0; o.hook = c < 0 ? 0 : smooth(span(c, ...Q.hook)); o.others = 1 - smooth(span(c, ...Q.fade)); // the other layers leave
   // the cage: middle and angle (0 upright, a quarter turn on its side)
-  const xa = L.S1 + X / 2, xb = mx + H / 2, zb = mz + X / 2 + OVER, up = soft(span(c, Q.carry[0], Q.carry[0] + 1.5)); o.cx = lerp(xa, xb, q('carry', c)); o.cz = lerp(H / 2, zb, up) - OVER * q('down', c); o.turn = q('turn', c) * Math.PI / 2; o.gold = smooth(span(c, 0.1, 0.7));
+  const xa = L.S1 + X / 2, xb = mx + H / 2, zb = mz + X / 2 + OVER, up = soft(span(c, Q.carry[0], share(Q.carry, 0.64))); o.cx = lerp(xa, xb, q('carry', c)); o.cz = lerp(H / 2, zb, up) - OVER * q('down', c); o.turn = q('turn', c) * Math.PI / 2; o.gold = smooth(span(c, 0.03, 0.27));
   o.clear = smooth(span(c, ...Q.clear)) * (1 - smooth(span(c, ...Q.shut))); // the two near sides of the mold turn clear while the concrete rises
-  o.fill = span(c, ...Q.pour); o.wet = 1 - smooth(span(c, Q.pour[1] + 0.2, Q.sides[1] + 0.8));
-  o.side = q('sides', c); o.sideA = 1 - smooth(span(c, Q.sides[0] + 0.55, Q.sides[1])); const k = span(c, ...Q.core); o.core = k * k * (1.6 - 0.6 * k); o.coreA = k < 1 ? 1 : 0; // the core is lifted off and leaves the picture
-  o.stand = q('stand', c); o.tip = (1 - o.stand) * Math.PI / 2; o.plate = smooth(span(c, 1.15, 2.05)); o.house = smooth(span(c, Q.stand[0] + 0.3, Q.stand[1])); // house: the shell takes on the exact measures of the unit in the model of the house
+  o.fill = span(c, ...Q.pour); o.wet = 1 - smooth(span(c, Q.pour[1] + 0.08, Q.sides[1] + 0.3));
+  o.side = q('sides', c); o.sideA = 1 - smooth(span(c, share(Q.sides, 0.58), Q.sides[1])); const k = span(c, ...Q.core); o.core = k * k * (1.6 - 0.6 * k); o.coreA = k < 1 ? 1 : 0; // the core is lifted off and leaves the picture
+  o.stand = q('stand', c); o.tip = (1 - o.stand) * Math.PI / 2; o.plate = smooth(span(c, share(Q.carry, 0.31), share(Q.carry, 0.7))); o.house = smooth(span(c, share(Q.stand, 0.18), Q.stand[1])); // house: the shell takes on the exact measures of the unit in the model of the house
   o.leave = smooth(span(c, ...Q.join)); o.leave2 = smooth(span(c, ...Q.swap)); // the street comes out of the dark under the unit: floor and pad of the mold go, the unit of the house takes the place of the shell
   if (c >= 0 && c < Q.free[1]) { hold(o.cx, o.cz, o.turn, o); loose(1 - span(c, ...Q.free), o); }
   else if (c >= Q.reach[0] && c < Q.core[1]) { o.n = 4; o.hx = mx + (F1 + R0) / 2; const z = mz + X + 0.15 + CORE_UP * o.core; o.hz = z + 3.4; CORE_PINS.forEach(([x, y], i) => { const e = o.ends[i]; e[0] = mx + x; e[1] = y; e[2] = z; }); loose(span(c, ...Q.reach), o); }
@@ -85,7 +85,7 @@ export function casting(t, slim, o) {
 }
 
 // ---- camera: [time, point looked at x, y, z, azimuth, height angle (deg), meters over the height of the picture, width / height that has to fit, opening angle (deg)]
-const monotone = (keys) => { // monotone cubic through the keys: no overshoot, no kink
+export const monotone = (keys) => { // monotone cubic through the keys: no overshoot, no kink
   const t = keys.map((k) => k[0]), n = keys.length, d = keys[0].length - 1, h = t.slice(1).map((x, i) => x - t[i]), S = h.map((w, i) => Array.from({ length: d }, (_, c) => (keys[i + 1][c + 1] - keys[i][c + 1]) / w));
   const M = keys.map((_, i) => Array.from({ length: d }, (_, c) => { if (!i || i === n - 1) return 0; const a = S[i - 1][c], b = S[i][c]; if (a * b <= 0) return 0; const p = 2 * h[i] + h[i - 1], r = h[i] + 2 * h[i - 1]; return (p + r) / (p / a + r / b); }));
   return (x, res) => { x = clamp(x, t[0], t[n - 1]); let i = 0; while (i < n - 2 && x >= t[i + 1]) i++; const w = h[i], u = (x - t[i]) / w, u2 = u * u, u3 = u2 * u; for (let c = 0; c < d; c++) res[c] = (2 * u3 - 3 * u2 + 1) * keys[i][c + 1] + (u3 - 2 * u2 + u) * w * M[i][c] + (3 * u2 - 2 * u3) * keys[i + 1][c + 1] + (u3 - u2) * w * M[i + 1][c]; return res; };
@@ -95,17 +95,17 @@ export const CLOSED = { wide: [1.05, 1.9, 1.86, -45, 35.264, 7.1, 1.6, LONG], ta
 export const SPREAD = { wide: [1.05, 1.9, 1.85, -45, 35.264, 27.2, 1.6, LONG], tall: [1.05, 1.9, 1.85, -45, 35.264, 29, 0.8, LONG] };
 const WALLS_OUT = { wide: 24.6, tall: 27.6 }; // m: what the picture has to show when the first two directions are out
 const M_LOG = 5, log = (v) => v.map((x, i) => (i === M_LOG ? Math.log(x) : x)); // on the way to the mold the picture grows evenly for the eye: the logarithm of the meters is what moves
-const film = (slim) => {
+/** the shots of the casting: [time, pose], the meters as a logarithm; the first one is held for the time over which the camera is averaged */
+export const shots = (slim, hold) => {
   const k = slim ? 'tall' : 'wide', mx = layout(slim).S5, K = (t, ...v) => [CAST + t, ...log(v)], keys = slim
-    ? [[0.95, mx - 0.9, 1.9, 2.55, -45, 35, 13.2, 0.8, 7], [2.45, mx + 1.85, 1.9, LIE + 1.75, -47, 36, 9.8, 0.86, 22], [4.2, mx + 1.85, 1.9, LIE + 1.35, -47, 36, 9.4, 0.86, 22], [5.5, mx + 1.85, 1.9, LIE + 1.0, -45, 33, 7.6, 0.9, 22], [7.4, mx + 1.85, 1.9, LIE + 1.0, -46, 33, 7.8, 0.9, 22], [9.7, mx + 1.3, 1.9, LIE + 1.6, -54, 27, 9.6, 0.9, 24], [11.4, mx - 0.7, 1.9, LIE + 1.95, -62, 21, 10.6, 0.9, 27], [LEN.cast, mx - 1.05, 1.9, LIE + 1.9, -66, 20, 11.2, 0.9, 30]]
-    : [[0.95, mx - 4.6, 1.9, 2.2, -45, 35, 13.4, 1.6, 7], [2.45, mx + 2.0, 1.9, LIE + 1.9, -47, 36, 9.0, 1.5, 22], [4.2, mx + 2.1, 1.9, LIE + 1.45, -47, 36, 8.5, 1.5, 22], [5.5, mx + 2.05, 1.9, LIE + 1.05, -44, 32, 6.9, 1.4, 22], [7.4, mx + 2.05, 1.9, LIE + 1.05, -46, 32, 7.0, 1.4, 22], [9.7, mx + 1.4, 1.9, LIE + 1.6, -54, 27, 8.4, 1.4, 24], [11.4, mx - 0.5, 1.9, LIE + 1.95, -62, 21, 9.4, 1.4, 27], [LEN.cast, mx - 0.8, 1.9, LIE + 1.9, -66, 20, 10, 1.4, 30]];
-  return monotone([K(0, ...SPREAD[k]), ...keys.map((v) => K(...v))]);
+    ? [[1.0, mx + 1.75, 1.9, LIE + 1.7, -47, 36, 10.2, 0.86, 18], [1.75, mx + 1.85, 1.9, LIE + 1.15, -46, 34.5, 8.2, 0.88, 22], [2.6, mx + 1.85, 1.9, LIE + 1.05, -47, 33, 7.9, 0.9, 22], [3.4, mx + 1.1, 1.9, LIE + 1.6, -58, 27, 9.6, 0.9, 25], [LEN.cast - 0.4, mx - 0.6, 1.9, LIE + 1.8, -78, 23, 12, 0.9, 30]]
+    : [[1.0, mx + 1.9, 1.9, LIE + 1.85, -47, 36, 9.4, 1.5, 18], [1.75, mx + 2.05, 1.9, LIE + 1.2, -45, 33.5, 7.5, 1.45, 22], [2.6, mx + 2.05, 1.9, LIE + 1.1, -46, 32, 7.1, 1.4, 22], [3.4, mx + 1.2, 1.9, LIE + 1.6, -58, 27, 8.6, 1.4, 25], [LEN.cast - 0.4, mx - 0.4, 1.9, LIE + 1.8, -78, 23, 11, 1.4, 30]];
+  return [K(0, ...SPREAD[k]), K(hold, ...SPREAD[k]), ...keys.map((v) => K(...v))];
 };
-const TRACK = { wide: film(false), tall: film(true) }, R = new Array(8).fill(0);
-/** pose at time t: [x, y, z, azimuth, height angle, meters over the height, fit, opening angle] */
+const R = new Array(8).fill(0);
+/** pose while the unit opens, at time t: [x, y, z, azimuth, height angle, meters over the height, fit, opening angle] */
 export function view(t, slim, res = R) {
-  const k = slim ? 'tall' : 'wide'; if (t >= CAST) { TRACK[k](t, res); res[M_LOG] = Math.exp(res[M_LOG]); return res; }
-  const A = CLOSED[k], B = SPREAD[k], [, t0, dur] = BEATS[0], w = WALLS_OUT[k], m = A[M_LOG] + (w - A[M_LOG]) * glide((t - t0 + 0.12) / dur) + (B[M_LOG] - w) * soft(span(t, 2.6, OPEN)); // the picture grows with the outermost layers, just ahead of them
+  const k = slim ? 'tall' : 'wide', A = CLOSED[k], B = SPREAD[k], [, t0, dur] = BEATS[0], w = WALLS_OUT[k], m = A[M_LOG] + (w - A[M_LOG]) * glide((t - t0 + 0.05) / dur) + (B[M_LOG] - w) * soft(span(t, BEATS[1][1] - 0.08, OPEN)); // the picture grows with the outermost layers, just ahead of them
   const u = (m - A[M_LOG]) / (B[M_LOG] - A[M_LOG]); for (let i = 0; i < 8; i++) res[i] = i === M_LOG ? m : lerp(A[i], B[i], u); return res;
 }
 

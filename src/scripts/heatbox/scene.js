@@ -1,6 +1,6 @@
 // Cut-away of the heat-flux test box, after the build notes. World: mm, z up; cavity floor z = 0, panel centre x = y = 0; everything in front of y = CUT is taken away.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, HemisphereLight, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { lerp, smooth } from '../printcell/pack.js';
 import { CUT, SENSORS, VIEWS, Z } from './places.js';
 
@@ -36,8 +36,8 @@ function filling() { // mycelium between the rails: an uneven sheet and its cut 
   const f = new BufferGeometry(); f.setAttribute('position', new BufferAttribute(new Float32Array(p2), 3)); f.setIndex(i2); f.computeVertexNormals(); return [g, f];
 }
 
-export function createBox(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene, camera } = stage, uT = { value: 0 }, U = { uT }, add = (...o) => { scene.add(...o); return o[0]; }, mat = (key, p, c, l) => patched(key, p, c, l, U);
+export async function createBox(canvas, quality) {
+  const stage = await openStage(canvas, quality), { scene, camera } = stage, uT = { value: 0 }, U = { uT }, add = (...o) => { scene.add(...o); return o[0]; }, mat = (key, p, c, l) => patched(key, p, c, l, U);
   scene.add(new HemisphereLight(0x000000, 0x8f97a8, 0.5));
 
   const cutY = (CUT + 0.05).toFixed(2), foam = mat('foam', { color: 0x73777f, roughness: 0.95 }, `float px = max(fwidth(vP.x), max(fwidth(vP.y), fwidth(vP.z))), near_ = 1. - smoothstep(.25, .9, px), face = step(vP.y, ${cutY});
@@ -108,7 +108,7 @@ export function createBox(canvas, quality) {
       eye.lerp(v.target, k); reach += (v.reach - reach) * k; shine(eye, reach); stage.look({ ...v, az: v.az + v.swing * Math.sin(time * 0.21) * drift }, jump ? 10 : dt); stage.render();
     },
     project([x, y, z], out) { const p = new Vector3(x, y, z).project(camera), [W, H] = stage.size; out[0] = (p.x + 1) * 0.5 * W; out[1] = (1 - p.y) * 0.5 * H; return out; },
-    async warm() { stage.look(views[view], 10); shine(views[view].target, views[view].reach); await stage.renderer.compileAsync(scene, camera); },
+    async warm() { stage.look(views[view], 10); shine(views[view].target, views[view].reach); await stage.prepare(); },
     dispose() { stage.dispose(); },
   };
 }

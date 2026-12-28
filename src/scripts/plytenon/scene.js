@@ -1,8 +1,9 @@
 // The house bay and its three joints in 3D. Timber and concrete are drawn by a small shader: growth rings run through the solid, every second
 // layer lies across, glue lines show on the edges. A joint is cut open by a plane x = const; the sawn faces are the outlines of the solids there.
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, Plane, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
+import { inSlices } from '../slices.js';
 import { build, ends, offset, PLACE, triangles } from './parts.js';
 
 const RAD = Math.PI / 180, U = 10, UPZ = new Vector3(0, 0, 1), FAR = 420; // U: world units per layer
@@ -42,8 +43,11 @@ const INSIDE = { foundation: [5, 3, 6.9, -24, 11, 88, 0.9], beam: [3, 3, -7.8, -
 const CUT = { foundation: [16, 5], beam: [16, 2.9], roof: [30, 2.9] }; // the plane x = const travels from the first value to the second (layers)
 export const CENTER = { frame: [48, 30, 50], foundation: [3, 3, 4], beam: [3, 3, -4], roof: [3, 4, 0] };
 
-export function createPlyScene(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene, renderer } = stage, data = build(), groups = {}, items = {}; renderer.localClippingEnabled = true; scene.environmentIntensity = 1.05;
+export async function createPlyScene(canvas, quality) { return inSlices(lay(await openStage(canvas, quality))); }
+
+/** The whole scene, a few parts at a time (`yield`): the page never stands still for it. */
+function* lay(stage) {
+  const { scene, renderer } = stage, data = build(), groups = {}, items = {}; yield; renderer.localClippingEnabled = true; scene.environmentIntensity = 1.05;
   const C = { light: new Color(0xe9c8a6), dark: new Color(0xad7d57), end: new Color(0xac7d55), au: new Color(0xf0b93a) }, focus = { frame: new Vector3(), joint: new Vector3() }, iris = { frame: new Vector2(4e4, 5e4), joint: new Vector2(4e4, 5e4) }, show = { value: 0 }, plane = new Plane(new Vector3(-1, 0, 0), 1e5), none = Array.from({ length: 8 }, () => new Vector3(1e4, 1e4, 1e4));
   let seed = 0;
   function skin(p, joint, u0) {
@@ -70,7 +74,7 @@ export function createPlyScene(canvas, quality) {
   }
   for (const [k, v] of Object.entries(data)) {
     const g = new Group(), joint = k !== 'frame', at = joint ? PLACE[k] : [0, 0, 0]; g.visible = !joint; g.position.set(at[0] * U, at[1] * U, at[2] * U); scene.add(g); groups[k] = g;
-    items[k] = v.parts.map((p) => { const o = new Mesh(shape(p), skin(p, joint)), q = p.place ?? [0, 0, 0]; o.scale.set(U, p.mirror ? -U : U, U); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; g.add(o); return { p, o, q, u: o.material.userData.u, end: p.path ? ends(p) : 0, face: joint ? sawn(p, o) : null }; });
+    items[k] = []; for (const p of v.parts) { const o = new Mesh(shape(p), skin(p, joint)), q = p.place ?? [0, 0, 0]; o.scale.set(U, p.mirror ? -U : U, U); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; g.add(o); items[k].push({ p, o, q, u: o.material.userData.u, end: p.path ? ends(p) : 0, face: joint ? sawn(p, o) : null }); yield; }
   }
 
   const lights = []; scene.traverse((o) => { if (o.isDirectionalLight) lights.push(o); }); const key = lights.find((l) => l.castShadow), rim = lights.find((l) => !l.castShadow), rim0 = rim.position.clone(), HOME = -84 * RAD, MID = new Vector3(), V = new Vector3(), o3 = [0, 0, 0]; key.shadow.radius = 2.4; key.shadow.bias = -0.0005;
@@ -103,7 +107,7 @@ export function createPlyScene(canvas, quality) {
     },
     /** Place on the screen of a point (layers) of a view; with a part it moves with that part. `there`: the part has come into the picture. */
     project(k, q, id, T) { const a = place(k); V.set(q[0] + a[0], q[1] + a[1], q[2] + a[2]); const it = id && items[k].find((i) => i.p.id === id); let there = true; if (it) { there = !it.p.path || T > it.p.at + 0.3; offset(it.p, T, o3); V.x += o3[0]; V.y += o3[1]; V.z += o3[2]; } V.multiplyScalar(U).project(stage.camera); const [w, h] = stage.size; return { x: (V.x + 1) * 0.5 * w, y: (1 - V.y) * 0.5 * h, there }; },
-    async warm() { for (const g of Object.values(groups)) g.visible = true; await renderer.compileAsync(scene, stage.camera); for (const [k, g] of Object.entries(groups)) g.visible = k === 'frame'; },
+    warm: () => stage.prepare(),
     dispose() { stage.dispose(); },
   };
 }

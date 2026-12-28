@@ -2,15 +2,15 @@
 // on top stands one test shape with the points it has left. The points it loses turn blue and fall to the foot of the column: the same number in all three.
 // World: mm, z up; 100% = 300 mm.
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { N, decode } from '../cloudtest/scene.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 
 const GOLD = new Color(0xf2b93b), BLUE = new Color(0x86b4f5), SCALE = 0.43, BALL = 3.15, SPACE = 292, FULL = 3, WIDE = 132, FOV = 19, EL = 0.3; // SPACE between two columns; FULL mm per percent
 export const START = [1, 6, 11]; // the first setting of each way: at random, in patches, plane
 
-export function createColumns(canvas, quality, shape) {
-  const stage = createStage(canvas, quality), { scene } = stage, A = decode(shape), M = N * 3; scene.environmentIntensity = 0.95;
+export async function createColumns(canvas, quality, shape) {
+  const stage = await openStage(canvas, quality), { scene } = stage, A = decode(shape), M = N * 3; scene.environmentIntensity = 0.95;
   const ground = new Mesh(new CircleGeometry(2200, 72), new MeshStandardMaterial({ color: 0x1c1f23, roughness: 0.88, metalness: 0.05 })); ground.receiveShadow = true; scene.add(ground);
   ground.material.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xy;');
@@ -60,7 +60,7 @@ export function createColumns(canvas, quality, shape) {
     stage, set, frame, get moving() { return moving; }, rest() { clock = 0; }, get el() { return EL; },
     /** the three columns stand in the middle of three equal parts of the picture; y0, y1: the free height in CSS pixels */
     room(W, H, y0, y1) { const f = H / 2 / Math.tan((FOV * Math.PI) / 360), d = (3 * f * SPACE) / W, ce = Math.cos(EL), se = Math.sin(EL), tall = 100 * FULL + 95, y = (h, depth) => (f * (h * ce - depth * se)) / (d - depth * ce - h * se); let t = 150; for (let i = 0; i < 6; i++) t += (((y(tall - t, 0) + y(-t, 150)) / 2) * d) / f / ce; const need = y(tall - t, 0) - y(-t, 150), far = Math.max(1, need / (y1 - y0)); V.dist = d * far; V.target.set(0, 0, t); const { camera } = stage; camera.setViewOffset(W, H, 0, H / 2 - (y0 + y1) / 2, W, H); camera.updateProjectionMatrix(); return 1 / far; },
-    async warm() { await stage.renderer.compileAsync(scene, stage.camera); },
+    async warm() { await stage.prepare(); },
     dispose() { for (const m of [mat, ground.material, ...cols.flatMap((c) => [c.mat, c.ring.material])]) m.dispose(); stage.dispose(); },
   };
 }

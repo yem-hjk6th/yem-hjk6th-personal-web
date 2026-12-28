@@ -23,7 +23,7 @@ export function mountHeadTour(fig) {
   async function load() {
     try {
       const [{ createHeadScene }, pack] = await Promise.all([import('./scene.js'), loadPack(fig.dataset.model, signal)]); if (dead) return; const phone = matchMedia('(max-width: 40rem)').matches;
-      S = createHeadScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, pack); ghost = createGhost(canvas); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); S.settle(); fig.classList.add('is-ready'); show('whole', true); kick();
+      S = await createHeadScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 }, pack); if (dead) return S.dispose(); ghost = createGhost(canvas); fig.classList.add('is-live'); size(); await S.warm(); if (dead) return S.dispose(); S.settle(); fig.classList.add('is-ready'); show('whole', true); kick();
       fig.headTour = { scene: S, show, pause() { playing = tour = false; label(); name(); }, get step() { return step; } };
     } catch (e) { if (!dead) { console.warn('print head:', e); fig.classList.remove('is-live'); fig.classList.add('is-off'); } }
   }

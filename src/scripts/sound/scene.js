@@ -2,13 +2,13 @@
 // one per half millisecond, whose height is the loudness. The place that is being written goes round (blue sheet); what it has just written is pale.
 // The rings are read from finished arrays, so the picture at a moment is the state of the loop at that moment. World: mm, z up.
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineLoop, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 
 const GOLD = new Color(0xf2b93b), REST = new Color(0x57471f), FRESH = new Color(0xfff6df), BLUE = new Color(0x86b4f5), FOV = 30, CAP = 1100, TAU = 2 * Math.PI, NONE = new Float32Array(0);
 
-export function createRings(canvas, quality, kind) {
-  const stage = createStage(canvas, quality), { scene } = stage, bars = kind === 'combs'; scene.environmentIntensity = 0.95;
+export async function createRings(canvas, quality, kind) {
+  const stage = await openStage(canvas, quality), { scene } = stage, bars = kind === 'combs'; scene.environmentIntensity = 0.95;
   const PITCH = bars ? 5.2 : 9, UP = bars ? 118 : 66, MID = bars ? 1.5 : 86, BALL = 3.9; // distance along the ring, height of the value 1, level of the value 0
 
   const ground = new Mesh(new CircleGeometry(1500, 64), new MeshStandardMaterial({ color: 0x1c1f23, roughness: 0.88, metalness: 0.05 })); ground.receiveShadow = true; scene.add(ground);
@@ -70,7 +70,7 @@ export function createRings(canvas, quality, kind) {
   return {
     stage, set, frame, get el() { return V.el; }, /** the next picture starts from its place, without a way there */ cut() { jump = true; }, rest() { sway = 0; },
     room(W, H, x0, y0, x1, y1) { room = { w: x1 - x0, h: y1 - y0, f: H / 2 / Math.tan((FOV * Math.PI) / 360) }; plan(); jump = true; const { camera } = stage; camera.setViewOffset(W, H, W / 2 - (x0 + x1) / 2, H / 2 - (y0 + y1) / 2, W, H); camera.updateProjectionMatrix(); },
-    async warm() { await stage.renderer.compileAsync(scene, stage.camera); },
+    async warm() { rings.forEach((_, i) => part(i)); await stage.prepare(); },
     dispose() { for (const m of [mat, thin, ground.material, ...parts.flatMap((p) => [p.glass.material, p.rim.material, p.rest.material])]) m.dispose(); stage.dispose(); },
   };
 }

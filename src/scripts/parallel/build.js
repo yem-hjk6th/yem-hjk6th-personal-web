@@ -41,7 +41,7 @@ export function builder({ by, style, hulls = false }) {
   /** A flat piece of any outline that stands upright: line: points (distance along d, height), a: its zero in plan, d: direction in plan, o: thickness as a way in plan */
   function board(line, a, d, o) {
     const at = (k, t) => [a[0] + d[0] * line[k][0] + o[0] * t, a[1] + d[1] * line[k][0] + o[1] * t, line[k][1]], T = ShapeUtils.triangulateShape(line.map(([x, y]) => new Vector2(x, y)), []), n = line.length, turn = line.reduce((s, p, i) => { const q = line[(i + 1) % n]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1, l = Math.hypot(o[0], o[1]);
-    for (const t of [0, 1]) { const m = [(o[0] / l) * (t ? 1 : -1), (o[1] / l) * (t ? 1 : -1), 0], i = b.pos.length / 3, right = (d[1] * m[0] - d[0] * m[1]) * turn > 0; line.forEach((_, k) => vert(at(k, t).map((v) => v * S), m, 2e3, 2e3, 4e3, 4e3)); for (const e of T) b.idx.push(...(right ? e : [e[0], e[2], e[1]]).map((k) => k + i)); now.to = b.idx.length; }
+    for (const t of [0, 1]) { const m = [(o[0] / l) * (t ? 1 : -1), (o[1] / l) * (t ? 1 : -1), 0], i = b.pos.length / 3, right = d[1] * m[0] - d[0] * m[1] > 0; line.forEach((_, k) => vert(at(k, t).map((v) => v * S), m, 2e3, 2e3, 4e3, 4e3)); for (const e of T) b.idx.push(...(right ? e : [e[0], e[2], e[1]]).map((k) => k + i)); now.to = b.idx.length; }
     for (let i = 0; i < n; i++) { const j = (i + 1) % n, p = line[i], q = line[j], e = [(p[0] + q[0]) / 2 - (q[1] - p[1]) * turn, (p[1] + q[1]) / 2 + (q[0] - p[0]) * turn]; quad([at(i, 0), at(j, 0), at(j, 1), at(i, 1)], [a[0] + d[0] * e[0] + o[0] / 2, a[1] + d[1] * e[0] + o[1] / 2, e[1]]); }
     if (hulls) for (const e of T) hull([...e.map((k) => at(k, 0)), ...e.map((k) => at(k, 1))]);
   }

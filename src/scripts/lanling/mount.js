@@ -70,7 +70,7 @@ export function mountLanling(fig) {
     const now = [T, home, gone, view, place, bare, gilt, sway.toFixed(5), fly?.t, u.az.toFixed(5), u.el.toFixed(5), w, h].join(); rest = now === last ? rest + dt : 0; last = now; if (rest < 0.6) draw(dt); // a picture that rests is not drawn again
   }
   const loop = run(fig, {
-    make: async () => { const [{ createLanling }, m, v] = await Promise.all([import('./scene.js'), import('./model.js'), import('./views.js')]); M = m; crop = (a) => ({ ...v.crop(a), w: v.RENDER.w, h: v.RENDER.h }); try { return createLanling(canvas, { dpr: 2, shadow: 16 }); } catch (e) { $('.spare').replaceChildren($('template').content.cloneNode(true)); throw e; } },
+    make: async () => { const [{ createLanling }, m, v] = await Promise.all([import('./scene.js'), import('./model.js'), import('./views.js')]); M = m; crop = (a) => ({ ...v.crop(a), w: v.RENDER.w, h: v.RENDER.h }); try { return await createLanling(canvas, { dpr: 2, shadow: 16 }); } catch (e) { $('.spare').replaceChildren($('template').content.cloneNode(true)); throw e; } },
     ready(scene) {
       S = scene; dip.off(); halt(); T = M.TOTAL; tour = 0; home = true; view = 'station'; fly = null; place = bare = gone = sway = 0; gild(); label(); mark(); draw(0); lay(); if (playing) opening = true; // the finished station stands for a moment before the story starts from the two cups
       fig.lanling = { scene: S, play() { if (!playing) play.click(); }, pause() { if (playing) play.click(); }, advance(dt) { rest = 0; tick(dt); }, get s() { return placed(); }, get T() { return T; }, get step() { return step; }, get view() { return view; }, get place() { return place; }, get x() { return x; }, get home() { return home; },

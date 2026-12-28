@@ -56,14 +56,14 @@ const last = words.kinds.map((name, k) => ({ name, share: stored.all[3][k * 5 + 
   .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .3s; } /* it leaves only when the live picture stands on it */
   .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: .6rem; text-align: center; }
   .cell { display: grid; justify-items: center; font-size: .9375rem; line-height: 1.35; color: var(--muted); }
-  .cell output { color: var(--ink); font-size: 1.875rem; font-weight: 700; line-height: 1.15; font-variation-settings: 'wdth' 92; font-variant-numeric: tabular-nums; }
+  .cell output { color: var(--ink); font-size: 1.875rem; font-weight: 700; line-height: 1.15; font-variation-settings: 'wdth' var(--w-text); font-variant-numeric: tabular-nums; }
   .calls { white-space: nowrap; }
   .tools { visibility: hidden; margin-top: 1rem; }
   .is-live .tools { visibility: visible; }
   .is-still .tools { display: none; }
   .acts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; }
   .nets { display: flex; flex-wrap: wrap; gap: .4rem; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .nets button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   [data-act='play'] { min-width: 5rem; margin-left: auto; }
@@ -78,9 +78,9 @@ const last = words.kinds.map((name, k) => ({ name, share: stored.all[3][k * 5 + 
     .stage { aspect-ratio: 358 / 238; border-radius: 0; }
     .cell output { font-size: 1.625rem; }
     .cell { font-size: .875rem; }
+    .acts { align-items: flex-end; }
+    .nets { flex: 1; } /* one under the other where they do not fit, Play beside them */
     .acts button { padding: 0 .8rem; }
     .chart { height: 11rem; }
   }
-  @container (max-width: 22rem) { .nets button { padding: 0 .6rem; font-variation-settings: 'wdth' 82; } } /* both networks stay in one line */
-  @container (max-width: 20rem) { .nets button { padding: 0 .4rem; font-size: .875rem; font-variation-settings: 'wdth' 78; } }
 </style>

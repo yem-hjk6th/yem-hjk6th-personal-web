@@ -2,41 +2,42 @@ name: Ye Ma
 affiliation: PhD candidate, School of Architecture, University of Virginia
 location: Charlottesville, VA
 headlines:
-  robotics_cv: "I build vision systems that measure each bead as a robot prints it and use the result to adjust the robot's speed."
-  aec_fabrication: "I develop robotic printing methods for architectural components. My earlier work includes rail station design."
+  robotics_cv: "I build vision systems that measure the width of a printed bead and use it to adjust the robot's speed."
+  aec_fabrication: "I designed rail stations. Now I print building parts with a robot and check how ducts and beams fit."
 # A short film for each kind of reader, opened beside "Explore …" on the home page. The words are part of the picture, there is no sound. Leave an entry out and its button is gone.
 films:
   robotics-cv:
     src: film/robotics.mp4
     narrow_src: film/robotics_tall.mp4
-    length: "1:31"
-    title: "Robotics and computer vision"
+    length: "1:04"
+    title: "Robotics and vision"
   aec-fabrication:
     src: film/architecture.mp4
     narrow_src: film/architecture_tall.mp4
-    length: "1:34"
-    title: "Architecture and robotic fabrication"
+    length: "1:50"
+    title: "Architecture and construction"
 bio: >
-  I am a PhD candidate in the Constructed Environment program at the University of Virginia,
-  trained as an architect (B.Arch, M.Arch). For my dissertation, I instrumented a KUKA robot
-  pellet-extrusion cell with telemetry and cameras. They record robot motion, extruder speed
-  commands and the width of the printed bead. Earlier lab projects cover clay paste printing,
-  toolpath design for mycelium-mineral panels, and studies of wood with sensors and machine learning.
-  I work between design, robotics and computer vision.
+  I am a PhD candidate at the University of Virginia, trained as an architect (B.Arch, M.Arch).
+  I study how cameras can guide robotic additive manufacturing, 3D printing with a robot arm. For my dissertation, I equipped a KUKA robot
+  cell for plastic extrusion with cameras and telemetry. It records robot motion, extruder speed
+  commands and images, and trained models read the bead width from the images. Earlier lab projects
+  cover clay printing, toolpaths for mycelium panels, and a machine-learning study of how wood bends.
+  Before the PhD, I worked as an architectural designer in Shanghai. I designed Xiayan Road Station
+  and led the design team on a bid for four stations.
 shop:
-  heading: "Fab lab and shop"
-  intro: "I have worked in the fab lab and robot cell at the UVA School of Architecture since 2023."
+  heading: "Fabrication experience"
+  intro: "I have worked in the fabrication lab and robot cell at the UVA School of Architecture since 2023."
   items:
-    - machine: "KUKA KR 10, plastic pellets"
+    - machine: "KUKA KR\u00a010, plastic pellets"
       made: "I print with a single-screw extruder."
       link: "/projects/vision-guided-pellet-extrusion/"
-    - machine: "KUKA KR 10, clay"
+    - machine: "KUKA KR\u00a010, clay"
       made: "I mounted, wired and calibrated the extruder and wrote the robot programs."
       link: "/projects/clay-paste-extruder/"
-    - machine: "KUKA KR 10, oyster-shell paste"
+    - machine: "KUKA KR\u00a010, oyster-shell paste"
       made: "I printed mycelium-mineral panels up to 400\u00a0×\u00a0400\u00a0mm."
       link: "/projects/mycelium-mineral-panels/"
-    - machine: "KUKA KR 120 large-format cell"
+    - machine: "KUKA KR\u00a0120 large-format cell"
       made: "I helped supervise printing and prepare materials for my advisor's course project, a furniture-scale chair."
       link: "https://baharlou.com/projects/chair-no-7-human-parameters-in-circular-design-of-everyday-things/"
     - machine: "FDM printers"
@@ -46,17 +47,17 @@ shop:
     - machine: "Arduino and sensors"
       made: "I built a humidity chamber to study how wood bends as its moisture changes."
       link: "/projects/wood-hygroscopic-ml/#humidity-chamber"
-  after: "I started woodworking as an undergraduate and now use most of the tools in the woodshop. I also use the CNC router, laser cutter, waterjet, spindle, welding equipment and the B700 computerized sewing machine. The lab also has a metal 3D printer and a shredder for failed prints. I helped with my advisor's talk on printing with recycled pellets."
+  after: "I started woodworking as an undergraduate and now use most of the tools in the woodshop. I also use the CNC router, laser cutter, waterjet, spindle, welding equipment and the B700 computerized sewing machine. I helped with my advisor's talk on printing with recycled pellets."
 contact:
   email: hjk6th@virginia.edu
   linkedin: https://www.linkedin.com/in/yema95
   github: https://github.com/yem-hjk6th
   orcid: https://orcid.org/0009-0005-4845-0937
 education:
-  - degree: "Ph.D., Constructed Environment"
+  - degree: "PhD candidate, Constructed Environment"
     school: "University of Virginia, School of Architecture"
     years: "2023 - present"
-    detail: "Dissertation proposal: Vision-Guided Synchronization of Robot Motion and Material Flow in Pellet Extrusion (defended 2026). Advisor: Dr.-Ing. Ehsan Baharlou."
+    detail: "I defended my dissertation proposal in 2026: Vision-Guided Synchronization of Robot Motion and Material Flow in Pellet Extrusion. Advisor: Dr.-Ing. Ehsan Baharlou."
   - degree: "Master of Architecture (M.Arch)"
     school: "University of Southern California, School of Architecture"
     years: "2019 - 2021"

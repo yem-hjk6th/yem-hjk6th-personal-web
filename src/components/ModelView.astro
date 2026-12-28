@@ -1,0 +1,20 @@
+---
+// The model view (RevitView.astro) in the lead slot of a project page. `media.model_view` in projects.yaml names the story.
+// The model lies in public/media/<slug>/: with a draft the build takes that folder out again (astro.config.mjs), an imported file would stay in the output.
+import type { ImageMetadata } from 'astro';
+import type { ModelViewData } from '../lib/media';
+import RevitView from './RevitView.astro';
+import terrace from '../scripts/terrace/story.js';
+import garage from '../scripts/garage/story.js';
+import seventh from '../scripts/zoning/seventh.js';
+import prefab from '../scripts/prefab/story.js';
+interface Props { data: ModelViewData; poster: ImageMetadata; narrow?: ImageMetadata; loading?: 'eager' | 'lazy' }
+const STORIES = {
+  terrace: { story: terrace, model: '/media/terrace-villa/model.json' },
+  garage: { story: garage, model: '/media/corner-park-villa/model.json' },
+  seventh: { story: seventh, model: '/media/aec-workflow/seventh.json' },
+  prefab: { story: prefab, model: '/media/prefab-coordination/model.json' },
+};
+const { data, poster, narrow, loading } = Astro.props, { story, model } = STORIES[data.story];
+---
+<RevitView model={model} story={story} label={data.label} caption={data.caption} legend={data.legend} poster={poster} narrow={narrow} words={data.words} loading={loading} panel={story.tabs?.length !== 0} />

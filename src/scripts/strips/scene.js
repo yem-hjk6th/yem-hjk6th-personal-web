@@ -3,10 +3,10 @@
 // Units: mm, z up, bench at z = 0. The strips bend in the plane x-z, the viewer stands at -y. Positive curvature bends to the left.
 import { AmbientLight, BoxGeometry, BufferAttribute, DataTexture, DoubleSide, DynamicDrawUsage, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3, Vector4 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { createContact } from '../printcell/contact.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
-import { TOP } from '../woodbend/data.js';
+import { HELD, TOP } from '../woodbend/data.js';
 import { clearBox, clipShapes, lineKit, lit, MAPLE, sideLight, squared, surface } from '../woodbend/parts.js';
 import { BOX, CHANGES, flight, GONE, LIFT, LONG, ORDER, PLACE, PLAN, pose, soft, SPOTS, THICK, tip, WIDE } from './course.js';
 
@@ -20,14 +20,14 @@ const BENT = `attribute vec4 iFoot, iForm; vec3 bentP, bentN; float thru;
     bentP = iFoot.xyz + vec3(P.x, q.y, P.y) * iFoot.w; bentN = vec3(N.x * n.x + T.x * n.z, n.y, N.y * n.x + T.y * n.z);
   }`;
 
-export function createStripScene(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene } = stage; scene.traverse((o) => { if (o instanceof AmbientLight) o.intensity = 0.12; });
+export async function createStripScene(canvas, quality) {
+  const stage = await openStage(canvas, quality), { scene } = stage; scene.traverse((o) => { if (o instanceof AmbientLight) o.intensity = 0.12; });
   const G = Object.fromEntries(['box', 'sheet', 'row', 'plan'].map((k) => [k, { show: { value: 1 }, g: new Group() }])); Object.values(G).forEach((q) => scene.add(q.g));
   const pool = { mid: { value: new Vector3() }, span: { value: new Vector3(520, 420, 1e6) } }, wall = { mid: { value: new Vector3(0, 0, 110) }, span: { value: new Vector3(330, 1e6, 300) } }, light = sideLight(stage), V = new Vector3();
   const bench = new Mesh(new BoxGeometry(5200, 5200, 12), lit(new MeshStandardMaterial({ color: 0x141518, roughness: 0.62, metalness: 0.05 }), pool)); bench.position.z = -6; bench.receiveShadow = true; scene.add(bench);
 
   // ---- strips: one body, bent and placed by the numbers of each instance
-  const N = 34, S = Array.from({ length: N }, (_, i) => (i ? (LONG * (i - 1)) / (N - 2) : -8)), COUNT = CHANGES.length; // the first section sits in the clamp
+  const N = 34, S = Array.from({ length: N }, (_, i) => (i ? (LONG * (i - 1)) / (N - 2) : -HELD)), COUNT = CHANGES.length; // the first section sits in the clamp
   const body = (() => {
     const g = new InstancedBufferGeometry(), at = [], nor = [], idx = [], add = (s, [d, y], gl, ...n) => { at.push(s, y * HALF, d, gl); nor.push(...n); };
     [[[1, -1], [1, 1], 1, 0, 0], [[-1, 1], [-1, -1], -1, 0, 1], [[0, -1], [1, -1], 0, -1, 0], [[1, 1], [0, 1], 0, 1, 0], [[-1, -1], [0, -1], 0, -1, 2], [[0, 1], [-1, 1], 0, 1, 2]].forEach(([a, b, nd, ny, gl], q) => { // corner, corner, normal through, normal across, glass
@@ -88,8 +88,8 @@ export function createStripScene(canvas, quality) {
 
   const api = {
     stage,
-    /** s: place on the bar of states; leg: the way the strips are on; all: the floor plan instead, `spread` seconds after the strips started to move there; pick: the chosen strip; chosen: chosen changes; arc, ring: how much of their circles is drawn; dt: s for the mist */
-    frame(dt, { s = 0, leg, all = false, spread = 0, pick = 0, chosen = [], arc = 1, ring = 1, air: blow = 0 } = {}) {
+    /** s: place on the bar of states; leg: the way the strips are on; all: the floor plan instead, `spread` seconds after the strips started to move there; pick: the chosen strip; chosen: chosen changes; arc, ring: how much of their circles is drawn; grow: how far the arc is traced along the chosen strip; dt: s for the mist */
+    frame(dt, { s = 0, leg, all = false, spread = 0, pick = 0, chosen = [], arc = 1, grow = 1, ring = 1, air: blow = 0 } = {}) {
       const p = pose(s, leg), away = all ? soft(spread / LIFT) : 0, fly = all ? soft(spread / 1.8) : 0; strain.all = all; strain.spread = spread; strain.chosen = chosen;
       // strips
       if (!all) { p.k.forEach((k, i) => { strain.k[i] = k; strips.put(i, PLACE[i], 0, TOP, 1, k, THICK[i], i + 1.3, p.wet[i]); }); strips.done(6); } else {
@@ -104,7 +104,7 @@ export function createStripScene(canvas, quality) {
       // box, mist, sheet
       const down = all ? p.box * (1 - away) : p.box; G.box.show.value = clamp(down * 5); G.box.g.visible = down > 0.002; G.box.g.position.z = 350 * (1 - down); air.uA.value = p.mist * (1 - away); mist.visible = air.uA.value > 0.01; air.uT.value += blow * dt; G.sheet.show.value = 1 - away; G.sheet.g.visible = away < 1; sheet.material.depthWrite = away < 0.1;
       // circles
-      const k = strain.k[pick] ?? 0; own.position.x = PLACE[pick] ?? 0; own.visible = !all; if (!all) circle.set(Math.abs(k), 0, { arc, flip: k < 0 ? -1 : 1, ...rest(Math.abs(k), ring) });
+      const k = strain.k[pick] ?? 0; own.position.x = PLACE[pick] ?? 0; own.visible = !all; if (!all) circle.set(Math.abs(k), 0, { arc, grow, flip: k < 0 ? -1 : 1, ...rest(Math.abs(k), ring) });
       marks.forEach(({ g, r }, i) => { const n = chosen[i]; g.visible = all && n !== undefined; if (!g.visible) return; g.position.set(...SPOTS[n], 0); const c = CHANGES[n], q = flight(n, spread); r.set(c.dk * q.bend, 0, { arc: arc * smooth(q.bend * 3), ...rest(c.dk, ring), ...(chosen.length > 1 && { spoke: 0, most: 70 * c.dk }) }); });
       G.plan.g.visible = fly > 0; if (fly > 0) { const u = smooth((fly - 0.45) / 0.55); ruled.forEach((l) => l.show(u)); }
       // camera and light
@@ -122,7 +122,7 @@ export function createStripScene(canvas, quality) {
     beside(i, other) { const { all, spread } = strain, k = all ? CHANGES[i].dk * flight(i, spread).bend : strain.k[i], q = api.point(i, 1 + 14 / LONG), a = k * (LONG + 14), side = k < 0 !== Boolean(other) ? -1 : 1, x = side * Math.cos(a), z = side * Math.sin(a); return [[q[0] + x * 5, q[1], q[2] + z * 5], -50 + 50 * x, -50 - 50 * z]; },
     /** the strip closest to a place on the picture, or null; reach in px */
     nearest(px, py, reach) { let best = null, least = reach; const n = strain.all ? COUNT : 6; for (let i = 0; i < n; i++) for (let q = 0; q <= 8; q++) { const w = api.point(i, q / 8); w[1] += HALF; const [x, y] = api.project(w), d = Math.hypot(x - px, y - py); if (d < least) { least = d; best = i; } } return best; },
-    async warm() { Object.values(G).forEach((q) => { q.g.visible = true; }); mist.visible = own.visible = true; marks.forEach((q) => { q.g.visible = true; }); await stage.renderer.compileAsync(scene, stage.camera); },
+    async warm() { Object.values(G).forEach((q) => { q.g.visible = true; }); mist.visible = own.visible = true; marks.forEach((q) => { q.g.visible = true; }); await stage.prepare([[scene], ...contact.looks]); },
     dispose() { cloud.dispose(); body.dispose(); wood.dispose(); shade.dispose(); trace.m.material.dispose(); [...row.lines, ...floor.lines].forEach((m) => m.dispose()); contact.dispose(); stage.dispose(); },
   };
   return api;

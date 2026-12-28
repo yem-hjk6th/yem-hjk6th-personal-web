@@ -70,7 +70,7 @@ const { words } = data;
   .note { position: absolute; left: 1.1rem; top: 4.25rem; margin: 0; max-width: 24rem; font-size: .9375rem; line-height: 1.4; color: var(--ink); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
   .views, .full, .live, .read, .bar, .note { visibility: hidden; }
   .is-live :is(.views, .full, .read, .bar, .note) { visibility: visible; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .views { position: absolute; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
   .views button { padding: 0 1rem; }
@@ -80,7 +80,7 @@ const { words } = data;
   .full .out, .full[aria-pressed='true'] .in { display: none; } .full[aria-pressed='true'] .out { display: inline; }
   .read { position: absolute; left: 1.1rem; bottom: 1rem; margin: 0; display: flex; gap: 1.75rem; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
   .read dt { color: var(--muted); font-size: .875rem; line-height: 1.3; }
-  .read dd { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; white-space: nowrap; min-width: 5.2ch; }
+  .read dd { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' var(--w-text); white-space: nowrap; min-width: 5.2ch; }
   .read .w dd { color: var(--gold); } .read .w dd:global(.is-old) { color: var(--muted); }
   .read dd:global(.is-cam) { color: var(--blue); }
   .read dd:global(.is-old) { color: var(--muted); }
@@ -108,22 +108,22 @@ const { words } = data;
   @container (max-width: 40rem) {
     .stage { aspect-ratio: 4 / 5; }
     .views { left: .6rem; top: .6rem; gap: .3rem; }
-    .views button { padding: 0 .8rem; font-size: .875rem; }
+    .views button { padding: 0 .65rem; font-size: .875rem; }
     .full { right: .6rem; top: .6rem; }
     .note { left: .75rem; top: 3.9rem; font-size: .875rem; max-width: 80%; }
     .read { left: .75rem; right: .75rem; bottom: .7rem; gap: .5rem 1.1rem; justify-content: space-between; }
     .read dd { font-size: 1.0625rem; min-width: 0; }
     .read dt { font-size: .8125rem; }
     .live { bottom: 4.1rem; right: .75rem; width: 34%; }
-    .live span { font-size: .75rem; left: .4rem; bottom: .2rem; white-space: nowrap; font-variation-settings: 'wdth' 80; }
+    .live span { font-size: .8125rem; left: .4rem; bottom: .2rem; white-space: nowrap; }
     .stage::after { height: 26%; background: linear-gradient(transparent, rgb(0 0 0 / .8) 60%); }
     .bar { grid-template-columns: auto 1fr; gap: .75rem 1rem; }
     .chart { grid-column: 1 / -1; grid-row: 1; height: 7rem; }
     .side-ctl { display: flex; justify-content: flex-end; align-items: center; gap: .9rem; }
   }
   @container (max-width: 22rem) { /* the smallest phones: the three views end before the full screen button, the three readings inside the picture */
-    .views { left: .4rem; gap: .2rem; } .views button { padding: 0 .5rem; font-variation-settings: 'wdth' 78; }
-    .full { right: .4rem; } .live span { font-variation-settings: 'wdth' 68; }
+    .views { left: .4rem; gap: .2rem; } .views button { padding: 0 .4rem; }
+    .full { right: .4rem; }
     .read { left: .6rem; right: .6rem; gap: .5rem; } .read dd { font-size: 1rem; }
   }
 </style>

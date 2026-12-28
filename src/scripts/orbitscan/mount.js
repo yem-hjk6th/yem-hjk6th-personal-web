@@ -1,6 +1,6 @@
-// Clock, slider, buttons and words of the second print, which a stereo camera saw from 30 places. One round of two shots, 8 s: the surface that one view sees grows until
-// all 30 are in; then the camera goes close to the print, a blue edge comes in, and behind it the colors are gone: only the measured heights are left. The round runs once,
-// while most of the figure is in view, and rests there. "join" plays only when it is chosen, in three shots, 12 s: every view moves to its place and eight find none; the
+// Clock, slider, buttons and words of the second print, which a stereo camera saw from 30 places. One round of two shots, 13 s: the surface that one view sees grows until
+// all 30 are in; then the camera goes close to the print and a blue edge crosses it: behind it the colors are gone, only the measured heights are left. It comes back as far as
+// the middle. The round runs once, while most of the figure is in view, and rests there. "join" plays only when it is chosen, in three shots, 12 s: every view moves to its place and eight find none; the
 // eight are put in all the same; the photographs give the places of all. A click on a small picture: the viewer stands in the place of that camera.
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 import { reserve, run } from '../stairbuild/figure.js';
@@ -8,7 +8,8 @@ import { stand } from '../firstpicture.js';
 import { inView } from '../inview.js';
 
 const RAD = Math.PI / 180, HALF = 150; // mm: half the side of the close-up (PATCH in scene.js)
-const VIEWS = 3.6, NEAR = 4, JOIN = [5, 3, 4], STEP = 6; // s per shot; slider steps in one second of "join", so that every view has one of its own
+const GO = 1, ACROSS = 4, BARE = 1.6, BACK = 2.4; // s, second shot: the edge sets off, it crosses the print, only the heights are left, it comes back to the middle
+const VIEWS = 3.6, NEAR = GO + ACROSS + BARE + BACK + 0.6, JOIN = [5, 3, 4], STEP = 6; // s per shot; slider steps in one second of "join", so that every view has one of its own
 const LAST = { views: VIEWS, heights: NEAR, join: JOIN[0] + JOIN[1] + JOIN[2] };
 const FROM = 0.02, EVERY = 0.065, CAST = 0.55, SINK = 0.3; // s, first shot: the first of the other views, one after the next, its dots go down, they become part of the surface
 const FLY = 1.2, BLEND = 0.4; // s: a flight of the camera; one picture gives way to the next
@@ -27,6 +28,7 @@ export function mountOrbitScan(fig) {
   let count = 0, hand = false, edge = rm.matches ? 0 : HALF, near = rm.matches ? 1 : 0, ghost = 0; // count: so many views, chosen with the slider, 0: the clock says it; hand: the slider was moved
   let seat = -1, sit = 0, wipe = 1, slide = null, spot = 11, custom = null, hover = -1, turned = 0, grabbed = false;
   const put = (e, s) => { if (e.textContent !== s) e.textContent = s; }, ease = (u, a, b) => smooth(clamp((u - a) / (b - a))), to = (v, goal, s, dt) => (v === goal ? v : rm.matches ? goal : goal > v ? Math.min(goal, v + dt / s) : Math.max(goal, v - dt / s));
+  const across = (s) => lerp(HALF - 2 * HALF * smooth(clamp((s - GO) / ACROSS)), 0, smooth(clamp((s - GO - ACROSS - BARE) / BACK))), phrase = () => (step === 'join' ? part() : step === 'heights' && t >= GO + ACROSS ? 1 : 0); // where the edge is after s seconds; which sentence goes with this moment
   const part = () => (t <= JOIN[0] ? 0 : t <= JOIN[0] + JOIN[1] ? 1 : 2), start = (v) => 0.15 + 3.55 * ((v - 1) / (N - 2)) ** 0.85; // when a view begins to look for its place
 
   // ---- where every view is at the moment
@@ -71,7 +73,7 @@ export function mountOrbitScan(fig) {
   }
   function beside() { // what lies on either side of the edge, above its far end
     const a = smooth(near * 3 - 2) * (1 - smooth(sit * 4)), P = a > 0 ? [HALF, -HALF].map((y) => S.project([edge, y, 0])).sort((p, q) => p[1] - q[1])[0] : [0, 0];
-    sides.forEach((e, i) => { const q = a > 0 && (i ? P[0] + 14 + e.offsetWidth < w : P[0] - 14 - e.offsetWidth > 0) ? a * clamp((i ? HALF - 8 - edge : edge + HALF - 8) / 24) : 0; e.style.opacity = q.toFixed(2); if (q > 0) e.style.transform = `translate(${(P[0] + (i ? 10 : -10)).toFixed(1)}px, ${(P[1] - 6).toFixed(1)}px) translate(${i ? 0 : -100}%, -100%)`; });
+    sides.forEach((e, i) => { const q = a > 0 && (i ? P[0] + 14 + e.offsetWidth < w : P[0] - 14 - e.offsetWidth > 0) ? a * clamp((i ? HALF - 8 - edge : edge + HALF - 8) / 24) : 0; e.style.opacity = q.toFixed(2); if (a > 0) e.style.transform = `translate(${(P[0] + (i ? 10 : -10)).toFixed(1)}px, ${(P[1] - 6).toFixed(1)}px) translate(${i ? 0 : -100}%, -100%)`; });
   }
 
   // ---- the words
@@ -84,8 +86,8 @@ export function mountOrbitScan(fig) {
   }
   const label = () => { play.textContent = playing ? W.pause : W.play; };
   function say(force) {
-    const sat = seat >= 0, now = sat ? 'seat' : step, key = [now, step === 'join' && part(), small].join(), [a, b] = facts(); put(name, a); put(what, b);
-    if (key !== marked || force) { marked = key; fig.dataset.now = now; pills.forEach((p) => p.setAttribute('aria-pressed', String(!sat && p.dataset.step === step))); through.setAttribute('aria-pressed', String(sat)); put(through, sat ? W.leave : W.seat); put(note, sat ? W.seat_text : W.steps[step].text[step === 'join' ? part() : 0]); ends.forEach((s, i) => put(s, W.ends[now][i])); bar.setAttribute('aria-label', W.slider[now]); bar.min = now === 'views' ? 1 : 0; bar.max = { views: N, join: LAST.join * STEP }[now] ?? 100; }
+    const sat = seat >= 0, now = sat ? 'seat' : step, key = [now, phrase(), small].join(), [a, b] = facts(); put(name, a); put(what, b);
+    if (key !== marked || force) { marked = key; fig.dataset.now = now; pills.forEach((p) => p.setAttribute('aria-pressed', String(!sat && p.dataset.step === step))); through.setAttribute('aria-pressed', String(sat)); put(through, sat ? W.leave : W.seat); put(note, sat ? W.seat_text : W.steps[step].text[phrase()]); ends.forEach((s, i) => put(s, W.ends[now][i])); bar.setAttribute('aria-label', W.slider[now]); bar.min = now === 'views' ? 1 : 0; bar.max = { views: N, join: LAST.join * STEP }[now] ?? 100; }
     const v = String(Math.round(sat ? wipe * 100 : step === 'heights' ? ((edge + HALF) / (2 * HALF)) * 100 : step === 'join' ? t * STEP : Number.parseInt(a, 10) || N)), said = sat || step === 'heights' ? `${W.colors} ${v}%` : `${a}. ${b || note.textContent}`; if (bar.value !== v) bar.value = v; if (bar.getAttribute('aria-valuetext') !== said) bar.setAttribute('aria-valuetext', said);
     let any = false; thumbs.forEach((e) => { const i = Number(e.dataset.v), o = !sat && step === 'join' && !part() && t >= (hand ? ((i + 1) * JOIN[0]) / N - 0.01 : start(i) + 0.8); any ||= o; e.classList.toggle('on', o); }); tray.classList.toggle('on', any);
   }
@@ -103,7 +105,7 @@ export function mountOrbitScan(fig) {
     ghost = to(ghost, 0, BLEND, dt); if (!ghost && old.width) old.width = old.height = 0; near = to(near, step === 'heights' && seat < 0 ? 1 : 0, 0.8, dt);
     sit = clamp(sit + (seat >= 0 ? dt : -dt) / FLY); if (sit === 0 && seat < 0) slide = null; if (slide && sit === 1) { slide.t += dt; wipe = 1 - 0.5 * smooth(clamp((slide.t - 0.3) / 1.2)); if (slide.t > 1.6) slide = null; }
     if (playing && view.now && seat < 0 && dt > 0.002) {
-      t = Math.min(LAST[step], t + dt); if (step === 'heights') edge = lerp(HALF, 0, smooth(clamp((t - 1) / 1.5)));
+      t = Math.min(LAST[step], t + dt); if (step === 'heights') edge = across(t);
       if (t === LAST[step]) { if (step === 'views' && on) go('heights', 0, false); else { playing = false; label(); } }
     }
     say(); const key = [step, t, count, edge, near, ghost, w, h, sit, wipe, hover, seat, u.az.toFixed(5), u.el.toFixed(5), S.stage.blending].join(); still = key === last ? still + dt : 0; last = key; if (still < 0.3) draw(dt); // a picture that rests is not drawn again
@@ -126,7 +128,7 @@ export function mountOrbitScan(fig) {
     make: async (phone, signal) => {
       const [{ createOrbitScene, loadTexture }, { loadOrbit }, { Vector3 }] = await Promise.all([import('./scene.js'), import('./data.js'), import('three')]), f = fig.dataset.folder; const [D, atlas, surface, colors, relief] = await Promise.all([loadOrbit(`${f}orbit.bin`, signal), ...[(pics = `${f}${phone ? 'photos_small' : 'photos'}.webp`), `${f}surface.webp`, `${f}print_colors.webp`, `${f}print_heights.webp`].map(loadTexture)]);
       info = D.h.views; N = info.length; odd = info.findIndex((i) => i.wrong && i.placed); tagText.textContent = W.wrong.replace('%', odd + 1); T = loadTexture; const any = new Uint8Array(D.sees[0].length); share = D.sees.map((s) => { let c = 0; for (let i = 0; i < any.length; i++) { any[i] |= s[i]; c += any[i]; } return c; }).map((c, _, l) => c / l[l.length - 1]); // share of the joined surface that the first views see
-      const s = createOrbitScene(canvas, D, { dpr: phone ? 1.75 : 2, atlas, surface, colors, relief }); s.aim = new Vector3(); return s;
+      const s = await createOrbitScene(canvas, D, { dpr: phone ? 1.75 : 2, atlas, surface, colors, relief }); s.aim = new Vector3(); return s;
     },
     ready(s) {
       S = s; more = true; if (!thumbs.length) thumbs = info.flatMap((i, v) => { if (i.placed) return []; const e = document.createElement('i'); e.dataset.v = v; e.style.backgroundImage = `url(${pics})`; e.style.backgroundPosition = `${(v % 6) * 20}% ${((v / 6) | 0) * 25}%`; strip.append(e); return [e]; }); S.resize(...S.stage.size); label(); say(true); draw(0);
@@ -138,7 +140,7 @@ export function mountOrbitScan(fig) {
   }), view = inView($('.stage'), () => live.kick());
   const act = (f) => (...a) => { if (S) f(...a); else early = () => f(...a); };
   live.on(play, 'click', act(() => {
-    if (playing) playing = false; else { playing = !rm.matches; hand = false; count = 0; if (step !== 'join') on = true; if (t >= LAST[step]) { if (rm.matches) go(step === 'join' ? 'join' : 'heights', LAST[step]); else go(step === 'join' ? 'join' : 'views', 0); } } label(); say(); still = 0; live.kick(); }));
+    if (playing) playing = false; else { playing = true; hand = false; count = 0; if (step !== 'join') on = true; if (t >= LAST[step]) go(step === 'join' ? 'join' : 'views', 0); } label(); say(); still = 0; live.kick(); }));
   pills.forEach((b) => live.on(b, 'click', act(() => { const next = b.dataset.step, same = step === next && seat < 0; if (next === 'join') { go('join', rm.matches ? LAST.join : 0); playing = !rm.matches; } else if (next === 'views') { playing = false; if (seat >= 0) take(-1); else if (same) { count = 0; t = VIEWS; } else go('views', VIEWS, step === 'join'); } else if (!same) { on = playing = !rm.matches; go('heights', rm.matches ? NEAR : 0, step === 'join' || seat >= 0 || sit > 0); } label(); say(true); still = 0; live.kick(); })));
   live.on(bar, 'input', act(() => { const q = Number(bar.value); playing = on = false; if (seat >= 0) { slide = null; wipe = q / 100; } else if (step === 'heights') slideTo((q / 100) * 2 * HALF - HALF); else if (step === 'views') { count = q; t = VIEWS; } else { hand = true; t = q / STEP; } label(); say(); still = 0; live.kick(); }));
   live.on(through, 'click', act(() => take(seat >= 0 ? -1 : step === 'views' && count ? count - 1 : spot)));

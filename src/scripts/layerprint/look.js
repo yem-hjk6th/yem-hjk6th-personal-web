@@ -1,5 +1,5 @@
 // Light, material of the printed bead, and the print bed of the curved-layer figure. The light on the beads is computed ahead (print.bin), so grooves and undersides are dark by themselves; the heads throw their shadow live.
-import { Color, CylinderGeometry, ExtrudeGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, ShaderChunk, Shape, Vector2, Vector3 } from 'three';
+import { Color, CylinderGeometry, ExtrudeGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, ShaderChunk, Shape, Vector2, Vector3, Vector4 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const at = (deg, z) => new Vector3(Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180), z).normalize(), tint = (hex) => new Color(hex);
@@ -12,22 +12,24 @@ const SHADE = `uniform sampler2D tShade; uniform mat4 uShade; uniform float uSha
   float headShade(vec3 p) { vec2 q = (uShade * vec4(p, 1.)).xy * .5 + .5; float s = 0.; for (int i = 0; i < 9; i++) { float a = 2.4 * float(i), r = uShadeR * sqrt((float(i) + .5) / 9.); s += textureLod(tShade, q + r * vec2(cos(a), sin(a)), 3.).r; } return 1. - uShadeOn * s / 9.; }`;
 const LIGHTS = ShaderChunk.lights_fragment_begin, HEMI = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );', DIRECT = 'getDirectionalLightInfo( directionalLight, directLight );';
 
-/** the bead: grows to the arc length uS (lap uU), sinks behind the nozzle, and its light changes with the laps printed since */
+/** the bead: grows to the arc length uS (lap uU), sinks behind the nozzle, and its light changes with the laps printed since.
+ *  uCut: the part is cut open on a plane through its axis: direction of the plane (cos, sin), the angle that is open so far (0 .. pi, from the plane round the front), and how much darker the wall behind the cut is */
 export function beadMaterial(max, shade) {
-  const L = lamps(), u = { uS: { value: 0 }, uU: { value: 0 }, uEnd: { value: 40 }, uSink: { value: 11 }, uFront: { value: new Vector3() }, uMax: { value: new Vector2(...max) }, uFresh: { value: 0 }, uFar: { value: 0 }, uKey: { value: L.key.dir }, uRim: { value: L.rim.dir }, uKeyC: { value: L.key.color }, uRimC: { value: L.rim.color } };
+  const L = lamps(), u = { uS: { value: 0 }, uU: { value: 0 }, uEnd: { value: 40 }, uSink: { value: 11 }, uFront: { value: new Vector3() }, uMax: { value: new Vector2(...max) }, uFresh: { value: 0 }, uFar: { value: 0 }, uCut: { value: new Vector4(1, 0, 0, 0) }, uKey: { value: L.key.dir }, uRim: { value: L.rim.dir }, uKeyC: { value: L.key.color }, uRimC: { value: L.rim.color } };
   const m = new MeshPhysicalMaterial({ color: 0xeab645, roughness: 0.4, metalness: 0, specularIntensity: 0.75 }); m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, shade);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 aOff, aRun, aWall; attribute vec4 aLit0, aLit1, aLit2, aFar0, aFar1, aFar2; uniform float uS, uU, uEnd, uSink, uFar; uniform vec3 uFront; uniform vec2 uMax; varying vec2 vE; varying vec3 vP; varying float vBack;
+      attribute vec3 aOff, aRun, aWall; attribute vec4 aLit0, aLit1, aLit2, aFar0, aFar1, aFar2; uniform float uS, uU, uEnd, uSink, uFar; uniform vec3 uFront; uniform vec2 uMax; varying vec2 vE; varying vec3 vP, vO; varying float vBack;
       float part(float x, float a, float b, float rest) { a = min(a, rest); b = min(b, rest); return clamp((x - a) / max(b - a, 1e-3), 0., 1.); }`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mix(normal, aWall, uFar)); // beads finer than the pixels make no pattern')
       .replace('#include <begin_vertex>', `float ds = uS - aRun.x, age = max(uU - aRun.y, 0.), rest = uEnd - aRun.y, back = max(ds, 0.), k = 1. - clamp(back / 1.5, 0., 1.); k = sqrt(max(1. - k * k, 0.)); // round end under the nozzle
         vec3 transformed = ds > 0. ? position + aOff * k : uFront; transformed.z += ds > 0. ? aRun.z * exp(-back / uSink) * (1. + back / uSink) : 0.; // a hanging stretch sinks behind the nozzle
         vec4 l0 = mix(aLit0, aFar0, uFar), l1 = mix(aLit1, aFar1, uFar), l2 = mix(aLit2, aFar2, uFar); vec2 e = mix(l0.xy, l0.zw, part(age, 1., 1.25, rest)); e = mix(e, l1.xy, part(age, 1.25, 2.25, rest)); e = mix(e, l1.zw, part(age, 2.25, 4., rest)); e = mix(e, l2.xy, part(age, 4., 8., rest)); e = mix(e, l2.zw, part(age, 8., 1e3, rest));
-        vE = e * e * uMax; vBack = back; vP = (modelMatrix * vec4(transformed, 1.)).xyz;`);
+        vE = e * e * uMax; vBack = back; vO = transformed; vP = (modelMatrix * vec4(transformed, 1.)).xyz;`);
     const cut = LIGHTS.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), end = LIGHTS.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SHADE}\nuniform vec3 uKey, uRim, uKeyC, uRimC; uniform float uFresh; varying vec2 vE; varying vec3 vP; varying float vBack;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SHADE}\nuniform vec3 uKey, uRim, uKeyC, uRimC; uniform vec4 uCut; uniform float uFresh; varying vec2 vE; varying vec3 vP, vO; varying float vBack;`)
+      .replace('#include <clipping_planes_fragment>', 'float edge = 0.; if (uCut.z > 0.) { float a = dot(vO.xy, vec2(uCut.y, -uCut.x)), t = atan(a, dot(vO.xy, uCut.xy)) - uCut.z; if (a > 0. && t < 0.) discard; edge = a > 0. ? 1. - smoothstep(.45, .8, t * length(vO.xy)) : 0.; }')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uFresh * exp(-vBack / 26.); // fresh material behind the nozzle is a little brighter')
       .replace('#include <lights_fragment_begin>', `${LIGHTS.slice(0, cut)}
         { float sh = headShade(vP); vec3 K = normalize((viewMatrix * vec4(uKey, 0.)).xyz), R = normalize((viewMatrix * vec4(uRim, 0.)).xyz); float nk = saturate(dot(geometryNormal, K)), nr = saturate(dot(geometryNormal, R));
@@ -35,7 +37,7 @@ export function beadMaterial(max, shade) {
           reflectedLight.directDiffuse += (vE.x * (.14 + .86 * sh) * uKeyC + vE.y * uRimC) * BRDF_Lambert(material.diffuseContribution);
           reflectedLight.directSpecular += 2.9 * seenK * nk * uKeyC * BRDF_GGX(K, geometryViewDir, geometryNormal, wide) + 2.2 * seenR * nr * uRimC * BRDF_GGX(R, geometryViewDir, geometryNormal, wide); }
         ${LIGHTS.slice(end).replace(HEMI, '')}`)
-      .replace('#include <opaque_fragment>', 'outgoingLight += totalSpecular * (vec3(1., .86, .6) - 1.) + diffuseColor.rgb * (totalDiffuse * .3 + diffuseColor.rgb * .018); // light thrown from bead to bead stays warm\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight += totalSpecular * (vec3(1., .86, .6) - 1.) + diffuseColor.rgb * (totalDiffuse * .3 + diffuseColor.rgb * .018); // light thrown from bead to bead stays warm\noutgoingLight = mix(outgoingLight * (1. - uCut.w), vec3(.4, .58, 1.), edge); // a blue line runs round where the cut opens\n#include <opaque_fragment>');
   };
   return m;
 }

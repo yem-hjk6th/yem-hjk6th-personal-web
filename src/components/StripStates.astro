@@ -1,17 +1,17 @@
 ---
 // Six maple strips on glass fiber in eight measured states, and every measured change of curvature as one strip on a floor plan
-// (`strip_states:` in projects.yaml). The still picture is the first live picture: the last state, with the farthest bends behind it. Code: ../scripts/strips/.
+// (`strip_states:` in projects.yaml). The still picture is the first live picture: the first state. Code: ../scripts/strips/.
 import type { ImageMetadata } from 'astro';
 import Still from './Still.astro';
 import FigureText from './FigureText.astro';
-import { arc, BY_BEND, CHANGES, inBox, LAST, STATES, stateLine, stripLine } from '../scripts/strips/course.js';
+import { arc, BY_BEND, CHANGES, inBox, LAST, STATES, stateLine } from '../scripts/strips/course.js';
 interface Props {
   data: { poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: Record<string, string> & { states: Record<string, { name: string; short: string; text: string }> } };
   poster: ImageMetadata;
   narrow: ImageMetadata;
 }
 const { data, poster, narrow } = Astro.props;
-const { words } = data, states = STATES.map((s: { id: string }) => words.states[s.id]!), end = states[LAST]!;
+const { words } = data, states = STATES.map((s: { id: string }) => words.states[s.id]!), first = states[0]!;
 const zones = STATES.reduce((z: { wet: boolean; n: number }[], _: unknown, i: number) => { const wet = inBox(i), q = z[z.length - 1]; if (q?.wet === wet) q.n += 1; else z.push({ wet, n: 1 }); return z; }, []); // neighbors in the same place share a name
 const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: number, i: number) => `M${i} 40V${(40 - (38 * CHANGES[n]!.dk) / most).toFixed(1)}`).join('');
 ---
@@ -22,26 +22,26 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
       <button type="button" data-view="all" aria-pressed="false">{words.all}</button>
     </div>
     <div class="stage" role="group" aria-label={data.label}>
-      <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 32rem)" />
+      <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 32.6rem)" />{/* up to here the picture is square: 30rem of the figure */}
       <canvas aria-hidden="true"></canvas>
       <div class="tags" aria-hidden="true"></div>
       <div class="feet" role="group" aria-label={words.choose}></div>
     </div>
     <div class="facts">
-      <p class="name" data-out="name">{end.name}</p>
-      <p class="vals" data-out="vals" set:html={stateLine(LAST, words)} />
-      <p class="own" data-out="own">{stripLine(LAST, 0, words)}</p>
+      <p class="name" data-out="name">{first.name}</p>
+      <p class="vals" data-out="vals" set:html={stateLine(0, words)} />
+      <p class="own" data-out="own">{"\u00a0"}</p>{/* keeps the height of its line until the script sets it */}
     </div>
     <div class="time">
       <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
       <div class="panels" data-keys>
         <div data-panel="six">
           <div class="marks" role="group" aria-label={words.slider}>
-            {states.map((s, i) => <button type="button" data-state={i} class:list={{ wet: inBox(i), first: inBox(i) && !inBox(i - 1), last: inBox(i) && !(i < LAST && inBox(i + 1)) }} aria-pressed={i === LAST ? 'true' : 'false'} aria-label={s.name}>
+            {states.map((s, i) => <button type="button" data-state={i} class:list={{ wet: inBox(i), first: inBox(i) && !inBox(i - 1), last: inBox(i) && !(i < LAST && inBox(i + 1)) }} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={s.name}>
               <svg viewBox="-21 -36 42 38" aria-hidden="true"><path class="up" d="M0 0V-35" /><path class="bend" d={arc(STATES[i]!.k[0]!, 0.25)} /></svg><span>{s.short}</span>
             </button>)}
           </div>
-          <input type="range" data-act="time" min="0" max={LAST} step="0.01" value={LAST} aria-label={words.slider} aria-valuetext={end.name} />
+          <input type="range" data-act="time" min="0" max={LAST} step="0.01" value="0" aria-label={words.slider} aria-valuetext={first.name} />
           <div class="zones" aria-hidden="true">{zones.map((z) => <span style={`grid-column: span ${z.n}`}>{z.wet ? words.zone_wet : words.zone_room}</span>)}</div>
         </div>
         <div data-panel="all">
@@ -51,7 +51,7 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
         </div>
       </div>
     </div>
-    <p class="note" data-out="note">{end.text}</p>
+    <p class="note" data-out="note">{first.text}</p>
   </div>
   <figcaption><FigureText caption={data.caption} legend={data.legend} /></figcaption>
   <noscript><style is:inline>.str-fig :is(.views, .time) { display: none !important; }</style></noscript>
@@ -79,21 +79,21 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
   .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 auto auto 0; width: 70%; height: 42%; pointer-events: none; background: radial-gradient(100% 100% at 0 0, rgb(0 0 0 / .8), rgb(0 0 0 / .5) 45%, transparent 78%); }
   .tags, .feet { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
   .str-fig:not(.is-ready) :is(.tags, .feet) { visibility: hidden; } /* they stand in the corner until the first live picture has placed them */
-  .tags :global(span) { position: absolute; left: 0; top: 0; width: max-content; padding: 0 5px; border-radius: 4px; font-size: .875rem; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; will-change: transform; }
+  .tags :global(span) { position: absolute; left: 0; top: 0; width: max-content; padding: 0 5px; border-radius: 4px; font-size: .875rem; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' var(--w-text); text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; will-change: transform; }
   .tags :global(.axis) { white-space: pre; }
   .tags :global(.blue) { color: var(--blue); }
   .tags :global(.r) { font-size: 1rem; font-weight: 700; background: rgb(0 0 0 / .55); }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .views { position: absolute; z-index: 3; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
   .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
-  .feet :global(button) { position: absolute; left: 0; top: 0; min-height: 0; padding: 1px 5px; border: 0; border-radius: 4px; background: rgb(0 0 0 / .66); font: inherit; font-size: .875rem; line-height: 1.35; color: var(--ink); white-space: nowrap; cursor: pointer; pointer-events: auto; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 86; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; }
+  .feet :global(button) { position: absolute; left: 0; top: 0; min-height: 0; padding: 1px 5px; border: 0; border-radius: 4px; background: rgb(0 0 0 / .66); font: inherit; font-size: .875rem; line-height: 1.35; color: var(--ink); white-space: nowrap; cursor: pointer; pointer-events: auto; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' var(--w-text); text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; }
   .feet :global(button)::before { content: ''; position: absolute; inset: -26px -4px -6px; } /* the clamp above the number belongs to the target */
   .feet :global(i) { font-style: normal; }
   .feet :global(button[aria-pressed='true']) { color: var(--blue); font-weight: 700; }
   .facts { position: relative; z-index: 2; grid-area: 1 / 1; align-self: start; justify-self: start; margin: 4.3rem 0 0 1.1rem; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
   .facts p { margin: 0; font-size: .9375rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
-  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; font-variation-settings: 'wdth' 92; }
+  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; font-variation-settings: 'wdth' var(--w-text); }
   .vals :global(span) { white-space: nowrap; margin-right: 1.1rem; }
   .vals :global(b) { font-weight: 400; color: var(--muted); }
   .vals :global(i) { font-style: normal; }
@@ -123,7 +123,7 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
   .bars path { stroke: var(--wood); stroke-width: 5; opacity: .6; vector-effect: non-scaling-stroke; }
   .bars .on { stroke: var(--blue); opacity: 1; }
   .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: .875rem; line-height: 1.35; }
-  .note { margin: .7rem 0 0; max-width: 66ch; }
+  .note { margin: .7rem 0 0; max-width: 66ch; min-height: 2lh; } /* room for the longest note from the start; the script sets the exact height */
   .views, .play, .panels { transition: opacity .4s; opacity: 0; visibility: hidden; }
   .is-ready :is(.views, .play, .panels) { opacity: 1; visibility: visible; }
   .is-off :is(.views, .time, .tags, .feet) { display: none; }
@@ -144,12 +144,13 @@ const most = CHANGES[BY_BEND[BY_BEND.length - 1]!]!.dk, bars = BY_BEND.map((n: n
     .panels { grid-area: 4 / 1 / auto / -1; }
     .marks span { display: none; }
     .marks svg { width: 100%; }
-    .zones { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); text-align: center; color: var(--muted); font-size: .875rem; line-height: 1.35; font-variation-settings: 'wdth' 84; }
+    .zones { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); text-align: center; color: var(--muted); font-size: .875rem; line-height: 1.35; }
     .note { grid-area: 5 / 1 / auto / -1; margin-top: 0; font-size: .9375rem; }
   }
   @container (max-width: 40rem) { .stage { aspect-ratio: 4 / 3; } }
-  @container (max-width: 30rem) { .stage { aspect-ratio: 1; } .facts p:not(.name) { font-variation-settings: 'wdth' 88; } .vals :global(span) { margin-right: .4rem; } .vals :global(span:last-child) { margin-right: 0; } .bars path { stroke-width: 3; } }
-  @container (max-width: 22rem) { .facts p:not(.name) { font-variation-settings: 'wdth' 80; } }
-  @container (max-width: 21rem) { .feet :global(button:not(:last-child) i) { display: none; } .facts p:not(.name) { font-size: .875rem; font-variation-settings: 'wdth' 75; } .views button, .play { padding: 0 .6rem; } }
+  @container (max-width: 30rem) { .stage { aspect-ratio: 1; } .note { min-height: 3lh; } .vals :global(span) { margin-right: .4rem; } .vals :global(span:last-child) { margin-right: 0; } .bars path { stroke-width: 3; } }
+  @container (max-width: 25rem) { .feet :global(button:not(:last-child) i) { display: none; } }
+  @container (max-width: 22rem) { .zones { letter-spacing: -.03em; } } /* the words stand under single marks */
+  @container (max-width: 21rem) { .facts p:not(.name) { font-size: .875rem; } .views button, .play { padding: 0 .6rem; } }
   @media (min-width: 64rem) { .str-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
 </style>

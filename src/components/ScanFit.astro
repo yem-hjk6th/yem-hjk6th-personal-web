@@ -70,7 +70,7 @@ const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).repl
   .tag { position: absolute; z-index: 2; left: 0; top: 0; width: max-content; padding: .05rem .45rem; text-shadow: 0 0 2px #000, 0 0 5px #000, 0 0 9px #000, 0 0 14px #000; color: var(--blue); font-size: 1.125rem; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; will-change: transform; transition: color .25s; }
   .tag:global(.tight) { color: var(--ink); }
   .tag:global(.lim) { font-size: .9375rem; font-weight: 400; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button { transition: background-color .25s, border-color .25s, color .25s; }
   button:hover { border-color: var(--ink); }
   .grip { position: absolute; z-index: 3; left: 0; top: 0; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; visibility: hidden; }
@@ -79,7 +79,7 @@ const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).repl
   .views button[aria-pressed='true'], .picks button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   .facts { position: absolute; z-index: 2; left: 1.1rem; top: 4.3rem; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
   .facts p { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--muted); }
-  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' 92; }
+  .facts .name { font-size: 1.25rem; font-weight: 700; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' var(--w-text); }
   .facts .name:global(.blue) { color: var(--blue); }
   .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; margin-top: .9rem; }
   .play { min-width: 5rem; background: transparent; }
@@ -124,7 +124,7 @@ const words: Props['data']['words'] = JSON.parse(JSON.stringify(data.words).repl
     .note { grid-row: 5; margin-top: 0; font-size: .9375rem; }
   }
   @container (max-width: 40rem) { .stage { aspect-ratio: 1; } }
-  @container (max-width: 30rem) { .stage { aspect-ratio: 4 / 5; } .tag { font-size: 1rem; } .views button, .picks button { font-variation-settings: 'wdth' 80; } }
-  @container (max-width: 21rem) { .views button { padding: 0 .3rem; } .views button, .picks button { font-variation-settings: 'wdth' 75; } }
+  @container (max-width: 30rem) { .stage { aspect-ratio: 4 / 5; } .tag { font-size: 1rem; } }
+  @container (max-width: 21rem) { .views button { padding: 0 .3rem; } }
   @media (min-width: 64rem) { .fit-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
 </style>

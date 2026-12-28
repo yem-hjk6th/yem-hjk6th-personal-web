@@ -5,19 +5,19 @@ import { clamp } from '../printcell/pack.js';
 import { reserve, run } from '../stairbuild/figure.js';
 import { after, arc, BY_BEND, changeLine, CHANGES, inBox, LAST, LONG, mm, PAIR, PLACE, PLAN, rests, SPREAD, stateLine, STATES, stripLine, THICK, way, WIDE } from './course.js';
 
-const FIRST = 0.45, FADE = 0.7, FRONT = -WIDE / 2 - 0.7; // s: the first look, a cross-fade; mm: the side of the strips that faces the viewer
-const TICKS = [...PLAN.ticks.t.map((t) => [`${t} mm`, [PLAN.x(t), PLAN.y(PLAN.ends[0]) - 8, 0], -50, 15]), ...PLAN.ticks.m.map((m) => [String(m), [PLAN.x(PLAN.side[1]) + 8, PLAN.y(m), 0], 0, -50])]; // text, place on the plan, shift in % of its size
+const TRACE = 0.8, FADE = 0.7, FRONT = -WIDE / 2 - 0.7; // s: the arc is traced along the first strip, a cross-fade; mm: the side of the strips that faces the viewer
+const TICKS = [...PLAN.ticks.t.map((t) => [`${t}\u00a0mm`, [PLAN.x(t), PLAN.y(PLAN.ends[0]) - 8, 0], -50, 15]), ...PLAN.ticks.m.map((m) => [String(m), [PLAN.x(PLAN.side[1]) + 8, PLAN.y(m), 0], 0, -50])]; // text, place on the plan, shift in % of its size
 
 export function mountStripStates(fig) {
   const $ = (s) => fig.querySelector(s), out = (k) => $(`[data-out="${k}"]`), rm = matchMedia('(prefers-reduced-motion: reduce)'), W = JSON.parse(fig.dataset.words), canvas = $('.stage canvas'), tags = $('.tags'), feet = $('.feet'), play = $('[data-act="play"]'), time = $('[data-act="time"]'), picker = $('[data-act="pick"]'), marks = [...fig.querySelectorAll('[data-state]')], views = [...fig.querySelectorAll('[data-view]')], texts = [out('name'), out('vals'), out('own'), out('note')];
-  let S = null, ghost = null, all = false, s = LAST, leg = null, stay = 0, spread = 0, playing = !rm.matches, wish = playing, tour = playing, goal = false, pick = 0, mine = false, chosen = PAIR, ring = 1, dim = 1, w = 0, h = 0, last = '', rest = 0, said = '', mouse = null, first = null, down = null, long = 0;
+  let S = null, ghost = null, all = false, s = 0, leg = null, stay = 0, spread = 0, playing = !rm.matches, wish = playing, tour = playing, goal = false, pick = 0, mine = false, chosen = PAIR, ring = 1, traced = 1, dim = 1, w = 0, h = 0, last = '', rest = 0, said = '', mouse = null, first = null, down = null, long = 0;
   const word = (i) => W.states[STATES[i].id], tell = (i) => (tour && W[`tour_${STATES[i].id}`]) || word(i).text, label = () => { play.textContent = playing || goal ? W.pause : W.play; }, landed = () => spread >= SPREAD;
   const now = () => (leg ? [leg.a, leg.b, leg.u] : [Math.floor(s), Math.min(LAST, Math.floor(s) + 1), s % 1]), bar = () => (leg ? leg.a + (leg.b - leg.a) * leg.u : s); // state before, state after, share of the way; place on the bar
 
   // ---- labels on the picture: "straight", radii, the axes of the plan, the thickness below each clamp
   const tag = (cls = '', text = '') => { const e = document.createElement('span'); e.className = cls; e.textContent = text; tags.append(e); let wide = 0; return { e, set(t) { if (e.textContent !== t) { e.textContent = t; wide = e.offsetWidth; } }, put(p, sx, sy, on = 1) { const q = on > 0.01 && S.project(p); e.style.opacity = on.toFixed(2); if (!q) return; const x = wide ? clamp(q[0] + (sx * wide) / 100, 4, w - wide - 4) : q[0]; e.style.transform = `translate(${x.toFixed(1)}px,${q[1].toFixed(1)}px) translate(${wide ? 0 : sx.toFixed(1)}%,${sy.toFixed(1)}%)`; } }; }; // a label whose words were set stays inside the picture
   const upright = tag('blue', W.straight), radii = [tag('blue r'), tag('blue r')], axes = TICKS.map(([t]) => tag('', t)), titles = [tag('axis', W.axis_t), tag('axis', W.axis_m)];
-  const nums = THICK.map((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `${t.toFixed(1)}<i> mm</i>`; b.setAttribute('aria-label', `${W.strip} ${i + 1}, ${t.toFixed(1)} mm ${W.thick}`); feet.append(b); return b; });
+  const nums = THICK.map((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `${t.toFixed(1)}<i>\u00a0mm</i>`; b.setAttribute('aria-label', `${W.strip} ${i + 1}, ${t.toFixed(1)}\u00a0mm ${W.thick}`); feet.append(b); return b; });
   function place(i) { // i: the state whose numbers stand there
     tags.style.opacity = feet.style.opacity = String(dim); feet.style.visibility = all ? 'hidden' : 'inherit';
     upright.put([PLACE[pick < 3 ? 5 : 0], FRONT, 38 + LONG + 10], -50, -100, all ? 0 : 1); nums.forEach((b, i) => { const [x, y] = S.project([PLACE[i], -25, 0]); b.style.transform = `translate(${x.toFixed(1)}px,${(y + 3).toFixed(1)}px) translate(-50%,0)`; });
@@ -31,33 +31,34 @@ export function mountStripStates(fig) {
     STATES.forEach((_, i) => { vals.innerHTML = stateLine(i, W); own.textContent = stripLine(i, 5, W); most = Math.max(most, c.offsetHeight); wide = Math.max(wide, c.offsetWidth); }); c.remove(); if (free) return [facts.offsetLeft + wide, facts.offsetTop + most]; facts.style.minHeight = `${most}px`; return [0, 0];
   }
 
-  // ---- the words: numbers are true for the picture above them; on the way from state to state they fade. A position between two states says so.
-  // In the tour the note under the picture comes as soon as the strips set out, so that there is time to read it; the line about one strip is there when the visitor pauses or points at a strip
+  // ---- the words: numbers and the note under the picture are true for the state above them; on the way to the next state they fade and come back on arrival. A position between two states says so.
+  // The name of the state comes as soon as the strips set out: it says what happens to them now. The line about one strip is there when the visitor pauses or points at a strip
   function say(force) {
-    const [a, b, u] = now(), between = !all && !playing && !goal && u > 0.01 && u < 0.99, n = u < 0.5 ? a : b, early = playing && leg && !all, m = early ? (u < 0.07 ? a : b) : n, key = all ? `all ${landed()} ${chosen}` : `${between || n} ${m} ${pick} ${tour}`;
-    const o = all || between || u === 0 ? 1 : u < 0.5 ? clamp(1 - u / 0.13) : clamp((u - 0.86) / 0.12), first = early ? (u < 0.07 ? 1 - u / 0.07 : clamp((u - 0.07) / 0.1)) : o; texts.forEach((e, q) => { e.style.opacity = !all || q !== 2 ? (q === 3 ? first : o).toFixed(2) : landed() ? '1' : '0'; });
+    const [a, b, u] = now(), between = !all && !playing && !goal && u > 0.01 && u < 0.99, n = u < 0.5 ? a : b, early = (playing || goal) && leg && !all, m = early ? (u < 0.07 ? a : b) : n, key = all ? `all ${landed()} ${chosen}` : `${between || n} ${m} ${pick} ${tour}`;
+    const o = all || between || u === 0 ? 1 : u < 0.5 ? clamp(1 - u / 0.13) : clamp((u - 0.86) / 0.12), first = early ? (u < 0.07 ? 1 - u / 0.07 : clamp((u - 0.07) / 0.1)) : o; texts.forEach((e, q) => { e.style.opacity = !all || q !== 2 ? ((q ? o : first) * dim).toFixed(2) : landed() ? '1' : '0'; });
     if (!all && Math.abs(Number(time.value) - bar()) > 0.004) time.value = bar().toFixed(2);
     if (key === said && !force) return; said = key; const [name, vals, own, note] = texts, set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
     if (all) { set(name, W.all_name); vals.innerHTML = ''; set(own, chosen.map((q) => changeLine(q, W)).join('\n')); set(note, !landed() ? W.all_start : chosen.length > 1 ? W.all_pair : W.all_one); picker.setAttribute('aria-valuetext', changeLine(chosen[0], W)); $('.bars .on').setAttribute('d', chosen.map((q) => { const x = BY_BEND.indexOf(q); return `M${x} 40V${(40 - (38 * CHANGES[q].dk) / CHANGES[BY_BEND[BY_BEND.length - 1]].dk).toFixed(1)}`; }).join('')); return; }
-    set(name, between ? W.between : word(n).name); vals.innerHTML = between ? '' : stateLine(n, W); set(own, between || (tour && playing && !mine && n !== LAST) ? '' : stripLine(n, pick, W)); set(note, between ? W.between_text : tell(m)); time.setAttribute('aria-valuetext', between ? W.between : word(n).name);
-    marks.forEach((b, q) => { b.setAttribute('aria-pressed', String(q === n && !between)); }); nums.forEach((b, q) => b.setAttribute('aria-pressed', String(q === pick)));
+    set(name, between ? W.between : word(m).name); vals.innerHTML = between ? '' : stateLine(n, W); set(own, between || (tour && playing && !mine) ? '' : stripLine(n, pick, W)); set(note, between ? W.between_text : tell(n)); time.setAttribute('aria-valuetext', between ? W.between : word(m).name);
+    marks.forEach((b, q) => { b.setAttribute('aria-pressed', String(q === m && !between)); }); nums.forEach((b, q) => b.setAttribute('aria-pressed', String(q === pick)));
   }
 
   // ---- picture
-  function draw(dt) { const [a, b, u] = now(); S.frame(dt, { s, leg: leg ?? undefined, all, spread, pick, chosen, ring, air: playing && !all && (inBox(a) || (u > 0 && inBox(b))) ? 1 : 0 }); place(u < 0.5 ? a : b); }
+  function draw(dt) { const [a, b, u] = now(); S.frame(dt, { s, leg: leg ?? undefined, all, spread, pick, chosen, ring, grow: traced * (2 - traced), air: playing && !all && (inBox(a) || (u > 0 && inBox(b))) ? 1 : 0 }); place(u < 0.5 ? a : b); }
   function cut(change) { // a cross-fade; the film never runs backward
     if (rm.matches) { change(); ring = 1; say(); draw(0); return; } draw(0); ghost.take(); change(); ring = 0; dim = 0; say(); draw(0); ghost.fade(FADE);
   }
-  const stand = (i) => { s = i; leg = null; stay = 0; };
+  const stand = (i) => { s = i; leg = null; stay = 0; traced = 1; }, begin = () => { stand(0); if (!rm.matches) traced = ring = 0; }; // a round begins with the first state; there the arc is traced along the strip, then come the rest of its circle and the radius
   function onward() { // the tour goes on: from between two states to the next one, from a state to the next stop, after the last one again to the first
-    const a = Math.floor(s), b = s > a ? a + 1 : after(a); if (b === null) cut(() => stand(0)); else leg = { a, b, u: s - a };
+    const a = Math.floor(s), b = s > a ? a + 1 : after(a); if (b === null) cut(begin); else { traced = 1; leg = { a, b, u: s - a }; }
   }
   function tick(dt) {
     ghost.step(dt); if (dim < 1) dim = Math.min(1, dim + dt / 0.5);
     if (all) { if (playing) { spread += dt; if (landed()) { spread = SPREAD; playing = false; label(); } } } else if (leg) { if (playing || goal) { leg.u += dt / way(leg.a, leg.b); if (leg.u >= 1) { stand(leg.b); goal = false; label(); } } } else if (playing && (stay += dt) > rests(s)) onward();
     if (mouse) { const n = S.nearest(...mouse, 26); mouse = null; canvas.style.cursor = n === null ? '' : 'pointer'; if (n !== null) choose(n); }
-    const want = (all ? landed() : !leg && s % 1 === 0) ? 1 : 0; ring = rm.matches || Math.abs(want - ring) < 0.004 ? want : ring + (want - ring) * (1 - Math.exp(-dt * (want ? 6 : 14))); say();
-    const u = S.stage.user, seen = [s, leg?.u, spread, all, pick, chosen, ring, dim, w, h, u.az.toFixed(5), u.el.toFixed(5)].join(); rest = seen === last ? rest + dt : 0; last = seen; if (rest < 0.3) draw(dt); // a picture that rests is not drawn again
+    if (traced < 1) traced = Math.min(1, traced + dt / TRACE);
+    const want = (all ? landed() : !leg && s % 1 === 0 && traced === 1) ? 1 : 0; ring = rm.matches || Math.abs(want - ring) < 0.004 ? want : ring + (want - ring) * (1 - Math.exp(-dt * (want ? 6 : 14))); say();
+    const u = S.stage.user, seen = [s, leg?.u, spread, all, pick, chosen, ring, traced, dim, w, h, u.az.toFixed(5), u.el.toFixed(5)].join(); rest = seen === last ? rest + dt : 0; last = seen; if (rest < 0.3) draw(dt); // a picture that rests is not drawn again
   }
   function choose(n) { // a strip, or a change on the plan
     if (!all && !mine) { mine = true; say(true); }
@@ -75,9 +76,9 @@ export function mountStripStates(fig) {
   const live = run(fig, {
     make: async (phone) => { const { createStripScene } = await import('./scene.js'); return createStripScene(canvas, { dpr: phone ? 1.75 : 2, shadow: phone ? 1536 : 2560 }); },
     ready(scene) {
-      S = scene; S.resize(...S.stage.size, over(), room()); ghost = createGhost(canvas); if (playing) stay = rests(LAST) - FIRST; label(); say(true); draw(0); // the last state, with everything the strips went through behind it, is the first picture; then the story begins
+      S = scene; S.resize(...S.stage.size, over(), room()); ghost = createGhost(canvas); if (playing) begin(); label(); say(true); draw(0); // the first picture is the first state, as on the still
       fig.strips = { scene: S, get s() { return bar(); }, get view() { return all ? 'all' : 'six'; }, get pick() { return all ? chosen : pick; }, get playing() { return playing; }, choose, play() { wish = playing = tour = true; label(); live.kick(); }, pause() { wish = playing = goal = false; label(); }, advance(dt) { rest = 0; for (let t = dt; t > 1e-6; t -= 0.05) tick(Math.min(0.05, t)); },
-        at({ view = 'six', state = LAST, u } = {}) { playing = wish = tour = goal = false; all = view === 'all'; chosen = PAIR; picker.value = String(BY_BEND.indexOf(PAIR[0])); fig.dataset.now = all ? 'all' : 'six'; views.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'all') === all))); spread = all ? (u ?? 1) * SPREAD : 0; if (!all) stand(state + (u ?? 0)); const a = S.stage.user; a.az = a.el = a.vaz = a.vel = 0; ring = (all ? landed() : s % 1 === 0) ? 1 : 0; dim = 1; label(); say(true); draw(0); return all ? spread : s; } };
+        at({ view = 'six', state = 0, u } = {}) { playing = wish = tour = goal = false; all = view === 'all'; chosen = PAIR; picker.value = String(BY_BEND.indexOf(PAIR[0])); fig.dataset.now = all ? 'all' : 'six'; views.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'all') === all))); spread = all ? (u ?? 1) * SPREAD : 0; if (!all) stand(state + (u ?? 0)); const a = S.stage.user; a.az = a.el = a.vaz = a.vel = 0; ring = (all ? landed() : s % 1 === 0) ? 1 : 0; dim = 1; label(); say(true); draw(0); return all ? spread : s; } };
       if (first) { const f = first; first = null; f(); }
     },
     tick, size(a, b) { w = a; h = b; long = 0; S?.resize(a, b, over(), room()); rest = 0; if (!S) room(); reserve(out('note'), [...Object.values(W.states).map((q) => q.text), W.between_text, W.all_start, W.all_pair, W.all_one]); }, grab() { rest = 0; },

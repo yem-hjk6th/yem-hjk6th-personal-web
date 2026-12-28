@@ -41,11 +41,11 @@ const { words } = data;
   .lanes, .ctl, .trace { visibility: hidden; } /* they keep their place while the 3D part loads */
   .is-live :is(.lanes, .ctl, .trace) { visibility: visible; }
   .lanes .right { text-align: right; }
-  .lanes p { margin: 0 0 .35rem; font-weight: 700; font-size: 1.0625rem; font-variation-settings: 'wdth' 92; }
+  .lanes p { margin: 0 0 .35rem; font-weight: 700; font-size: 1.0625rem; font-variation-settings: 'wdth' var(--w-text); }
   .lanes .right p { color: var(--blue); }
   .lanes dl { margin: 0; display: flex; gap: 1.4rem; } .lanes .right dl { justify-content: flex-end; }
   .lanes dt { color: var(--muted); font-size: .875rem; line-height: 1.3; }
-  .lanes dd { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 92; white-space: nowrap; }
+  .lanes dd { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' var(--w-text); white-space: nowrap; }
   .lanes .w dd { color: var(--gold); }
   .lanes .v { min-width: 6.75rem; }
   .lanes .v::after { content: ''; display: block; height: 4px; margin-top: .3rem; border-radius: 2px; background: linear-gradient(var(--ink), var(--ink)) 0 / calc(var(--p, .667) * 100%) 100% no-repeat, var(--rule); } /* the speed as a bar, two thirds are the normal speed: the robot with feedback is seen to slow down */
@@ -56,7 +56,7 @@ const { words } = data;
   .is-live .scene canvas { opacity: 1; } .is-live .scene :global(.poster) { opacity: 0; transition: opacity 0s .5s; }
   .ctl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; align-items: center; margin-top: 1rem; }
   .trace { margin-top: .75rem; }
-  .ctl button { font: inherit; font-size: .9375rem; font-weight: 600; min-width: 5rem; min-height: 44px; padding: 0 1.1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  .ctl button { font: inherit; font-size: .9375rem; font-weight: 600; min-width: 5rem; min-height: 44px; padding: 0 1.1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   .ctl button:hover { border-color: var(--ink); }
   .ctl label { display: grid; gap: .1rem; font-size: .9375rem; color: var(--muted); }
   .ctl b { color: var(--gold); font-variant-numeric: tabular-nums; display: inline-block; min-width: 3em; }
@@ -76,7 +76,7 @@ const { words } = data;
     .lanes dd { font-size: 1rem; }
   }
   @container (max-width: 23rem) { /* the smallest phones: both headings on one line, each reading below its name */
-    .lanes { gap: 0 1rem; } .lanes p { white-space: nowrap; font-size: 1rem; font-variation-settings: 'wdth' 84; }
+    .lanes { gap: 0 1rem; } .lanes p { white-space: nowrap; font-size: 1rem; }
     .lanes dl div { display: block; }
   }
 </style>

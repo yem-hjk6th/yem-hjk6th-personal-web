@@ -1,0 +1,23 @@
+---
+// The address of an older page whose content stands on another one now (`replaces:` in projects.yaml). It leads there: to the part that the link asked for, to the
+// part named in `to`, or to the top of the page. The host serves files only, so this is a small page; without JavaScript the browser follows the refresh line, and search engines take it as a move for good.
+import { moved } from '../../lib/content';
+export function getStaticPaths() {
+  return moved.map((m) => ({ params: { moved: m.from }, props: { m } }));
+}
+const { m } = Astro.props, page = `/projects/${m.page.slug}/`, at = page + (m.to ? `#${m.to}` : '');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>{m.page.title}</title>
+    <script is:inline define:vars={{ page, at, ids: m.ids }}>const id = new Map(Object.entries(ids)).get(location.hash.slice(1)); location.replace(!id ? at : id[0] === '/' ? id : `${page}#${id}`);</script>
+    <meta http-equiv="refresh" content={`0;url=${at}`} />
+    <link rel="canonical" href={new URL(page, Astro.site)} />
+    <style is:inline>body { margin: 2rem; background: #000; color: #f2f2f2; font: 1.125rem/1.5 Arial, sans-serif; } a { color: #a3c8ff; }</style>
+  </head>
+  <body><p>This page is now part of <a href={at}>{m.page.title}</a>.</p></body>
+</html>

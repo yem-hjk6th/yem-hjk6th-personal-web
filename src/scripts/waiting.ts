@@ -22,5 +22,5 @@ document.addEventListener('keydown', (e) => {
 // A figure that is still loading has nothing to control yet.
 for (const type of ['click', 'input', 'change']) document.addEventListener(type, (e) => {
   const f = (e.target as Element).closest?.('[data-keys]')?.closest('figure');
-  if (f?.matches('.is-wait:not(.is-live)')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (f?.matches('.is-wait:not(.is-live, .has-film)')) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);

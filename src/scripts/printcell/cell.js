@@ -3,7 +3,8 @@ import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, DoubleS
 import { buildArm } from './arm.js';
 import { beadGeometry, beadMaterial, boardMaterial, photoFilter, runs, scanTimes, SCAN } from './bead.js';
 import { clamp, lerp, readArrays, smooth } from './pack.js';
-import { createStage } from './stage.js';
+import { openStage } from './stage.js';
+import { rest } from '../slices.js';
 import { createContact } from './contact.js';
 
 const HEIGHT = 1.06, SLOPE = 1.5 / 370; // bead height by caliper; the tip follows the board's slope
@@ -12,9 +13,9 @@ const BOARD = { x: [370, 980.5], y: [-713.9, -105.9], thick: 13.55 };
 const BOX = [755, 1030, -545, -258]; // area of the stitched photo
 const BLUE = 0xa3c8ff;
 
-export function createCell({ canvas, model, replay, photo, eye, video, quality }) {
-  const stage = createStage(canvas, quality), { scene, camera } = stage, D = readArrays(replay), H = replay.head, hz = H.hz;
-  const arm = buildArm(model); scene.add(arm.root);
+export async function createCell({ canvas, model, replay, photo, eye, video, quality }) {
+  const stage = await openStage(canvas, quality), { scene, camera } = stage, D = readArrays(replay), H = replay.head, hz = H.hz;
+  await rest(); const arm = buildArm(model); scene.add(arm.root); await rest();
   const [lx, ly] = D.line, lt = D.lt[0], lw = D.lw[0], start = lx.findIndex((v) => v < BOARD.x[1] + 1);
 
   // board on a dark table
@@ -28,7 +29,7 @@ export function createCell({ canvas, model, replay, photo, eye, video, quality }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position.xy;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <opaque_fragment>', 'outgoingLight *= smoothstep(1150., 120., length((vP - vec2(470., -230.)) * vec2(1., 1.25)));\n#include <opaque_fragment>');
   };
-  const bead = new Mesh(beadGeometry({ x: lx, y: ly, t: lt, w: lw }, boardZ, HEIGHT, start), beadMaterial(uniforms)); bead.receiveShadow = true; scene.add(bead);
+  await rest(); const bead = new Mesh(beadGeometry({ x: lx, y: ly, t: lt, w: lw }, boardZ, HEIGHT, start), beadMaterial(uniforms)); bead.receiveShadow = true; scene.add(bead);
 
   // what each camera reads: a fan from the lens to a strip of the bead, drawn in the head's frame
   const cams = { A: { ...eye.A, s: 1 }, B: { ...eye.B, s: -1 } }, fans = {};
@@ -70,7 +71,9 @@ export function createCell({ canvas, model, replay, photo, eye, video, quality }
     nozzle: { target: follow, az: -1.25, el: 0.42, dist: 300, fov: 32, fit: 1.4, reach: 210 },
     eye: { pos: new Vector3(), quat: new Quaternion(), fov: 44, reach: 210 },
   };
-  let view = 'cell', time = 0, goal = '', late = 0; const cur = { eye: 0 }; // goal: on the way into a lens, the camera that will lead on arrival
+  let view = 'cell', time = 0, pace = 1, goal = '', late = 0; const cur = { eye: 0, film: 0 }; // goal: on the way into a lens, the camera that will lead on arrival
+  // the frame of the recording belongs into the picture: the recording covers this moment (the print ends 0.04 s after the last frame), the frame is not farther from it than sync() in mount.js lets them drift apart (0.35 s of film, 2.8 s of the print), and it comes from the camera whose place the view takes
+  const filmed = () => !!tex && video.readyState > 1 && S.t >= eye.t0 && S.t <= eye.t0 + leadAt.length * eye.step + 0.1 && Math.abs(S.t - api.filmT) < 2.8 && leadOf(api.filmT) === S.lead;
   const eyePose = (() => { const M = new Matrix4(), fw = new Vector3(), up = new Vector3(), rt = new Vector3(), o = new Vector3(); return (k, out) => {
     const c = cams[k]; arm.tool.updateWorldMatrix(true, false); tool.copy(arm.tool.matrixWorld); Q.setFromRotationMatrix(tool);
     fw.fromArray(c.fw).applyQuaternion(Q); up.fromArray(c.up).applyQuaternion(Q); rt.crossVectors(fw, up); o.fromArray(c.pos).applyMatrix4(tool);
@@ -79,23 +82,26 @@ export function createCell({ canvas, model, replay, photo, eye, video, quality }
 
   const api = {
     stage, S, tip, H, D, views, eye, leadAt: leadOf,
-    get busy() { return stage.user.held || Math.abs(stage.user.vaz) + Math.abs(stage.user.vel) > 0.002 || Math.abs(cur.eye - (view === 'eye' ? 1 : 0)) > 0.002; },
+    get busy() { return stage.user.held || Math.abs(stage.user.vaz) + Math.abs(stage.user.vel) > 0.002 || Math.abs(cur.eye - (view === 'eye' ? 1 : 0)) > 0.002 || (view === 'eye' && cur.film < 0.998 && filmed()); },
     get view() { return view; },
     setView(v, seconds, lens = '') { if (v === view) return; const front = view === 'eye' ? 12 : v === 'eye' ? -12 : 0; view = v; goal = v === 'eye' ? lens : ''; late = 0; stage.leave(seconds ?? (v === 'eye' ? 1.6 : 1.3), front); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
-    set,
+    set, filmT: -1e9,
+    /** the recording now shows the moment t */
+    film(t) { this.filmT = t; if (tex) tex.needsUpdate = true; },
     /** after a cut: what follows the nozzle is there at once */
     land() { follow.set(lerp(857, clamp(tip.x, 770, 945), 0.3), clamp(tip.y, -515, -285) - 6, 12); cur.eye = view === 'eye' ? 1 : 0; },
     wipe(x) { screen.material.uniforms.uWipe.value = x; },
     photo(on) { uniforms.uPhotoOn.value = on; },
-    frame(dt, { drift = 1 } = {}) {
-      time += dt; const v = views[view], U = screen.material.uniforms;
+    /** run: false after Pause, the slow swing of the view comes to rest */
+    frame(dt, { drift = 1, run = true } = {}) {
+      pace += ((run ? 1 : 0) - pace) * (1 - Math.exp(-dt * 3)); if (!run && pace < 0.01) pace = 0; time += dt * pace; const v = views[view], U = screen.material.uniforms;
       views.cell.az = -1.02 + 0.1 * Math.sin(time * 0.16) * drift;
       follow.y += (clamp(tip.y, -515, -285) - 6 - follow.y) * (1 - Math.exp(-dt * 2.2)); follow.x += (lerp(857, clamp(tip.x, 770, 945), 0.3) - follow.x) * (1 - Math.exp(-dt * 3));
       for (const k of ['A', 'B']) { const f = fans[k], on = S.printing && S.lead === k && view !== 'eye' ? 1 : 0; f.a += (on - f.a) * (1 - Math.exp(-dt * 14)); f.g.visible = f.a > 0.01; f.m.material.uniforms.uA.value = f.a; f.l.material.opacity = 0.75 * f.a; }
       // eye view: a little wider than the recording, so that the model goes on around it
       const [W, HH] = stage.size, asp = W / HH || 1.6, half = Math.tan((eye.A.fov * Math.PI) / 360); if (goal && !stage.blending && (S.lead === goal || (late += dt) > 0.4)) goal = ''; eyePose(goal || S.lead, views.eye);
       views.eye.fov = (2 * Math.atan(Math.max(half * 1.12, (half * 1.6 * 1.06) / asp)) * 180) / Math.PI;
-      cur.eye += ((view === 'eye' && !stage.blending && !goal ? 1 : 0) - cur.eye) * (1 - Math.exp(-dt * 6)); U.uA.value = tex && video.readyState > 1 ? smooth(cur.eye) : 0; screen.visible = U.uA.value > 0.004;
+      cur.eye += ((view === 'eye' && !stage.blending && !goal ? 1 : 0) - cur.eye) * (1 - Math.exp(-dt * 6)); cur.film = filmed() ? cur.film + (1 - cur.film) * (1 - Math.exp(-dt * 14)) : 0; U.uA.value = smooth(cur.eye) * cur.film; screen.visible = U.uA.value > 0.004;
       if (screen.visible) { const d = 24; screen.position.copy(views.eye.pos).addScaledVector(new Vector3(0, 0, -1).applyQuaternion(views.eye.quat), d); screen.quaternion.copy(views.eye.quat); screen.scale.set(2 * half * 1.6 * d, 2 * half * d, 1); }
       stage.light(view === 'cell' ? target : follow, v.reach); stage.look(v, dt); scene.updateMatrixWorld(); contact.update(); stage.render();
     },
@@ -111,7 +117,7 @@ export function createCell({ canvas, model, replay, photo, eye, video, quality }
     // compile every material and upload every texture before the first picture, so that no view change stalls
     async warm() {
       const hidden = [screen, fans.A.g, fans.B.g].filter((o) => { const h = !o.visible; o.visible = true; return h; }); views.cell.target && stage.look(views.cell, 1);
-      stage.renderer.initTexture(photo); stage.renderer.initTexture(uniforms.uSeen.value); await stage.renderer.compileAsync(scene, camera); stage.render(); hidden.forEach((o) => { o.visible = false; });
+      for (const t of [photo, uniforms.uSeen.value]) { await rest(); stage.renderer.initTexture(t); } await stage.prepare([[scene], ...contact.looks]); hidden.forEach((o) => { o.visible = false; });
     },
     dispose() { tex?.dispose(); photo.dispose(); uniforms.uSeen.value.dispose(); contact.dispose(); stage.dispose(); },
   };

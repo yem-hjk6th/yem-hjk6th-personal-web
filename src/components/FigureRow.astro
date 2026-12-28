@@ -1,0 +1,37 @@
+---
+// A row of small pictures of one thing from one camera, each with a name and one line below it: `images_layout: row` of a story section, and `row` of a `figure_of` (projects.yaml).
+// Four beside each other on a laptop, two by two on a phone, as wide as the figure at the top of a project page. `marks`: numbers 1, 2, 3 on the picture, for its caption.
+import { getImage } from 'astro:assets';
+import { rasterAsset } from '../lib/media';
+interface Props { slug: string; images: { src: string; alt: string; name?: string; caption?: string; marks?: [number, number][] }[] }
+const { slug, images } = Astro.props;
+const all = await Promise.all(images.map(async (m) => {
+  const a = rasterAsset(m.src); if (!a) throw new Error(`${slug}: picture src/assets/media/${m.src} is not in the repo`);
+  const set = async (format: 'avif' | 'webp') => (await Promise.all([...new Set([320, 480, 640, 960].map((w) => Math.min(w, a.width)))].map(async (w) => `${(await getImage({ src: a, width: w, format })).src} ${w}w`))).join(', ');
+  return { ...m, a, avif: await set('avif'), webp: await set('webp'), first: (await getImage({ src: a, width: 640, format: 'jpg' })).src };
+}));
+const sizes = '(min-width: 64rem) 18rem, 50vw';
+---
+<div class="fig-row">
+  {all.map((m) => (
+    <figure>
+      <picture>
+        <source type="image/avif" srcset={m.avif} sizes={sizes} /><source type="image/webp" srcset={m.webp} sizes={sizes} />
+        <img src={m.first} alt={m.alt} width={m.a.width} height={m.a.height} loading="lazy" decoding="async" />
+        {m.marks?.map(([x, y], i) => <span class="mark" style={`left:${x}%;top:${y}%`} aria-hidden="true">{i + 1}</span>)}
+      </picture>
+      {(m.name || m.caption) && <figcaption>{m.name && <b>{m.name}</b>} {m.caption}</figcaption>}
+    </figure>
+  ))}
+</div>
+<style>
+  .fig-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; }
+  figure { margin: 0; min-width: 0; }
+  picture { position: relative; display: block; }
+  img { display: block; width: 100%; height: auto; }
+  .mark { position: absolute; width: 1.5rem; margin: -.75rem 0 0 -.75rem; border-radius: 50%; background: #fff; color: #111; font-size: .875rem; font-weight: 700; line-height: 1.5rem; text-align: center; }
+  figcaption { margin-top: .5rem; color: var(--muted); font-size: .9375rem; line-height: 1.45; white-space: pre-line; } /* a caption may have lines of its own */
+  figcaption b { display: block; color: var(--ink); font-weight: 600; }
+  @media (min-width: 48rem) { .fig-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 64rem) { .fig-row { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* as .lead-wide in [slug].astro */
+</style>

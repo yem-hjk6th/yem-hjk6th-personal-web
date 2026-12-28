@@ -58,12 +58,12 @@ const { data, poster, narrow } = Astro.props, { words } = data, views = (['robot
   .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
   .tags { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .4s; }
   .is-ready .tags { opacity: 1; }
-  .tags span { position: absolute; left: 0; top: 0; width: max-content; padding: 0 5px; font-size: .9375rem; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' 90; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; will-change: transform; }
+  .tags span { position: absolute; left: 0; top: 0; width: max-content; padding: 0 5px; font-size: .9375rem; line-height: 1.35; color: var(--ink); font-variation-settings: 'wdth' var(--w-text); text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; will-change: transform; }
   .tags .blue { color: var(--blue); }
   .tags .gold { color: var(--gold, #ffc861); }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
-  .views { display: flex; gap: .4rem; margin-bottom: .7rem; }
+  .views { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
   .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; margin-top: .9rem; }
   .play { min-width: 5rem; background: transparent; }
@@ -88,6 +88,6 @@ const { data, poster, narrow } = Astro.props, { words } = data, views = (['robot
     .note { margin-top: 0; font-size: .9375rem; }
   }
   @container (max-width: 40rem) { .stage { aspect-ratio: 1; } }
-  @container (max-width: 30rem) { .stage { aspect-ratio: 5 / 6; } .tags span { font-size: .875rem; } .views button { padding: 0 .6rem; font-variation-settings: 'wdth' 82; } }
+  @container (max-width: 30rem) { .stage { aspect-ratio: 5 / 6; } .tags span { font-size: .875rem; } .views button { padding: 0 .6rem; } }
   @media (min-width: 64rem) { .ste-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
 </style>

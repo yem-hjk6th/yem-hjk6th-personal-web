@@ -27,8 +27,9 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
             <p class="left" data-out="left">&nbsp;</p>
             <p class="says" data-out="net">{words.says.replace('%', words.nets[3])}</p>
             <p class="name" data-out="answer">–</p>
-            <p class="verdict" data-out="verdict">&nbsp;</p>
+            <p class="verdict"><span data-out="verdict">&nbsp;</span> <span class="before" data-out="before"></span></p>
           </div>
+          <p class="total">{words.class.replace('%', words.all)} <b><span class="was" data-out="all-was"></span><span data-out="all">–</span></b></p>
           <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
         </div>
         <div class="kinds" data-keys role="group" aria-label={words.kinds_label}>
@@ -36,7 +37,7 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
         </div>
         <div class="stats">
           <ol class="bars" aria-label={words.confidence}>{[0, 1, 2].map(() => <li><span class="n">–</span><span class="p">–</span></li>)}</ol>
-          <dl><dt data-out="class-name">–</dt><dd data-out="class">–</dd><dt>{words.all}</dt><dd data-out="all">–</dd></dl>
+          <dl><div><dt data-out="class-name">–</dt><dd><span class="was" data-out="class-was"></span><span data-out="class">–</span></dd></div><div><dt>{words.all}</dt><dd><span class="was" data-out="all-was"></span><span data-out="all">–</span></dd></div></dl>
         </div>
       </div>
       <p class="note" data-out="note">&nbsp;</p>
@@ -79,9 +80,9 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
   .stage > canvas:active { cursor: grabbing; }
   .is-ready .stage > canvas { opacity: 1; }
   .is-ready .stage :global(.poster) { opacity: 0; transition: opacity 0s .3s; } /* it leaves only when the live picture stands on it */
-  .kinds, .answer, .stats, .play, .objects, .note, .bar { visibility: hidden; }
-  .is-live :is(.kinds, .answer, .stats, .play, .objects, .note, .bar) { visibility: visible; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  .kinds, .answer, .stats, .total, .play, .objects, .note, .bar { visibility: hidden; }
+  .is-live :is(.kinds, .answer, .stats, .total, .play, .objects, .note, .bar) { visibility: visible; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: rgb(0 0 0 / .62); color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .play { position: absolute; top: .9rem; right: .9rem; min-width: 5rem; padding: 0 1.1rem; }
   .kinds { position: absolute; top: .9rem; left: .9rem; display: flex; gap: .4rem; }
@@ -89,20 +90,25 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
   .kinds button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   .answer, .stats { position: absolute; left: 1.1rem; width: 15.5rem; pointer-events: none; text-shadow: 0 0 10px #000, 0 0 3px #000; transition: opacity .3s; }
   .answer { top: 5rem; }
-  .stats { top: 13rem; }
+  .stats { top: 14.5rem; }
   .answer p { margin: 0; white-space: nowrap; transition: opacity .3s, transform .3s; }
-  .is-wait :is(.name, .verdict), .stats.is-wait, .is-swap .says { opacity: 0; }
+  .answer.is-wait :is(.name, .verdict), :is(.stats, .total).is-wait, .is-swap .says { opacity: 0; }
   .answer.is-wait .name { transform: translateY(4px); }
   .left { color: var(--gold); font-size: .9375rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
-  .says { font-size: .9375rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' 96; }
+  .says { font-size: .9375rem; font-weight: 600; line-height: 1.4; font-variation-settings: 'wdth' var(--w-text); }
   .answer .says { margin-top: .5rem; }
-  .answer .name { font-size: 2.375rem; font-weight: 700; line-height: 1.12; letter-spacing: -.01em; font-variation-settings: 'wdth' 92; }
+  .answer .name { font-size: 2.375rem; font-weight: 700; line-height: 1.12; letter-spacing: -.01em; font-variation-settings: 'wdth' var(--w-text); }
   .verdict { font-size: .9375rem; line-height: 1.4; }
+  .before { display: block; }
+  .was { color: var(--muted); font-weight: 400; }
+  .total { display: none; position: absolute; left: 1.1rem; bottom: .9rem; margin: 0; color: var(--muted); font-size: .9375rem; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 10px #000, 0 0 3px #000; transition: opacity .3s; } /* where the numbers stand below the picture, the main one stays in it */
+  .total b { color: var(--ink); }
   .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
   .bars li { display: grid; grid-template-columns: 1fr auto; column-gap: .75rem; font-size: .9375rem; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
   .bars li::after { content: ''; grid-column: 1 / -1; height: 4px; margin-top: .22rem; border-radius: 2px; background: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat, rgb(242 242 242 / .16); transition: background-size .5s; }
   .bars .is-first { color: var(--ink); }
-  .stats dl { margin: 1rem 0 0; display: grid; grid-template-columns: 1fr auto; gap: .1rem .75rem; font-size: .9375rem; line-height: 1.45; }
+  .stats dl { margin: 1rem 0 0; display: grid; gap: .1rem; font-size: .9375rem; line-height: 1.45; font-variation-settings: 'wdth' var(--w-text); }
+  .stats dl div { display: flex; justify-content: space-between; gap: .5rem; }
   .stats dt { color: var(--muted); }
   .stats dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
   .note { margin: .8rem 0 0; font-size: .9375rem; line-height: 1.45; min-height: 1.45em; }
@@ -136,7 +142,8 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
     .kinds button { background: transparent; }
     .stats { position: static; order: 5; width: auto; margin-top: 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.75rem; align-items: center; }
     .stats dl { margin: 0; }
-    .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem); }
+    .total { display: block; }
+    .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); }
     .kinds button, .objects button, .nets button, .chart input { scroll-margin-top: 27rem; }
   }
   @container (max-width: 36rem) {
@@ -145,10 +152,12 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
     .left { grid-area: 1 / 2; }
     .answer .says { grid-area: 1 / 1; margin: 0; }
     .answer .name { grid-column: 1 / -1; font-size: 1.75rem; }
-    .answer .verdict { grid-column: 1 / -1; }
+    .answer .verdict { grid-column: 1 / -1; white-space: normal; padding-right: 5.4rem; } /* clear of the button */
+    .before { display: inline; }
+    .total { left: 0; bottom: .3rem; }
     .play { top: 2.1rem; right: 0; }
     .kinds { display: grid; grid-template-columns: repeat(4, auto); }
-    .kinds button { padding: 0 .3rem; font-size: .875rem; font-variation-settings: 'wdth' 86; white-space: nowrap; }
+    .kinds button { padding: 0 .3rem; font-size: .875rem; white-space: nowrap; }
     .note { min-height: 2.9em; }
     .objects { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
     .objects button { padding: .2rem .2rem .35rem; }
@@ -157,15 +166,17 @@ const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', qual
     .chart { height: 10.5rem; }
     .nets button { min-height: 44px; }
     .stats { column-gap: 1.25rem; }
+    .stats dl { gap: .5rem; }
+    .stats dl div { display: grid; gap: 0; }
+    .stats dd { text-align: left; }
     .kinds button, .objects button, .nets button, .chart input { scroll-margin-top: 21rem; }
   }
   @container (max-width: 22rem) { /* small phones: the line above the answer stays inside the picture */
     .answer { column-gap: .5rem; }
-    .left, .answer .says { font-variation-settings: 'wdth' 82; }
   }
   @container (max-width: 20rem) {
     .left, .answer .says { font-size: .875rem; }
-    .kinds button { padding: 0 .1rem; font-variation-settings: 'wdth' 80; }
+    .kinds button { padding: 0 .1rem; }
   }
   @media (max-height: 34rem) { .view { position: relative !important; } }
 </style>

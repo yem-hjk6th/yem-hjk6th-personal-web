@@ -1,0 +1,2 @@
+// The quiet tab of the page: limits read from both model files. Written by zoning/prototype/la/page.py from check.json and check_seven.json; not edited by hand
+export default {"limits": {"front": [[15.0, 15], [15.0, 15]], "side": [[9.0, 9], [10.0, 10]], "rear": [[18.0, 18], [19.0, 19]], "area": [[68389.0, 68400.0], [68096.0, 68400.0]], "homes": [[75, 75], [75, 75]], "open": [[8236.0, 8125], [9946.0, 8125]]}, "stalls": [33, 32]};

@@ -45,16 +45,16 @@ export function shell(S, t, length) {
 // The clip position is taken inside the facet: a rim seen edge-on would otherwise leave stray dots beyond the cut.
 const CLIP = '#if NUM_CLIPPING_PLANES > 0\ncentroid varying vec3 vClipPosition;\n#endif\n', PLANES = '#if NUM_CLIPPING_PLANES > 0\nuniform vec4 clippingPlanes[NUM_CLIPPING_PLANES];\n#endif\n';
 
-/** uniforms: half (half fold angle of main and oblique creases), draw (0..1 printed lines), closed (0..1 inside a tube), len (tube length), shadow (matrix of the key light), key (direction to it) */
+/** uniforms: half (half fold angle of main and oblique creases), draw (0..1 printed lines), closed (0..1 inside a tube), len (tube length), at (its place along X), shadow (matrix of the key light), key (direction to it) */
 export function cardMaterial(u, plane) {
   const m = new MeshStandardMaterial({ color: 0xf5f1e8, roughness: 0.92, metalness: 0, side: DoubleSide, shadowSide: BackSide, clippingPlanes: [plane], clipShadows: true });
   m.customProgramCacheKey = () => 'bellows-card';
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uHalf: u.half, uDraw: u.draw, uClosed: u.closed, uLen: u.len, uShadow: u.shadow, uKey: u.key, uCap: u.cap, uCut: u.cut });
+    Object.assign(s.uniforms, { uHalf: u.half, uDraw: u.draw, uClosed: u.closed, uLen: u.len, uShadow: u.shadow, uKey: u.key, uCap: u.cap, uCut: u.cut, uAt: u.at });
     s.vertexShader = s.vertexShader.replace('#include <clipping_planes_pars_vertex>', CLIP).replace('#include <common>', '#include <common>\nattribute vec4 aEdge, aCode; attribute vec3 aSheet; varying vec4 vEdge, vCode; varying vec3 vSheet, vWorld;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge; vCode = aCode; vSheet = aSheet; vWorld = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_pars_fragment>', CLIP + PLANES).replace('#include <shadowmap_pars_fragment>', SOFT).replace('#include <common>', `#include <common>
-      varying vec4 vEdge, vCode; varying vec3 vSheet, vWorld; uniform vec2 uHalf; uniform float uDraw, uClosed, uLen; uniform mat4 uShadow; uniform vec3 uKey, uCap; uniform float uCut;
+      varying vec4 vEdge, vCode; varying vec3 vSheet, vWorld; uniform vec2 uHalf; uniform float uDraw, uClosed, uLen; uniform mat4 uShadow; uniform vec3 uKey, uCap; uniform float uCut, uAt;
       float hash2(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
       float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -73,7 +73,7 @@ export function cardMaterial(u, plane) {
         normal = normalize(N0 + bend);
         float fine = 1. - smoothstep(.25, .9, mm), sheet = grain(vSheet.xy * .9) * .55 * (1. - smoothstep(.6, 2., mm)) + grain(vSheet.xy * 3.1) * .45 * fine + grain(vSheet.xy * .11) * .5; diffuseColor.rgb *= 1. + .055 * (sheet - .6);
         ink *= step(.5, vSheet.z) * smoothstep(0., 10., uDraw * 360. - vSheet.y - .35 * abs(vSheet.x)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .038, .048), ink * .82);
-        if (vSheet.z < 0.) { float e = uLen * .5 - abs(vWorld.x); dark *= mix(1., .36 + .64 * exp(-max(e, 0.) / 46.), uClosed); }
+        if (vSheet.z < 0.) { float e = uLen * .5 - abs(vWorld.x - uAt); dark *= mix(1., .36 + .64 * exp(-max(e, 0.) / 46.), uClosed); }
       }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHT_SHADOWS > 0

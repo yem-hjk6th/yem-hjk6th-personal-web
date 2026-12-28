@@ -1,6 +1,7 @@
 // Page side of the print cell: loading, clock, buttons, slider, readouts. The 3D part is loaded only when the figure comes near.
 import { createGhost } from './ghost.js';
 import { clamp, loadPack, smooth } from './pack.js';
+import { hush } from '../hush.js';
 
 const image = (url, signal) => fetch(url, { signal }).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }));
 const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -10,7 +11,7 @@ export function mountPrintCell(fig) {
   const ac = new AbortController(), { signal } = ac, on = (el, ev, f, o) => el.addEventListener(ev, f, { signal, ...o });
   const box = $('.stage'), canvas = $('.stage canvas'), play = $('[data-act="play"]'), slider = $('input[type="range"]'), rateBtn = $('[data-act="rate"]'), full = $('[data-act="full"]'), video = $('video'), live = $('.live'), views = [...fig.querySelectorAll('[data-view]')];
   const out = { w: $('[data-out="w"]'), v: $('[data-out="v"]'), by: $('[data-out="by"]'), clock: $('[data-out="clock"]'), cam: $('[data-out="cam"]'), note: $('[data-out="note"]') };
-  const RATES = [1, 4, 8, 16]; let rate = 8, playing = !rm.matches, t = 36, end = 0, wait = 0.4, renew = false, leadWas = '', cell = null, chart = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, wipe = 1, wipeTo = 1, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, ghost = null, shot = 0, picked = false, cut = false;
+  const RATES = [1, 4, 8, 16], quiet = hush(!rm.matches); let rate = 8, playing = !rm.matches, t = 36, end = 0, wait = 0.4, renew = false, leadWas = '', cell = null, chart = null, raf = 0, last = 0, vis = false, dead = false, slow = 0, wipe = 1, wipeTo = 1, shown = 0, w = 0, v = 0, film = '', tour = !rm.matches, ghost = null, shot = 0, picked = false, cut = false;
   // Until the visitor takes over, the figure plays in shots of about four seconds: [view, seconds, moment of the log]. Where the log does not go on from the shot before, the picture cross-fades. The first shot opens the figure; after the last one it goes on with number AGAIN.
   const TOUR = [['cell', 4.1, 36], ['nozzle', 4.6, 68.8], ['eye', 3.8, 105.6], ['cell', 4.5, 256], ['nozzle', 4.6, 26.6], ['eye', 3.7, 63.4], ['cell', 4.5, 256]], AGAIN = 4; let left = TOUR[0][1];
 
@@ -21,8 +22,10 @@ export function mountPrintCell(fig) {
       const [{ createCell }, { createChart }, { Texture }, model, replay, photo, eye] = await Promise.all([import('./cell.js'), import('./chart.js'), import('three'), loadPack(`${base}model.bin`, signal), loadPack(`${base}replay.bin`, signal), image(`${base}bed.webp`, signal), fetch(`${base}eye.json`, { signal }).then((r) => r.json())]);
       if (dead) return;
       const p = new Texture(photo); p.flipY = false; p.needsUpdate = true;
-      const phone = matchMedia('(max-width: 40rem)').matches; fetch(`${base}eye.mp4`, { signal }).then((r) => r.blob()).then((b) => { film = URL.createObjectURL(b); video.addEventListener('error', () => { video.src = `${base}eye.mp4`; video.load(); }, { once: true, signal }); video.src = film; video.load(); }).catch(() => {}); // as one block, so that any moment can be reached at once; a browser that refuses the block gets the file itself
-      cell = createCell({ canvas, model, replay, photo: p, eye, video, quality: { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 } });
+      const phone = matchMedia('(max-width: 40rem)').matches;
+      cell = await createCell({ canvas, model, replay, photo: p, eye, video, quality: { dpr: phone ? 1.75 : 2, shadow: phone ? 1024 : 2048 } }); if (dead) return cell.dispose(); watch();
+      const direct = () => { if (dead) return; video.src = `${base}eye.mp4`; video.load(); }; // as one block, so that any moment can be reached at once; a browser that refuses the block, or a download that broke off, gets the file itself
+      fetch(`${base}eye.mp4`, { signal }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => { film = URL.createObjectURL(b); video.addEventListener('error', direct, { once: true, signal }); video.src = film; video.load(); }).catch(direct);
       const H = cell.H; slider.min = H.tPrint; slider.max = H.tEnd; chart = createChart($('.chart canvas'), { D: cell.D, H, words });
       if (rm.matches) t = STILL;
       size(); await cell.warm(); if (dead) { cell.dispose(); return; } ghost = createGhost(canvas); cell.set(t); w = lastWidth(); v = cell.S.v;
@@ -40,9 +43,12 @@ export function mountPrintCell(fig) {
   }
   function place(x) { t = clamp(x, 0, cell.H.tEnd); end = 0; cell.set(t); w = lastWidth(); v = cell.S.v; sync(true); state(true); }
   function seek(x) { tour = false; place(x); kick(); }
+  // the recording carries its own time: the camera named beside it is that of the frame shown
+  const arrived = (media) => { if (dead) return; const { t0, fps, step } = cell.eye; cell.film(t0 + Math.floor(media * fps + 0.02) * step); out.cam.textContent = words.recorded.replace('%', cell.leadAt(cell.filmT)); kick(); };
+  function watch() { if (video.requestVideoFrameCallback) { const f = (_, m) => { if (dead) return; arrived(m.mediaTime); video.requestVideoFrameCallback(f); }; video.requestVideoFrameCallback(f); } else on(video, 'timeupdate', () => arrived(video.currentTime)); for (const ev of ['loadeddata', 'seeked']) on(video, ev, () => arrived(video.currentTime)); } // a paused film sends no frame after a seek in some loads, so both are heard
   function sync(hard) { // the recording follows the clock
-    const e = cell.eyeInfo ?? (cell.eyeInfo = { t0: cell.eye.t0, k: 1 / (cell.eye.step * cell.eye.fps) }), at = (t - e.t0) * e.k; if (!video.duration) return;
-    const inside = at >= 0 && at <= video.duration; live.classList.toggle('is-on', inside); if (!inside) { if (!video.paused) video.pause(); return; }
+    const e = cell.eyeInfo ?? (cell.eyeInfo = { t0: cell.eye.t0, k: 1 / (cell.eye.step * cell.eye.fps) }), at = (t - e.t0) * e.k;
+    const inside = video.duration > 0 && at >= 0 && at <= video.duration + 0.1 * e.k; live.classList.toggle('is-on', inside); out.note.style.opacity = inside || cell.view !== 'eye' ? '' : '0'; /* no recording of this moment, no words about it */ if (!inside) { if (!video.paused) video.pause(); return; }
     const off = video.currentTime - at, go = playing && t < cell.H.tEnd && vis;
     if (go) { const r = clamp(rate * e.k * (1 - clamp(off * 1.2, -0.5, 0.5)), 0.0625, 8); if (Math.abs(video.playbackRate - r) > 0.02 * r) video.playbackRate = r; if (video.paused) video.play().catch(() => {}); } else if (!video.paused) video.pause();
     if ((hard || Math.abs(off) > 0.35 || !go) && Math.abs(off) > 0.012 && !video.seeking) video.currentTime = at;
@@ -57,7 +63,7 @@ export function mountPrintCell(fig) {
     const closed = t >= H.tLoop; out.w.textContent = w > 0 ? `${w.toFixed(2)} mm` : '–'; out.w.classList.toggle('is-old', !(S.w > 0)); // at the turns the last reading stays, in gray
      out.v.textContent = S.printing ? `${v.toFixed(1)} mm/s` : '–';
     const by = steer(), lens = closed && (by === 1 || by === 2); out.by.textContent = !S.printing ? '–' : !closed ? words.preset_short : lens ? words.pair.replace('%', by === 1 ? 'A' : 'B') : by ? words.model : words.held; out.by.classList.toggle('is-cam', lens); out.by.classList.toggle('is-old', out.by.textContent === words.held); // 1, 2 borescope A, B; 3, 4 model estimate at the start of a line
-    out.cam.textContent = words.recorded.replace('%', S.lead); out.clock.textContent = `${time(Math.max(0, t - H.tPrint))} / ${time(H.tEnd - H.tPrint)}`;
+    out.clock.textContent = `${time(Math.max(0, t - H.tPrint))} / ${time(H.tEnd - H.tPrint)}`;
     slider.value = t; slider.setAttribute('aria-valuetext', [out.clock.textContent, S.w > 0 && `${words.width} ${out.w.textContent}`, S.printing && `${words.speed} ${out.v.textContent}`].filter(Boolean).join(', '));
   }
   const label = () => { play.textContent = playing ? words.pause : words.play; rateBtn.textContent = `${rate}×`; views.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === (cell?.view ?? 'cell')))); fig.dataset.now = cell?.view ?? 'cell'; out.note.textContent = words[`note_${fig.dataset.now}`]; };
@@ -74,16 +80,16 @@ export function mountPrintCell(fig) {
     if (playing) advance(dt); guide(dt); cell.set(t); const { S } = cell, k = 1 - Math.exp(-dt * 6); if (S.w > 0) w = w ? w + (S.w - w) * k : S.w; v += (S.v - v) * k; if (!playing) { w = S.w > 0 ? S.w : lastWidth(); v = S.v; }
     wipe += (wipeTo - wipe) * (1 - Math.exp(-dt * (held ? 30 : tour ? 3 : 5))); if (cell.view === 'eye' && cell.stage.blending) wipe = rm.matches ? wipeTo : 0; cell.wipe(Math.abs(wipe - wipeTo) < 0.003 ? wipeTo : wipe);
     if (cell.view === 'eye' && leadWas && S.lead !== leadWas) ghost.fade(0.34); leadWas = S.lead; ghost.step(dt);
-    cell.frame(dt, { drift: rm.matches ? 0 : 1 }); chart.draw(t);
+    cell.frame(dt, { drift: rm.matches ? 0 : 1, run: playing }); chart.draw(t);
     if (cut) { cut = false; ghost.take(); ghost.fade(0.6); const [k, , at] = TOUR[shot]; place(at); cell.setView(k, 0.001); cell.land(); label(); }
     else if (renew) { renew = false; end = 0; ghost.take(); ghost.fade(1); t = H0(); wait = 0.2; sync(true); } // the finished print fades, a new one starts
     else if (cell.view === 'eye' && playing && !cell.stage.blending && cell.leadAt(t + rate * 0.05) !== S.lead) ghost.take(); // the other camera comes next
     sync(false); state(false);
     if (slow > 40) { slow = 0; cell.stage.calmer(); }
-    if (playing || cell.busy || cell.stage.blending || !rm.matches || (cell.view === 'eye' && Math.abs(wipe - wipeTo) >= 0.003)) kick();
+    if (quiet.more(dt, playing || cell.busy || cell.stage.blending || (cell.view === 'eye' && Math.abs(wipe - wipeTo) >= 0.003))) next(); else last = 0;
   }
   const H0 = () => cell.H.tPrint;
-  const kick = () => { if (!raf && vis && !dead && ghost) raf = requestAnimationFrame(frame); };
+  const next = () => { if (!raf && vis && !dead && ghost) raf = requestAnimationFrame(frame); }, kick = () => { quiet.wake(); next(); };
   function size() { if (!cell) return; const b = box.getBoundingClientRect(); cell.stage.resize(b.width, b.height); chart.resize(); chart.draw(t); }
 
   // ---- controls
@@ -109,7 +115,6 @@ export function mountPrintCell(fig) {
   const up = (e) => { if (!pts.delete(e.pointerId) || pts.size) return; if (cell) cell.stage.user.held = false; if (held && held.moved < 6 && e.type === 'pointerup' && cell.view !== 'eye') { const b = canvas.getBoundingClientRect(), hit = cell.pick(e.clientX - b.left, e.clientY - b.top); if (hit) seek(hit); } held = null; };
   on(canvas, 'pointerup', up); on(canvas, 'pointercancel', up);
   on(canvas, 'wheel', (e) => { if (!cell || !(e.ctrlKey || document.fullscreenElement === fig) || cell.view === 'eye') return; e.preventDefault(); const u = cell.stage.user; u.zoom = clamp(u.zoom * Math.exp(-e.deltaY * 0.0016), 0.6, 3); kick(); }, { passive: false });
-  for (const ev of ['loadeddata', 'seeked']) on(video, ev, () => { kick(); video.requestVideoFrameCallback?.(kick); }); // a figure that stands draws the recording once its picture is there
   on(document, 'visibilitychange', () => { last = 0; if (document.hidden) video.pause(); else kick(); });
 
   const near = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '500px 0px' }); near.observe(fig);

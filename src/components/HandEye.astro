@@ -1,0 +1,113 @@
+---
+// One printed marker, seen by a camera on a robot arm from 18 places (`hand_eye:` in projects.yaml). The slider sets the size that the calculation takes for the marker:
+// with the size from the file the 18 views put it in 18 places, with the printed size they nearly meet. Left the cell, right the marker enlarged, both true to scale.
+// The still picture is the first live picture. Code and numbers: ../scripts/handeye/.
+import type { ImageMetadata } from 'astro';
+import Still from './Still.astro';
+import FigureText from './FigureText.astro';
+interface Props {
+  data: { model: string; poster: string; narrow_poster: string; label: string; caption: string; legend?: string; words: { play: string; pause: string; playing: string; size: string; file: string; paper: string; mean: string; unit: string; close: string; camera: string; assumed: string; off: string; all: string; states: Record<'file' | 'between' | 'printed' | 'best' | 'small', { name: string; text: string }> }; check: string };
+  poster: ImageMetadata;
+  narrow: ImageMetadata;
+}
+const { data, poster, narrow } = Astro.props, units = (s: string) => s.replace(/(\d) (mm|m)\b/g, '$1\u00a0$2'), words: Props['data']['words'] = JSON.parse(units(JSON.stringify(data.words)));
+---
+<figure class="eye-fig" data-hand-eye data-model={data.model} data-words={JSON.stringify(words)}>
+  <div class="frame">
+    <p class="name" data-out="name">{words.states.file.name}</p>
+    <div class="stage" data-needs-ready role="group" aria-label={data.label}>
+      <Still poster={poster} narrow={narrow} alt={data.label} media="(max-width: 35.3rem)" />
+      <canvas aria-hidden="true"></canvas>
+      <div class="tags" aria-hidden="true"><svg class="lead"><line /></svg><span class="gold" data-tag="camera"><span data-out="assumed">{words.assumed.replace('{size}', '100')}</span><span data-out="off">{words.off.replace('{off}', '105')}</span></span></div>
+      <p class="views">{words.all.replace('%', '18')}</p>
+      <p class="mean"><span class="close">{words.close}</span><b><span data-out="mean">9.7</span> {words.unit}</b><span>{words.mean}</span></p>
+    </div>
+    <div class="time">
+      <button type="button" class="play" data-keys data-act="play">{words.pause}</button>
+      <div class="bar" data-keys>
+        <label><span>{words.size} <b data-out="size">100{'\u00a0'}mm</b></span><input type="range" data-act="size" min="80" max="100" step="0.5" value="100" /></label>
+        <div class="ends" aria-hidden="true"><span style="--at: .4">{words.paper}</span><span style="--at: 1">{words.file}</span></div>
+      </div>
+    </div>
+    <p class="note" data-out="note">{words.states.file.text}</p>
+    <p class="note also">{words.states.printed.text}</p>
+  </div>
+  <figcaption><p class="check">{units(data.check)}</p><FigureText caption={data.caption} legend={data.legend} /></figcaption>
+  <noscript><style is:inline>.eye-fig .time { display: none !important; } .eye-fig .also { display: block !important; }</style></noscript>
+</figure>
+
+<script>
+  import { onPageLoad } from '../scripts/lifecycle';
+  import { mountHandEye } from '../scripts/handeye/mount.js';
+  onPageLoad(() => {
+    const stop = [...document.querySelectorAll('figure[data-hand-eye]')].map(mountHandEye);
+    if (stop.length) document.addEventListener('astro:before-swap', () => stop.forEach((f) => f()), { once: true });
+  });
+</script>
+
+<style>
+  .eye-fig { margin: 0; min-width: 0; container-type: inline-size; }
+  .frame { position: relative; }
+  .name { margin: 0 0 .5rem; font-size: clamp(1.25rem, 2.6cqw, 1.5rem); font-weight: 600; line-height: 1.3; text-wrap: balance; } /* the sentence of the shot */
+  .stage { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
+  .stage canvas, .stage :global(.poster) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage :global(.poster) { object-fit: cover; }
+  .stage canvas { -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(#000 86%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent) intersect, linear-gradient(#000 86%, transparent); } /* the picture runs out into the page; the still is a picture of that */
+  .stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .6s; }
+  .stage canvas:active { cursor: grabbing; }
+  .is-ready .stage canvas { opacity: 1; }
+  .is-ready .stage :global(.poster) { visibility: hidden; transition: visibility 0s .7s; } /* gone only when the live picture covers it */
+  .tags { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .4s; }
+  .is-ready .tags { opacity: 1; }
+  .tags > span { position: absolute; left: 0; top: 0; width: max-content; padding: 0 5px; font-size: 1rem; font-weight: 600; line-height: 1.35; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 0 2px #000; will-change: transform; }
+  .tags .gold { color: var(--gold); }
+  .tags .gold span { display: block; } .tags .gold span:empty { display: none; }
+  .lead { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lead line { stroke: var(--gold); stroke-width: 1.25; opacity: .8; }
+  .views { position: absolute; z-index: 2; left: 1rem; bottom: .7rem; margin: 0; color: var(--muted); font-size: .9375rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .mean { position: absolute; z-index: 2; left: 67.5%; right: 0; bottom: 1.1rem; margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .8rem; align-items: baseline; pointer-events: none; font-size: .9375rem; line-height: 1.3; text-wrap: balance; color: var(--ink); text-shadow: 0 0 6px #000, 0 0 3px #000; }
+  .mean .close { grid-column: 1 / -1; color: var(--muted); margin-bottom: .15rem; }
+  .mean b { color: var(--blue); font-size: 2rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' var(--w-text); white-space: nowrap; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); transition: background-color .25s, border-color .25s, color .25s; }
+  button:hover { border-color: var(--ink); }
+  .time { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: center; margin-top: .9rem; }
+  .play { min-width: 5rem; }
+  .bar { min-width: 0; }
+  .bar label { display: grid; gap: .1rem; font-size: .9375rem; }
+  .bar label b { font-variant-numeric: tabular-nums; }
+  .bar input { display: block; width: 100%; height: 30px; margin: 0; accent-color: var(--gold); --slide: var(--gold); cursor: ew-resize; }
+  .ends { position: relative; height: 1.3em; margin: 0 8px; color: var(--muted); font-size: .875rem; line-height: 1.3; }
+  .ends span { position: absolute; left: calc(var(--at) * 100%); transform: translateX(-50%); white-space: nowrap; }
+  .ends span:last-child { transform: translateX(calc(-100% + 8px)); }
+  .ends span::before { content: ''; position: absolute; left: 50%; top: -9px; height: 7px; border-left: 1.5px solid currentColor; }
+  .ends span:last-child::before { left: calc(100% - 9px); }
+  .note { margin: .7rem 0 0; max-width: 66ch; }
+  .also { display: none; }
+  .is-off .also { display: block; } /* without the live picture the text tells the end as well */
+  .time { transition: opacity .4s; opacity: 0; visibility: hidden; }
+  .is-ready .time { opacity: 1; visibility: visible; }
+  .is-off :is(.time, .tags) { display: none; }
+  figcaption { margin-top: .5rem; }
+  .check { margin: 0 0 .6rem; max-width: 66ch; } /* what the result is worth: always in view */
+  @container (max-width: 47rem) {
+    .name { font-size: 1.125rem; margin-bottom: .4rem; }
+    .time { gap: .9rem; }
+    .play { min-width: 4.4rem; padding: 0 .75rem; font-size: .875rem; }
+    .note, .check { font-size: .9375rem; }
+    .stage { overflow: visible; margin-bottom: 3.3rem; } /* the number stands below the picture */
+    .mean { left: auto; right: .5rem; bottom: auto; top: calc(100% - 2.1rem); width: max-content; }
+    .mean .close { justify-self: end; }
+  }
+  @container (max-width: 32.5rem) {
+    .stage { aspect-ratio: 4 / 5; }
+    .stage { margin-bottom: 3.8rem; }
+    .mean { left: 0; right: 0; width: auto; top: calc(100% - 1.6rem); }
+    .mean .close { justify-self: start; padding-left: .2rem; margin-bottom: .3rem; font-size: .875rem; }
+    .mean b { font-size: 1.75rem; }
+    .views { bottom: auto; top: 55%; left: .2rem; font-size: .875rem; }
+    .tags > span { font-size: .875rem; }
+    .tags .gold [data-out='assumed'] { display: none; } .tags [data-out='off']::first-letter { text-transform: uppercase; } /* no room above the cameras for two lines; the size stands at the slider and in the sentence above */
+  }
+  @media (max-height: 30rem) { .mean { bottom: 0; } .note { max-width: none; font-size: .9375rem; } } /* a phone held sideways: the words stay off the ruler, and the text fits below */
+  @media (min-width: 64rem) { .eye-fig { width: min(75rem, 100% + max(0px, (100vw - 72rem) / 2) + 1.5rem); } } /* runs on to the right edge of the window, like the other figures of the stories */
+</style>

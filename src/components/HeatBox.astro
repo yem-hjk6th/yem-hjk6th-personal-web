@@ -66,7 +66,7 @@ const sets = (['box', 'stack'] as const).flatMap((view) => (['wide', 'tall'] as 
   .ctl { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .9rem; visibility: hidden; } /* keeps its place while the 3D part loads */
   .is-live .ctl { visibility: visible; }
   .views { display: flex; gap: .4rem; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .ctl > button { min-width: 5rem; }
   .views button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
@@ -81,5 +81,4 @@ const sets = (['box', 'stack'] as const).flatMap((view) => (['wide', 'tall'] as 
     .tags span { font-size: .875rem; }
     .note { min-height: 3.2em; }
   }
-  @container (max-width: 19.5rem) { .tags span { font-variation-settings: 'wdth' 84; } } /* the names on the right end inside the picture */
 </style>

@@ -8,8 +8,8 @@ const S = 8, ARC = Array.from({ length: S }, (_, j) => { const s = j < 4 ? 1 : -
 export function readPrint(pack) {
   const A = readArrays(pack), { layers: L, stations: K, z0 } = pack.head, [bx] = A.bx, [by] = A.by, [sx] = A.sx, [sy] = A.sy, B = bx.length, N = B + (L - 1) * K, px = new Float32Array(N), py = new Float32Array(N), s = new Float32Array(N), start = new Uint32Array(L + 1);
   px.set(bx); py.set(by); for (let n = 1; n < L; n++) { start[n] = B + (n - 1) * K; for (let k = 0; k < K; k++) { px[start[n] + k] = sx[k * (L - 1) + n - 1]; py[start[n] + k] = sy[k * (L - 1) + n - 1]; } } start[L] = N;
-  for (let i = 1; i < N; i++) s[i] = s[i - 1] + Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1]);
-  const layerOf = (i) => (i < B ? 0 : 1 + Math.floor((i - B) / K)), zOf = (n) => z0 + n * BEAD.h, begins = Float32Array.from({ length: L }, (_, n) => s[start[n]]), ends = Float32Array.from({ length: L }, (_, n) => s[start[n + 1] - 1]);
+  const layerOf = (i) => (i < B ? 0 : 1 + Math.floor((i - B) / K)), zOf = (n) => z0 + n * BEAD.h; for (let i = 1; i < N; i++) s[i] = s[i - 1] + Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1], zOf(layerOf(i)) - zOf(layerOf(i - 1)));
+  const begins = Float32Array.from({ length: L }, (_, n) => s[start[n]]), ends = Float32Array.from({ length: L }, (_, n) => s[start[n + 1] - 1]);
   // side direction at every node (to the right of the way), and how far the wall leans over there: shift from layer to layer across the wall, over two layers
   const nx = new Float32Array(N), ny = new Float32Array(N), off = new Float32Array(N);
   for (let i = 0; i < N; i++) { const n = layerOf(i), a = Math.max(start[n], i - 1), b = Math.min(start[n + 1] - 1, i + 1), l = Math.hypot(px[b] - px[a], py[b] - py[a]) || 1; nx[i] = (py[b] - py[a]) / l; ny[i] = -(px[b] - px[a]) / l; }
@@ -18,23 +18,24 @@ export function readPrint(pack) {
 }
 
 /** nozzle after v mm of bead -> [x, y, z, node before, share] */
-export function onPath(C, v, out) { const i = Math.min(below(C.s, v), C.N - 2), u = clamp((v - C.s[i]) / (C.s[i + 1] - C.s[i] || 1)); out[0] = lerp(C.px[i], C.px[i + 1], u); out[1] = lerp(C.py[i], C.py[i + 1], u); out[2] = C.zOf(C.layerOf(i)); out[3] = i; out[4] = u; return out; }
+export function onPath(C, v, out) { const i = Math.min(below(C.s, v), C.N - 2), u = clamp((v - C.s[i]) / (C.s[i + 1] - C.s[i] || 1)); out[0] = lerp(C.px[i], C.px[i + 1], u); out[1] = lerp(C.py[i], C.py[i + 1], u); out[2] = lerp(C.zOf(C.layerOf(i)), C.zOf(C.layerOf(i + 1)), u); out[3] = i; out[4] = u; return out; }
 
 /** free width beside the wall on both sides, for the light between the walls: every tenth layer is measured */
-function freeWidth(C) {
+function* freeWidth(C) {
   const { L, K, px, py, nx, ny, start } = C, rows = [], FAR = 900, turn = [-0.95, -0.45, 0, 0.45, 0.95].map((a) => [Math.cos(a), Math.sin(a)]);
   for (let n = 1; n < L + 9; n += 10) { const m = Math.min(n, L - 1), o = start[m], r = new Float32Array(K * 2);
-    for (let k = 0; k < K; k++) for (const sd of [0, 1]) { const g = sd ? 1 : -1, x = px[o + k], y = py[o + k]; let q = 0; for (const [c, s] of turn) { const dx = g * (nx[o + k] * c - ny[o + k] * s), dy = g * (nx[o + k] * s + ny[o + k] * c); let d = FAR; for (let j = 0; j < K - 1; j++) { if (Math.abs(j - k) < 2 || j === k - 1) continue; const ax = px[o + j] - x, ay = py[o + j] - y, ex = px[o + j + 1] - px[o + j], ey = py[o + j + 1] - py[o + j], w = dx * ey - dy * ex; if (Math.abs(w) < 1e-9) continue; const t = (ax * ey - ay * ex) / w, u = (ax * dy - ay * dx) / w; if (u >= 0 && u <= 1 && t > 8 && t < d) d = t; } q += 1 / d; } r[k * 2 + sd] = turn.length / q; }
+    for (let k = 0; k < K; k++) { if (!(k % 32)) yield; for (const sd of [0, 1]) { const g = sd ? 1 : -1, x = px[o + k], y = py[o + k]; let q = 0; for (const [c, s] of turn) { const dx = g * (nx[o + k] * c - ny[o + k] * s), dy = g * (nx[o + k] * s + ny[o + k] * c); let d = FAR; for (let j = 0; j < K - 1; j++) { if (Math.abs(j - k) < 2 || j === k - 1) continue; const ax = px[o + j] - x, ay = py[o + j] - y, ex = px[o + j + 1] - px[o + j], ey = py[o + j + 1] - py[o + j], w = dx * ey - dy * ex; if (Math.abs(w) < 1e-9) continue; const t = (ax * ey - ay * ex) / w, u = (ax * dy - ay * dx) / w; if (u >= 0 && u <= 1 && t > 8 && t < d) d = t; } q += 1 / d; } r[k * 2 + sd] = turn.length / q; } }
     rows.push([m, r]); }
   return (n, k, sd) => { const f = (Math.max(1, n) - 1) / 10, i = Math.min(rows.length - 2, Math.floor(f)), u = clamp((n - rows[i][0]) / (rows[i + 1][0] - rows[i][0] || 1)); return lerp(rows[i][1][k * 2 + sd], rows[i + 1][1][k * 2 + sd], u); };
 }
 
-export function beadGeometry(C) {
-  const { N, B, K, px, py, s, nx, ny } = C, pos = new Float32Array(N * S * 3), nor = new Int8Array(N * S * 4), side = new Int8Array(N * S * 4), info = new Uint8Array(N * S * 4), len = new Float32Array(N * S), free = freeWidth(C), r = BEAD.h / 2, flat = BEAD.w / 2 - r;
-  for (let i = 0, q = 0; i < N; i++) { const n = C.layerOf(i), z = C.zOf(n) - r, k = n ? i - C.start[n] : -1, w = [k < 0 ? 900 : free(n, k, 0), k < 0 ? 900 : free(n, k, 1)];
+/** made in slices (../slices.js) */
+export function* beadGeometry(C) {
+  const { N, B, K, px, py, s, nx, ny } = C, pos = new Float32Array(N * S * 3), nor = new Int8Array(N * S * 4), side = new Int8Array(N * S * 4), info = new Uint8Array(N * S * 4), len = new Float32Array(N * S), free = yield* freeWidth(C), r = BEAD.h / 2, flat = BEAD.w / 2 - r;
+  for (let i = 0, q = 0; i < N; i++) { if (!(i % 1024)) yield; const n = C.layerOf(i), z = C.zOf(n) - r, k = n ? i - C.start[n] : -1, w = [k < 0 ? 900 : free(n, k, 0), k < 0 ? 900 : free(n, k, 1)];
     for (let j = 0; j < S; j++, q++) { const [sd, c, up] = ARC[j], x = sd * (flat + r * c); pos[q * 3] = px[i] + nx[i] * x; pos[q * 3 + 1] = py[i] + ny[i] * x; pos[q * 3 + 2] = z + up * r * 1.17; nor[q * 4] = 127 * nx[i] * sd * c; nor[q * 4 + 1] = 127 * ny[i] * sd * c; nor[q * 4 + 2] = 127 * up; side[q * 4] = 127 * nx[i] * sd; side[q * 4 + 1] = 127 * ny[i] * sd; info[q * 4] = 255 * clamp(w[sd > 0 ? 1 : 0] / 900); info[q * 4 + 1] = 127.5 + 127 * up; len[q] = s[i]; } }
   const faces = (ring) => { const m = ring.length, idx = new Uint32Array((N - 1) * m * 6); let e = 0; for (let i = 0; i < N - 1; i++) for (let j = 0; j < m; j++) { const a = i * S + ring[j], b = i * S + ring[(j + 1) % m]; idx[e++] = a; idx[e++] = a + S; idx[e++] = b; idx[e++] = b; idx[e++] = a + S; idx[e++] = b + S; } return { index: new BufferAttribute(idx, 1), per: m * 6 }; };
-  const g = new BufferGeometry(); g.userData = { near: faces([0, 1, 2, 3, 4, 5, 6, 7]), far: faces([0, 3, 4, 7]) }; // four of the eight sides are enough where a layer is thinner than a pixel; layers touch, so that no light falls through
+  const g = new BufferGeometry(), near = faces([0, 1, 2, 3, 4, 5, 6, 7]); yield; g.userData = { near, far: faces([0, 3, 4, 7]) }; // four of the eight sides are enough where a layer is thinner than a pixel; layers touch, so that no light falls through
   for (const [k, a, d, u] of [['position', pos, 3], ['normal', nor, 4, true], ['aSide', side, 4, true], ['aInfo', info, 4, true], ['aLen', len, 1]]) g.setAttribute(k, new BufferAttribute(a, d, u)); g.setIndex(g.userData.near.index); return g;
 }
 
@@ -56,7 +57,7 @@ export function frontMesh(C, still, material) {
   const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
   return Object.assign(mesh, { shape(i, u, v) { const tx = -C.ny[i], ty = C.nx[i], rc = BEAD.w / 2;
     for (let r = 0; r < n; r++) { const k = r ? u : 0, a = r > 1 ? ((r - 1) / E) * Math.PI / 2 : 0, cs = Math.cos(a) * 0.999 + 0.001, sn = Math.sin(a) * rc, cx = lerp(C.px[i], C.px[i + 1], k), cy = lerp(C.py[i], C.py[i + 1], k); // ring 0: last node, ring 1: under the nozzle, then the round end
-      for (let j = 0; j < S; j++) { const q = r * S + j, p = i * S + j, p1 = p + S, x = lerp(src.position.array[p * 3], src.position.array[p1 * 3], k), y = lerp(src.position.array[p * 3 + 1], src.position.array[p1 * 3 + 1], k), z = src.position.array[p * 3 + 2]; A.position[q * 3] = cx + (x - cx) * cs + tx * sn; A.position[q * 3 + 1] = cy + (y - cy) * cs + ty * sn; A.position[q * 3 + 2] = z;
+      for (let j = 0; j < S; j++) { const q = r * S + j, p = i * S + j, p1 = p + S, x = lerp(src.position.array[p * 3], src.position.array[p1 * 3], k), y = lerp(src.position.array[p * 3 + 1], src.position.array[p1 * 3 + 1], k), z = lerp(src.position.array[p * 3 + 2], src.position.array[p1 * 3 + 2], k); A.position[q * 3] = cx + (x - cx) * cs + tx * sn; A.position[q * 3 + 1] = cy + (y - cy) * cs + ty * sn; A.position[q * 3 + 2] = z;
         const mx = src.normal.array[p * 4] / 127, my = src.normal.array[p * 4 + 1] / 127, mz = src.normal.array[p * 4 + 2] / 127, h = Math.hypot(mx, my); A.normal[q * 3] = mx * cs + tx * h * Math.sin(a); A.normal[q * 3 + 1] = my * cs + ty * h * Math.sin(a); A.normal[q * 3 + 2] = mz; A.aSide[q * 3] = src.aSide.array[p * 4] / 127; A.aSide[q * 3 + 1] = src.aSide.array[p * 4 + 1] / 127; for (let c = 0; c < 4; c++) A.aInfo[q * 4 + c] = src.aInfo.array[p * 4 + c] / 255; A.aLen[q] = v; } }
     for (const k in A) g.attributes[k].needsUpdate = true; } });
 }

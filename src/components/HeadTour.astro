@@ -61,7 +61,7 @@ const names = Object.entries(words.steps);
   .tags :global(i) { display: none; }
   .ctl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; margin-top: .9rem; }
   .steps { display: flex; flex-wrap: wrap; gap: .4rem; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .steps button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   .play { min-width: 5rem; }

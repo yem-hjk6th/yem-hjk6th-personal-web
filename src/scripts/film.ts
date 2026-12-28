@@ -14,7 +14,8 @@ export function initFilms(win: HTMLDialogElement | null) {
     const byKey = a.matches(':focus-visible'); // asked before the window takes the focus: Safari would draw the ring around the film after a tap or a mouse click, too
     win.showModal(); setScrollLocked(true); video.focus({ preventScroll: true, focusVisible: byKey }); video.play().catch(() => { /* the visitor presses play */ });
   }, o));
-  win.addEventListener('close', () => { video.pause(); video.removeAttribute('src'); video.load(); setScrollLocked(false); opener?.focus({ preventScroll: true }); }, o);
+  const end = () => { video.pause(); video.removeAttribute('src'); video.load(); setScrollLocked(false); };
+  win.addEventListener('close', () => { end(); opener?.focus({ preventScroll: true }); }, o);
   win.addEventListener('click', (e) => { if (e.target === win || (e.target as HTMLElement).closest('[data-close]')) win.close(); }, o); // the button, or beside the film
-  document.addEventListener('astro:before-swap', () => { if (win.open) win.close(); off.abort(); }, { once: true });
+  document.addEventListener('astro:before-swap', () => { off.abort(); if (win.open) { win.close(); end(); } }, { once: true }); // the page is left: 'close' would come too late
 }

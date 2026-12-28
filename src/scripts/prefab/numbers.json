@@ -1,0 +1,460 @@
+{
+ "form": {
+  "bars": 240,
+  "boxes": 3,
+  "conduits": 4,
+  "couplings": 2,
+  "openings": 1,
+  "anchors": 4,
+  "holes": 4,
+  "steel_lb": 1240,
+  "draft_in_the_way": 17,
+  "draft_bars": 180
+ },
+ "causes": [
+  {
+   "id": "I-01",
+   "count": 44,
+   "state": "Resolved",
+   "see": [
+    0.6,
+    20.7,
+    -0.12,
+    4.03,
+    0.3,
+    7.94
+   ],
+   "struck": [
+    "tube_03_far",
+    "tube_03_near",
+    "tube_04_far",
+    "tube_04_near",
+    "tube_05_far",
+    "tube_05_near",
+    "tube_06_far",
+    "tube_06_near",
+    "tube_07_far",
+    "tube_07_near",
+    "tube_08_far",
+    "tube_08_near",
+    "tube_09_far",
+    "tube_09_near",
+    "tube_10_far",
+    "tube_10_near",
+    "tube_17_far",
+    "tube_17_near",
+    "tube_18_far",
+    "tube_18_near",
+    "tube_19_far",
+    "tube_19_near",
+    "tube_20_far",
+    "tube_20_near"
+   ]
+  },
+  {
+   "id": "I-02",
+   "count": 8,
+   "state": "Resolved",
+   "see": [
+    9.0,
+    15.39,
+    1.7,
+    4.08,
+    -1.15,
+    1.61
+   ],
+   "struck": [
+    "infill.7",
+    "post_6.1",
+    "tube_12_far",
+    "tube_13_far",
+    "tube_14_far",
+    "tube_15_far",
+    "tube_16_far"
+   ]
+  },
+  {
+   "id": "I-03",
+   "count": 8,
+   "state": "Pending",
+   "see": [
+    19.4,
+    19.42,
+    3.72,
+    4.03,
+    -0.39,
+    8.95
+   ],
+   "struck": [
+    "E-LF-g0_2",
+    "E-LF-g1_2",
+    "E-LF-g2_2",
+    "g0_2.pad_far_a",
+    "g1_2.pad_far_a",
+    "rail_g.1"
+   ]
+  },
+  {
+   "id": "I-04",
+   "count": 17,
+   "state": "Resolved",
+   "see": [
+    18.4,
+    20.4,
+    1.6,
+    4.03,
+    -0.53,
+    8.02
+   ],
+   "struck": [
+    "E-LF-g0_1",
+    "E-LF-g0_2",
+    "E-LF-g1_2",
+    "E-LF-g2_2"
+   ]
+  },
+  {
+   "id": "I-05",
+   "count": 19,
+   "state": "Resolved",
+   "see": [
+    17.83,
+    21.25,
+    1.45,
+    4.03,
+    2.17,
+    8.95
+   ],
+   "struck": [
+    "E-LD-g1_1",
+    "E-LD-g2_1",
+    "E-LF-g1_1",
+    "E-LF-g1_2",
+    "E-LF-g2_1",
+    "E-LF-g2_2",
+    "E-OF-g1_1",
+    "E-OF-g2_1",
+    "P-CW-R1",
+    "P-CW-R2",
+    "P-CW-R3",
+    "P-HW-R1",
+    "P-HW-R2",
+    "P-HW-R3",
+    "P-SS-1",
+    "P-SS-2",
+    "P-SS-3",
+    "rail_g.1"
+   ]
+  },
+  {
+   "id": "I-06",
+   "count": 22,
+   "state": "Pending",
+   "see": [
+    14.7,
+    20.93,
+    1.6,
+    4.03,
+    -0.53,
+    8.02
+   ],
+   "struck": [
+    "E-BL-0",
+    "E-BL-1",
+    "E-BL-2",
+    "E-LK-G0",
+    "E-LK-G1",
+    "E-LK-G2",
+    "tube_19_far"
+   ]
+  },
+  {
+   "id": "I-07",
+   "count": 6,
+   "state": "Pending",
+   "see": [
+    12.3,
+    14.7,
+    1.6,
+    3.8,
+    -2.0,
+    -0.16
+   ],
+   "struck": [
+    "yard_floor.3",
+    "yard_floor.4"
+   ]
+  },
+  {
+   "id": "I-08",
+   "count": 1,
+   "state": "Resolved",
+   "see": [
+    -2.6,
+    12.4,
+    1.6,
+    3.55,
+    -2.16,
+    -0.48
+   ],
+   "struck": [
+    "E-MC-2"
+   ]
+  }
+ ],
+ "total": {
+  "first": 125,
+  "last": 0,
+  "causes": 8,
+  "pending": 3
+ },
+ "conduit": {
+  "first_ft": 617,
+  "last_ft": 715,
+  "more": 16
+ },
+ "units": [
+  {
+   "id": "low_0",
+   "name": "C-01",
+   "lift": 1,
+   "at": [
+    1.05,
+    2.35
+   ]
+  },
+  {
+   "id": "low_1",
+   "name": "C-02",
+   "lift": 2,
+   "at": [
+    3.15,
+    2.35
+   ]
+  },
+  {
+   "id": "low_2",
+   "name": "C-03",
+   "lift": 3,
+   "at": [
+    5.25,
+    2.35
+   ]
+  },
+  {
+   "id": "low_3",
+   "name": "C-04",
+   "lift": 4,
+   "at": [
+    7.35,
+    2.35
+   ]
+  },
+  {
+   "id": "low_4",
+   "name": "C-05",
+   "lift": 5,
+   "at": [
+    9.45,
+    2.35
+   ]
+  },
+  {
+   "id": "up_0",
+   "name": "C-06",
+   "lift": 6,
+   "at": [
+    1.05,
+    5.47
+   ]
+  },
+  {
+   "id": "up_1",
+   "name": "C-07",
+   "lift": 7,
+   "at": [
+    3.15,
+    5.47
+   ]
+  },
+  {
+   "id": "up_2",
+   "name": "C-08",
+   "lift": 8,
+   "at": [
+    5.25,
+    5.47
+   ]
+  },
+  {
+   "id": "up_3",
+   "name": "C-09",
+   "lift": 9,
+   "at": [
+    7.35,
+    5.47
+   ]
+  },
+  {
+   "id": "up_4",
+   "name": "C-10",
+   "lift": 10,
+   "at": [
+    9.45,
+    5.47
+   ]
+  },
+  {
+   "id": "g0_0",
+   "name": "C-11",
+   "lift": 11,
+   "at": [
+    15.75,
+    1.16
+   ]
+  },
+  {
+   "id": "g0_1",
+   "name": "C-12",
+   "lift": 12,
+   "at": [
+    17.85,
+    1.16
+   ]
+  },
+  {
+   "id": "g0_2",
+   "name": "C-13",
+   "lift": 13,
+   "at": [
+    19.95,
+    1.16
+   ]
+  },
+  {
+   "id": "g1_0",
+   "name": "C-14",
+   "lift": 14,
+   "at": [
+    15.75,
+    4.2
+   ]
+  },
+  {
+   "id": "g1_1",
+   "name": "C-15",
+   "lift": 15,
+   "at": [
+    17.85,
+    4.2
+   ]
+  },
+  {
+   "id": "g1_2",
+   "name": "C-16",
+   "lift": 16,
+   "at": [
+    19.95,
+    4.2
+   ]
+  },
+  {
+   "id": "g2_0",
+   "name": "C-17",
+   "lift": 17,
+   "at": [
+    15.75,
+    6.97
+   ]
+  },
+  {
+   "id": "g2_1",
+   "name": "C-18",
+   "lift": 18,
+   "at": [
+    17.85,
+    6.97
+   ]
+  },
+  {
+   "id": "g2_2",
+   "name": "C-19",
+   "lift": 19,
+   "at": [
+    19.95,
+    6.97
+   ]
+  }
+ ],
+ "crane_x": 30.4,
+ "review": {
+  "branches": 14,
+  "units": 12
+ },
+ "pocket": {
+  "pocket_in": [
+   6.0,
+   5.0,
+   4.0
+  ],
+  "wall_deep_in": 6.5,
+  "worst_in": 2.5,
+  "likely_in": 1.5,
+  "radius_worst_in": 8.28,
+  "least_radius_in": 6.0,
+  "places": 17,
+  "layer_in": 1.5,
+  "at": {
+   "z": 2.46,
+   "a": [
+    18.7416,
+    18.894
+   ],
+   "b": [
+    18.906,
+    19.0584
+   ],
+   "ya": 1.95,
+   "yb": 1.9881,
+   "half": 0.0635
+  },
+  "shown_in": 1.5
+ },
+ "lifts": {
+  "heaviest_lb": 41840,
+  "rigging_lb": 3000,
+  "crane_lb": 44840,
+  "anchor_lb": 10460,
+  "anchor_must_hold_lb": 41840,
+  "open_pieces": 14,
+  "tall_pieces": [
+   "C-01",
+   "C-02",
+   "C-03",
+   "C-04",
+   "C-05",
+   "C-11",
+   "C-12",
+   "C-13"
+  ],
+  "tall_height": "11'-1\"",
+  "loaded_flat": "14'-11 1/2\"",
+  "loaded_low": "13'-1\"",
+  "limit": "14'-0\"",
+  "limit_state": "California",
+  "limit_source": "California Vehicle Code 35250",
+  "largest": {
+   "lift": 4,
+   "weight_lb": 41840,
+   "radius": "75'-7\"",
+   "kip_ft": 3164
+  },
+  "farthest": {
+   "radius": "96'-4\"",
+   "weight_lb": 29780,
+   "crane_lb": 32780
+  },
+  "units": 19,
+  "hold": 11
+ }
+}

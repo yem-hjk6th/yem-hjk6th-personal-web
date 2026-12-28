@@ -89,23 +89,24 @@ onPageLoad(() => {
     copy.querySelector('[data-act=sound]')?.remove(); ds = document.createElement('button'); ds.type = 'button'; ds.className = 'clip-btn'; ds.dataset.act = 'sound'; copy.querySelector('[data-act=toggle]')!.after(ds);
     copy.querySelector<HTMLElement>('[data-out=time]')!.hidden = false;
     big.append(dv, copy); dlg.append(big); document.body.append(dlg);
-    dp = player(dv, copy, 1, texts, (play) => { if (play) dv.play().catch(() => {}); else dv.pause(); });
+    dp = player(dv, copy, 1, texts, (play) => { const s = origin && state.get(origin); if (s) s.intent = play ? 'play' : 'pause'; if (play) dv.play().catch(() => {}); else dv.pause(); });
     voice(dv, ds); close.addEventListener('click', () => dlg.close(), sig);
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }, sig); // beside the picture
     dlg.addEventListener('close', () => {
       const v = origin, s = v && state.get(v), t = dp.now(); origin = null; dv.pause(); dv.removeAttribute('src'); dv.load();
       if (!v || !s) return;
-      s.p.at(t); if (s.inView && (s.intent === 'auto' || s.intent === 'play')) tryPlay(v);
+      s.p.at(t); state.forEach((q, o) => { if (q.inView && mayPlay(q)) tryPlay(o); });
     }, sig);
     const turn = () => dlg.classList.toggle('is-turned', innerWidth < 640 && innerHeight > innerWidth && dv.width > dv.height * 1.2);
     addEventListener('resize', turn, sig); dlg.addEventListener('toggle', turn, sig); return turn;
   }
   let turn: (() => void) | null = null;
+  /** the enlarged view takes the cut that the page shows, at the time t */
+  const picture = (v: HTMLVideoElement, t: number) => { dv.width = v.width; dv.height = v.height; dlg.style.setProperty('--ar', (v.width / v.height).toFixed(4)); dv.poster = v.poster; dv.src = v.src || v.currentSrc; dp.total = state.get(v)!.p.total; dp.at(t); turn!(); };
   function enlarge(v: HTMLVideoElement, bar: HTMLElement) {
-    turn ??= build(bar); origin = v; const s = state.get(v)!, t = s.p.now(); v.pause();
-    dv.width = v.width; dv.height = v.height; dlg.style.setProperty('--ar', (v.width / v.height).toFixed(4)); dv.setAttribute('aria-label', v.getAttribute('aria-label') ?? '');
-    ds.hidden = !s.clip.hasAttribute('data-has-sound'); dlg.toggleAttribute('data-has-sound', !ds.hidden); volume(loud);
-    dv.poster = v.poster; dv.src = v.currentSrc || v.src; dp.total = s.p.total; dp.at(t); turn(); dlg.showModal(); if (!reduce) dv.play().catch(() => {});
+    turn ??= build(bar); origin = v; const s = state.get(v)!, t = s.p.now(); state.forEach((_, o) => o.pause()); // no clip runs on behind it
+    dv.setAttribute('aria-label', v.getAttribute('aria-label') ?? ''); ds.hidden = !s.clip.hasAttribute('data-has-sound'); dlg.toggleAttribute('data-has-sound', !ds.hidden); volume(loud);
+    picture(v, t); dlg.showModal(); if (!reduce) dv.play().catch(() => {});
   }
 
   // Only a browser that forbids autoplay ends the clip's own start; a play() cut short by a pause (quick scrolling, Enlarge) does not.
@@ -127,17 +128,19 @@ onPageLoad(() => {
     const p = player(v, bar, seconds, clip.dataset, (play) => { const s = state.get(v)!; s.intent = play ? 'play' : 'pause'; if (play) tryPlay(v); else v.pause(); });
     state.set(v, { intent: clip.hasAttribute('data-manual') || reduce || saveData ? 'idle' : 'auto', inView: false, clip, p });
     voice(v, bar.querySelector<HTMLButtonElement>('[data-act=sound]'));
-    // Portrait cut on narrow screens: swap the source (and the legend marked by the figure's data-narrow) before it plays.
+    // Portrait cut on narrow screens: swap the source (and the legend marked by the figure's data-narrow) before it plays. A new source is enough: load() would
+    // fetch the start of every clip while the page opens, and the page would stand still for the graphics card (0.4 s when the browser has just started).
     const narrowSrc = clip.dataset.narrowSrc;
     if (narrowSrc) {
       const wide = { src: v.getAttribute('src') ?? '', poster: v.getAttribute('poster') ?? '', w: v.width, h: v.height }, nq = matchMedia('(max-width: 40rem)');
       const apply = () => {
-        const s = state.get(v)!, n = nq.matches;
+        const s = state.get(v)!, n = nq.matches, big = origin === v, runs = big && !dv.paused, share = (big ? dp : p).now() / p.total;
         v.pause();
         v.src = n ? narrowSrc : wide.src; v.poster = (n && clip.dataset.narrowPoster) || wide.poster; v.width = (n && Number(clip.dataset.narrowW)) || wide.w; v.height = (n && Number(clip.dataset.narrowH)) || wide.h;
-        p.total = (n && Number(clip.dataset.narrowSeconds)) || seconds; time.hidden = p.total <= 15; v.load(); p.sync();
+        p.total = (n && Number(clip.dataset.narrowSeconds)) || seconds; time.hidden = p.total <= 15; p.sync();
         clip.closest('figure')?.toggleAttribute('data-narrow', n);
-        if (s.inView && mayPlay(s) && !dlg.open) tryPlay(v);
+        if (share > 0) p.at(share * p.total);
+        if (big) { picture(v, share * p.total); if (runs) dv.play().catch(() => {}); } else if (s.inView && mayPlay(s) && !dlg.open) tryPlay(v);
       };
       if (nq.matches) apply();
       nq.addEventListener('change', apply, sig);
@@ -149,7 +152,7 @@ onPageLoad(() => {
   clips.forEach(take);
   // A figure that finds no WebGL puts its spare clip from a <template> on the page: that one gets the same bar.
   const added = new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n instanceof HTMLElement) (n.matches('[data-clip]') ? [n] : [...n.querySelectorAll<HTMLElement>('[data-clip]')]).forEach(take); })));
-  spare.forEach((t) => { const f = t.parentElement; if (!f) return; added.observe(f, { childList: true }); f.querySelectorAll(':scope > .still').forEach((e) => added.observe(e, { childList: true })); });
+  spare.forEach((t) => { const f = t.parentElement; if (!f) return; added.observe(f, { childList: true }); f.querySelectorAll(':scope > :is(.still, .clip, .spare)').forEach((e) => added.observe(e, { childList: true })); });
 
   document.addEventListener('astro:before-swap', () => {
     ac.abort(); io.disconnect(); added.disconnect(); cancelAnimationFrame(raf); moving.clear();

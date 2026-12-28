@@ -6,8 +6,9 @@ onPageLoad(() => {
   const list = side?.querySelector<HTMLElement>('.toc-side');
   if (!side || !list) return;
   const links = new Map([...list.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
-  const sections = [...document.querySelectorAll<HTMLElement>('.content > section')]; // the parts inside a section belong to its entry
-  const first = sections.findIndex((s) => links.has(s.id));
+  const sections = [...document.querySelectorAll<HTMLElement>('.chapter, .content > section')]; // the parts inside a section belong to its entry
+  const entry = (s?: HTMLElement) => links.get(s?.dataset.entry ?? s?.id ?? '');
+  const first = sections.findIndex(entry);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const off = new AbortController();
   const passive = { signal: off.signal, passive: true };
@@ -22,7 +23,7 @@ onPageLoad(() => {
     const line = Math.min(160, innerHeight * .2);
     let at = -1;
     sections.forEach((s, i) => { if (s.getBoundingClientRect().top <= line) at = i; });
-    const next = held ?? links.get(sections[at]?.id) ?? (at < first ? 'above' : 'after');
+    const next = held ?? entry(sections[at]) ?? (at < first ? 'above' : 'after');
     if (next !== place) {
       if (typeof place !== 'string') place.removeAttribute('aria-current');
       if (typeof next !== 'string') next.setAttribute('aria-current', 'true');

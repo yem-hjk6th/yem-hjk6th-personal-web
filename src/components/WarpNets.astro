@@ -11,7 +11,7 @@ const { data, poster, narrow } = Astro.props;
 const { words } = data;
 const portrait = await getImage({ src: narrow, width: 1080, format: 'webp', quality: 82 });
 const { pairs, table } = JSON.parse(fs.readFileSync(`public${data.data}`, 'utf8')) as { pairs: { name: string; row: number; col: number; dice: number[] }[]; table: { classes: string[]; rows: { name: string; dice: number[] }[]; median: number[] } };
-const shown = pairs.map((p) => ({ name: table.classes[p.col], digit: table.rows[p.row].name, score: [...new Set([p.dice[0], p.dice[p.dice.length - 1]].map((v) => v.toFixed(2)))].join(' → ') })); // before and after; the live figure counts from one to the other
+const shown = pairs.map((p) => ({ name: table.classes[p.col], digit: table.rows[p.row].name, score: p.dice[p.dice.length - 1].toFixed(2) })); // the test result; only the live figure shows the computed scores on the way to it
 const tone = (v: number) => { const k = Math.min(1, Math.max(0, (v - 0.2) / 0.42)) ** 1.35, c = [242, 185, 59].map((x) => Math.round(18 + (x - 18) * k)), l = c.reduce((a, x, i) => a + [0.2126, 0.7152, 0.0722][i] * (x / 255 <= 0.04045 ? x / 3294.6 : ((x / 255 + 0.055) / 1.055) ** 2.4), 0); return `background:rgb(${c.join(' ')});color:${l > 0.178 ? '#000' : '#fff'}`; }; // black or white: at this switch both have a contrast above 4.5
 const mark = (r: number, c: number) => pairs.some((p) => p.row === r && p.col === c);
 ---
@@ -61,12 +61,12 @@ const mark = (r: number, c: number) => pairs.some((p) => p.row === r && p.col ==
   .cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .5rem; text-align: center; }
   .cell { display: grid; justify-items: center; margin: 0; font-size: .9375rem; line-height: 1.4; color: var(--muted); }
   .who strong { color: var(--ink); margin-right: .35em; }
-  .score b { color: var(--ink); font-size: 1.875rem; font-weight: 700; line-height: 1.15; font-variation-settings: 'wdth' 92; font-variant-numeric: tabular-nums; margin-left: .15em; }
+  .score b { color: var(--ink); font-size: 1.875rem; font-weight: 700; line-height: 1.15; font-variation-settings: 'wdth' var(--w-text); font-variant-numeric: tabular-nums; margin-left: .15em; }
   .tools { visibility: hidden; display: flex; align-items: center; gap: .8rem 1.4rem; margin-top: 1rem; }
   .is-live .tools { visibility: visible; }
   .is-still .tools { display: none; }
   .picks { display: none; gap: .4rem; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   button:hover { border-color: var(--ink); }
   .picks button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #000; }
   [data-act='play'] { min-width: 5rem; }
@@ -75,7 +75,7 @@ const mark = (r: number, c: number) => pairs.some((p) => p.row === r && p.col ==
   .ends { display: flex; justify-content: space-between; }
   .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   figcaption { margin-top: 1rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; text-wrap: pretty; }
-  table { width: 100%; max-width: 44rem; margin-top: 1.4rem; border-collapse: separate; border-spacing: 2px; font-size: .9375rem; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; line-height: 1.75; }
+  table { width: 100%; max-width: 44rem; margin-top: 1.4rem; border-collapse: separate; border-spacing: 2px; font-size: .9375rem; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' var(--w-text); line-height: 1.75; }
   caption { text-align: left; color: var(--ink); font-weight: 600; padding-bottom: .6rem; text-wrap: pretty; line-height: 1.4; }
   th { font-weight: 400; color: var(--muted); text-align: center; }
   thead th { padding-bottom: .15rem; }

@@ -1,6 +1,6 @@
 ---
 // One part printed twice at the same time, with flat layers on the left and curved layers on the right (`layer_print:` in projects.yaml). It opens on both finished parts, then both are printed
-// by a pellet extruder that never stops (at the pace of a real print, or as a time-lapse that says so), the camera looks at the shoulder of both from near, and it begins again. The toolpaths, the light on the beads and the joint angles are computed ahead (print.bin);
+// by a pellet extruder that never stops (at the pace of a real print, or as a time-lapse that says so), the camera looks at the shoulder of both from near, both are cut open there and the step from bead to bead is measured, and it begins again. The toolpaths, the light on the beads and the joint angles are computed ahead (print.bin);
 // the arm and the head are the model of the print cell (cell/model.bin). Code: ../scripts/layerprint/ (three.js, loaded when the figure comes near).
 // The still pictures (wide and upright) are the first live picture; without WebGL or JavaScript they stay, with the names of the parts. Under prefers-reduced-motion the figure stands on the finished parts until Play is pressed.
 import FigureText from './FigureText.astro';
@@ -27,6 +27,7 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
     {parts.map((m, i) => <p class="note" data-note={m} data-n={i}><b>{words[m]}</b><span>{words[`${m}_note`]}</span>{words[`${m}_small`] && <small>{words[`${m}_small`]}</small>}</p>)}
     <p class="mark"><i></i><span>{words.nothing}</span></p>
     <i class="plumb" aria-hidden="true"></i>
+    <svg class="sizes" aria-hidden="true">{parts.map(() => <g><path class="under" /><path /><circle r="4" /><circle r="4" /><text dx=".5em" dy=".36em"></text></g>)}</svg>
     <p class="tilt" aria-hidden="true">{words.tilt} <b data-tilt>0°</b></p>
     <div class="veil" aria-hidden="true"></div>
     <p class="sim">{words.sim}</p>
@@ -64,8 +65,8 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
   .is-live .stage > canvas { opacity: 1; }
   .is-live .stage :global(.poster) { opacity: 0; transition: opacity 0s .4s; } /* it leaves only when the live picture stands on it */
   .stage p { position: absolute; margin: 0; pointer-events: none; color: var(--ink); font-size: clamp(1rem, 2.3cqw, 2.4rem); line-height: 1.12; text-shadow: 0 0 14px #000, 0 0 5px #000; white-space: nowrap; }
-  .stage p b { display: block; font-weight: 650; font-variation-settings: 'wdth' 95; }
-  .count, .note span, .note small { display: block; margin-top: .35em; font-size: max(.875rem, .66em); font-weight: 500; line-height: 1.25; color: #b9b9bd; font-variant-numeric: tabular-nums; }
+  .stage p b { display: block; font-weight: 700; font-variation-settings: 'wdth' var(--w-text); }
+  .count, .note span, .note small { display: block; margin-top: .35em; font-size: max(.875rem, .66em); font-weight: 400; line-height: 1.25; color: #b9b9bd; font-variant-numeric: tabular-nums; }
   .name { bottom: 4.6%; transform: translateX(-50%); text-align: center; }
   .count { position: absolute; left: 50%; top: 100%; margin-top: .1em; transform: translateX(-50%); visibility: hidden; }
   [data-lapse] { position: absolute; left: 100%; top: 0; margin-left: .8em; color: #8f8f95; visibility: hidden; } /* beside the number of the layer, which stays where it is */
@@ -78,19 +79,24 @@ const portrait = narrow && await getImage({ src: narrow, format: 'webp', quality
   /* a status light and two words: the extruder runs from the first layer to the last */
   .feed { position: absolute; inset: 0 0 auto; height: 5.6rem; padding: .9rem 4.9rem 0 5%; visibility: hidden; pointer-events: none; background: linear-gradient(rgb(0 0 0 / .94), rgb(0 0 0 / .84) 50%, transparent); color: var(--gold); font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 600; line-height: 44px; }
   .feed i { display: inline-block; width: .55em; height: .55em; margin-right: .6em; border-radius: 50%; background: currentColor; box-shadow: 0 0 .7em .1em rgb(234 182 69 / .55); vertical-align: .06em; }
-  .stage p.mark { left: 0; top: 0; visibility: hidden; color: #a3c8ff; font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 550; --down: 14.5cqh; }
+  .stage p.mark { left: 0; top: 0; visibility: hidden; color: #a3c8ff; font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 600; --down: 14.5cqh; }
   .mark i { position: absolute; left: -1.25px; top: 0; width: 2.5px; height: var(--down); background: currentColor; } .mark i::before { content: ''; position: absolute; left: 50%; top: -5.5px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: currentColor; }
   .mark span { position: absolute; left: .5em; top: calc(var(--down) - 1.05em); }
   /* how far the nozzle leans: a short vertical line at its tip and the angle beside the part, written while the print runs at its real pace */
   .stage p.tilt, .plumb { left: 0; top: 0; visibility: hidden; color: #a3c8ff; }
-  .stage p.tilt { font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 550; font-variant-numeric: tabular-nums; } .stage p.tilt b { display: inline; font-weight: inherit; font-variation-settings: inherit; }
+  .stage p.tilt { font-size: clamp(.9375rem, 1.67cqw, 1.75rem); font-weight: 600; font-variant-numeric: tabular-nums; } .stage p.tilt b { display: inline; font-weight: inherit; font-variation-settings: inherit; }
   .plumb { position: absolute; width: 2.5px; background: currentColor; pointer-events: none; }
+  /* the cut: how far to the side the next bead lies */
+  .sizes { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
+  .sizes path { fill: none; stroke: #a3c8ff; stroke-width: max(2.5px, .2cqw); } .sizes .under { stroke: #000; stroke-width: max(6px, .5cqw); opacity: .55; }
+  .sizes circle { fill: #a3c8ff; stroke: #000; stroke-width: 1; }
+  .sizes text { fill: #a3c8ff; stroke: #000; stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; font-size: clamp(1.125rem, 2.3cqw, 2.4rem); font-weight: 700; font-variant-numeric: tabular-nums; }
   [data-site='robot'] .stage p.tilt { left: 79%; top: auto; bottom: calc(13% + 1.6em); }
   .stage p.sim { top: .9rem; right: 4.9rem; color: #b9b9bd; font-size: .875rem; line-height: 44px; }
   .veil { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
   .full, .bar { visibility: hidden; }
   .is-live :is(.full, .bar) { visibility: visible; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; white-space: nowrap; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); white-space: nowrap; }
   button:hover { border-color: var(--ink); }
   .pick { display: flex; gap: .4rem; }
   .pick button { padding: 0 1rem; }

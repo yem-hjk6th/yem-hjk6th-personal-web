@@ -19,8 +19,9 @@ const parts = (['flat', 'curved'] as const).map((m) => {
     const t = tilt ? at(tilt) : 0, [w, h] = tilt ? [2 * (at(a) + at(r)), 2.06 * at(r)] : [W, H], top = Math.hypot(at(x), at(y)); if (top > REACH) break;
     beads.push({ r: top - (Math.sin(t) * h) / 2, z: at(z) - (Math.cos(t) * h) / 2, tilt: t, w, h });
   }
-  const tops = beads.map((b) => b.r + (Math.sin(b.tilt) * b.h) / 2), step = Math.max(...tops.slice(1).map((v, i) => v - tops[i])), last = beads[beads.length - 1], one = beads[beads.length - 2];
-  return { m, step, last, one, beads };
+  const tops = beads.map((b) => b.r + (Math.sin(b.tilt) * b.h) / 2), steps = tops.slice(1).map((v, i) => v - tops[i]), step = Math.max(...steps), at = steps.indexOf(step), last = beads[beads.length - 1];
+  const wide = [at, at + 1].map((i) => ({ x: tops[i], z: beads[i].z + (Math.cos(beads[i].tilt) * beads[i].h) / 2 })); // the two beads with the largest step between them, at the point below the nozzle: the dimension is drawn there
+  return { m, step, last, wide, beads };
 });
 const low = Math.min(...parts.map((p) => p.last.z)), box = [24, -low - 25, 54, 47]; // mm: distance from the axis to the right, height upwards
 const deg = (t: number) => ((t * 180) / Math.PI).toFixed(1), mm = (v: number) => v.toFixed(2);
@@ -36,8 +37,8 @@ const deg = (t: number) => ((t * 180) / Math.PI).toFixed(1), mm = (v: number) =>
             <path d="M-3.2 -.3 H3.2 L9.8 -10 V-13.5 H-9.8 V-10 Z" /><path d="M0 -13.5 V-22" />
           </g>
           <g class="step">
-            <path d={[p.one, p.last].map((b) => `M${mm(b.r)} ${mm(-b.z)} V${mm(-low + 13)}`).join(' ')} /><path d={`M${mm(p.one.r)} ${mm(-low + 11.5)} H${mm(p.last.r)}`} />
-            <text x={mm((p.one.r + p.last.r) / 2)} y={mm(-low + 18.4)}>{`${p.step.toFixed(1)}\u00a0mm`}</text>
+            <path d={p.wide.map((b) => `M${mm(b.x)} ${mm(-b.z)} V${mm(-low + 13)}`).join(' ')} /><path d={`M${mm(p.wide[0].x)} ${mm(-low + 11.5)} H${mm(p.wide[1].x)}`} />
+            <text x={mm((p.wide[0].x + p.wide[1].x) / 2)} y={mm(-low + 18.4)}>{`${p.step.toFixed(1)}\u00a0mm`}</text>
           </g>
         </svg>
         <p>{words[`${p.m}_note`]}</p>
@@ -59,6 +60,6 @@ const deg = (t: number) => ((t * 180) / Math.PI).toFixed(1), mm = (v: number) =>
   .step path { fill: none; stroke: #a3c8ff; stroke-width: .35; }
   .step text { fill: #a3c8ff; font-size: 2.5px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; }
   figcaption { margin-top: .9rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
-  @container (max-width: 40rem) { .two { gap: .9rem; } .step text { font-size: 4.6px; } }
-  @container (max-width: 20.4rem) { .step text { font-size: 5.6px; } }
+  @container (max-width: 40rem) { .two { gap: .9rem; } .step text { font-size: 4.6px; transform: translateX(2.4px); } } /* clear of the beads on its left */
+  @container (max-width: 20.4rem) { .step text { font-size: 5.6px; transform: translateX(3.6px); } }
 </style>

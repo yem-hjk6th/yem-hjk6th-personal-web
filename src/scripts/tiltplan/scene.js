@@ -1,9 +1,9 @@
 // The KR10 lays one curved layer on a printed part. Needles show the planned nozzle axis at every point. Units: mm, robot base frame.
 import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, HemisphereLight, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { buildArm } from '../printcell/arm.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
-import { PART, N, axisOf, bump, slope, solve } from './plan.js';
+import { PART, N, axisOf, bump, course, slope, solve } from './plan.js';
 
 const HIDE = /^(cage|cam_|lens|bore_|cables)/, BEAD = { w: 5.25, h: 1.06 }, EDGE = PART.a + 5, NEEDLE = 46, RAY = 135;
 const PROFILE = [-1, -0.97, -0.86, -0.62, -0.25, 0.25, 0.62, 0.86, 0.97, 1].map((u) => [u, (1 - Math.abs(u) ** 3.2) ** (1 / 2.4)]);
@@ -51,8 +51,8 @@ const patch = (m, key, uniforms, vert, frag) => { // [declarations, body]
   }; return m;
 };
 
-export function createTiltScene(canvas, quality, pack, task) {
-  const stage = createStage(canvas, quality), { scene, camera } = stage, path = smoothPath(task);
+export async function createTiltScene(canvas, quality, pack, task) {
+  const stage = await openStage(canvas, quality), { scene, camera } = stage, path = smoothPath(task);
   const arm = buildArm({ ...pack, head: { ...pack.head, parts: pack.head.parts.filter((p) => !HIDE.test(p.name)) } }); scene.add(arm.root); const screw = arm.parts.find((p) => p.name.startsWith('screw') && !p.isInstancedMesh);
   const uS = { value: 0 }, uTip = { value: new Vector3() }, uAxis = { value: new Vector3(0, 0, 1) }, uPx = { value: new Vector2(1, 1) }, uW = { value: 1.5 }, uA = { value: 1 }, uRay = { value: 2 };
 
@@ -94,9 +94,9 @@ export function createTiltScene(canvas, quality, pack, task) {
   });
 
   // the plan as shown: eases to a new plan; the motion runs through it without corners
-  const goal = new Float64Array(N), now = new Float64Array(N) /* tilt as drawn */, soft = new Float64Array(N), KERNEL = [0.06, 0.24, 0.4, 0.24, 0.06];
+  const goal = new Float64Array(N), now = new Float64Array(N) /* on the way to the new plan */, soft = new Float64Array(N); /* tilt as drawn */
   const q6 = new Float64Array(6), here = [0, 0], S = { s: 0, tilt: 0, slope: 0, q: q6, tip: new Vector3(), axis: new Vector3(0, 0, 1) }; let dirty = true, turns = 0;
-  function needlesNow() { const D = now; for (let i = 0; i < N; i++) { let m = 0; for (let j = -2; j <= 2; j++) m += KERNEL[j + 2] * D[clamp(i + j, 0, N - 1)]; soft[i] = m; } for (let i = 0; i < N; i++) dirs.set(axisOf(now[i], task.az[i]), i * 3); dirAttr.needsUpdate = true; }
+  function needlesNow() { course(now, soft); for (let i = 0; i < N; i++) dirs.set(axisOf(soft[i], task.az[i]), i * 3); dirAttr.needsUpdate = true; }
   const tiltAt = (s) => { const x = clamp(s / task.ds, 0, N - 1.0001), i = Math.floor(x), f = x - i, p = soft[Math.max(0, i - 1)], a = soft[i], b = soft[i + 1], c = soft[Math.min(N - 1, i + 2)]; return a + 0.5 * f * (b - p + f * (2 * p - 5 * a + 4 * b - c + f * (3 * (a - b) + c - p))); };
   function pose(p, tilt, az) { const n = axisOf(tilt, az), ok = solve(p, n, q6); if (ok) arm.pose(q6); S.tip.set(...p); S.axis.set(...n); uTip.value.copy(S.tip); uAxis.value.copy(S.axis); rays[0].uDir.value.copy(S.axis); rays[1].uDir.value.set(...axisOf(S.slope, az)); S.tilt = tilt; return ok; }
   /** nozzle at distance s along the layer */
@@ -112,18 +112,18 @@ export function createTiltScene(canvas, quality, pack, task) {
   const high = () => smooth((S.s - 950) / 370);
   let view = 'dome', time = 0, ray = 0; const eye = new Vector3().copy(views.dome.target); let reach = views.dome.reach;
   return {
-    stage, S, arm, path, views, tiltAt, place, shown: now,
+    stage, S, arm, path, views, tiltAt, place, shown: soft,
     get view() { return view; }, get settled() { return !dirty; },
     setView(v, seconds = 1.8) { if (v === view) return; view = v; stage.leave(seconds); stage.user.az = stage.user.el = 0; stage.user.zoom = 1; },
     setPlan(tilts, at) { tilts.forEach((k, i) => { goal[i] = k * (5 * Math.PI) / 180; }); dirty = true; if (at) { now.set(goal); needlesNow(); dirty = false; } },
     frame(dt, { turning = false, drift = 1 } = {}) {
-      time += dt; if (dirty) { let most = 0; const k = 1 - Math.exp(-dt * 9); for (let i = 0; i < N; i++) { const d = goal[i] - now[i]; now[i] += d * k; most = Math.max(most, Math.abs(d)); } if (most < 0.002) { now.set(goal); dirty = false; } needlesNow(); }
+      time += dt * drift; if (dirty) { let most = 0; const k = 1 - Math.exp(-dt * 9); for (let i = 0; i < N; i++) { const d = goal[i] - now[i]; now[i] += d * k; most = Math.max(most, Math.abs(d)); } if (most < 0.002) { now.set(goal); dirty = false; } needlesNow(); }
       if (turning && screw) { turns += dt * 0.62; screw.rotation.z = (turns % 1) * 2 * Math.PI; }
       const v = views[view], [W, H] = stage.size, d = stage.renderer.getPixelRatio(); uPx.value.set((W * d) / 2, (H * d) / 2); uW.value = (view === 'dome' ? 0.95 : 0.7) * d; uRay.value = 1.15 * d; ray += ((view === 'dome' ? 1 : 0) - ray) * (dt ? 1 - Math.exp(-dt * 5) : 1); rays[0].uA.value = ray * 0.95; rays[1].uA.value = ray * 0.9;
-      const e = 1 - Math.exp(-dt * 3); eye.lerp(v.target, dt ? e : 1); reach += (v.reach - reach) * (dt ? e : 1); stage.light(eye, reach); const close = view === 'dome'; stage.look({ ...v, az: v.az + (close ? 0.07 : 0.13) * Math.sin(time * 0.17) * drift, el: v.el + (close ? 0.36 * high() : 0) }, dt); stage.render();
+      const e = 1 - Math.exp(-dt * 3); eye.lerp(v.target, dt ? e : 1); reach += (v.reach - reach) * (dt ? e : 1); stage.light(eye, reach); const close = view === 'dome'; stage.look({ ...v, az: v.az + (close ? 0.07 : 0.13) * Math.sin(time * 0.17), el: v.el + (close ? 0.36 * high() : 0) }, dt); stage.render();
     },
     project(p) { const v = new Vector3(...p).project(camera), [W, H] = stage.size; return [(v.x + 1) * 0.5 * W, (1 - v.y) * 0.5 * H]; },
-    async warm() { stage.look(views[view], 1); await stage.renderer.compileAsync(scene, camera); stage.render(); },
+    async warm() { stage.look(views[view], 1); await stage.prepare(); },
     dispose() { stage.dispose(); },
   };
 }

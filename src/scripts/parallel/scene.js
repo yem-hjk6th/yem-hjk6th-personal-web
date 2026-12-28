@@ -1,94 +1,131 @@
-// The corner as a 3D scene: two merged meshes, one for everything solid and one for glass (build.js), and one draw call for all layers (skin.js).
-import { FramebufferTexture, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+// The building as a 3D scene: the plain volumes of the opening (massing.js), one merged mesh for all timber, one for the metal of the facade and one for its glass
+// (build.js, skin.js). The facade and the corner that is pulled out (corner.js) join the same scene later, shortly before the film needs them.
+import { BufferGeometry, FramebufferTexture, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
-import { GROUPS, NAMED } from './groups.js';
-import { BY, buildBay, ease, LAYERS, pose, TOTAL } from './parts.js';
+import { around, BAR, BY, carry, CUT, FT, LAYERS, layBuilding, OUT, OWN, PLACE, shown, UNDER } from './building.js';
+import { SHAFTS } from './building-model.js';
+import { createMassing } from './massing.js';
 import { createSkin } from './skin.js';
-export { GROUPS, NAMED };
+import { letters, sign } from './words.js';
+import { inSlices, rest } from '../slices.js';
+import { CORE, CORNER, DUSK, GOES, STEPS, TOTAL, TURN } from './steps.js';
+import { track } from './track.js';
 
-const RAD = Math.PI / 180, N = LAYERS.length;
+const RAD = Math.PI / 180, N = LAYERS.length, FADE = 0.3;
+const VOLUMES = [...UNDER, [[-41.4, -75], [48.2, -75], [43.5, -43.6], [-45.4, -43.6]], [[-31, -31.3], [39.9, -31.2], [29.6, 35.4], [-15.2, 35.4]], [[-10.6, 55], [49.6, 54.7], [42.1, 99.9], [0.6, 99.9]]]; // the three volumes below the mixing bar, then above it
+const list = (name, L) => `const vec2 ${name}[${L.length}] = vec2[${L.length}](${L.map(([x, y]) => `vec2(${(x * FT).toFixed(1)}, ${(y * FT).toFixed(1)})`).join(', ')});`;
 const LAMPS = /* glsl */ `
-vec3 lamps(vec3 p, vec3 n) { // four soft lamps under the ceiling of each of the five floors; each lights its own floor only
-  float z = p.z < 125.5 ? 86. : p.z < 295. ? 250. : p.z < 422. ? 384. : p.z < 549.5 ? 511. : 640., e = .07 * smoothstep(-13., 2., p.y) * smoothstep(-34., -8., p.x); for (int i = 0; i < 4; i++) { vec3 l = vec3(45. + 145. * float(i), 124., z) - p; float q = dot(l, l); e += max(0., dot(n, l) / sqrt(q) + .2) / 1.2 / (1. + q / 8200.); }
-  float in_ = smoothstep(-75., 10., p.x) * smoothstep(-60., -8., p.y) * smoothstep(-60., 0., p.z); return vec3(1., .69, .41) * e * in_;
-}`;
-
-// camera: time, point looked at, azimuth, height angle (deg), height of the picture at that point, opening angle (deg), width over height that has to fit
-export const track = (keys) => { // monotone cubic through the keys: no overshoot, no kink
-  const t = keys.map((k) => k[0]), n = keys.length, d = keys[0].length - 1, H = t.slice(1).map((x, i) => x - t[i]), S = H.map((h, i) => Array.from({ length: d }, (_, c) => (keys[i + 1][c + 1] - keys[i][c + 1]) / h));
-  const M = keys.map((_, i) => Array.from({ length: d }, (_, c) => { if (!i || i === n - 1) return 0; const a = S[i - 1][c], b = S[i][c]; if (a * b <= 0) return 0; const w1 = 2 * H[i] + H[i - 1], w2 = H[i] + 2 * H[i - 1]; return (w1 + w2) / (w1 / a + w2 / b); }));
-  return (x, out) => { x = clamp(x, t[0], t[n - 1]); let i = 0; while (i < n - 2 && x >= t[i + 1]) i++; const h = H[i], u = (x - t[i]) / h, u2 = u * u, u3 = u2 * u; for (let c = 0; c < d; c++) out[c] = (2 * u3 - 3 * u2 + 1) * keys[i][c + 1] + (u3 - 2 * u2 + u) * h * M[i][c] + (3 * u2 - 2 * u3) * keys[i + 1][c + 1] + (u3 - u2) * h * M[i + 1][c]; return out; };
-};
-const FIRST = [234, -135, 895, -135, 35.264, Math.log(1830), 1.6, 0.83], LAST = [246, 66, 366, -111, 9, Math.log(1040), 14, 0.86]; // height of the picture is kept as its logarithm, so that a move closer runs evenly
-export const CAM = track([ // the film: in on the ground floor while the walls around it are left out, up with the floors, then back for the walls and the roof
-  [0, ...FIRST], [0.25, ...FIRST], [2.2, 240, 66, 110, -128, 27, Math.log(760), 6, 0.9], [4.4, 240, 66, 190, -127, 26, Math.log(830), 7, 0.9], [6.6, 240, 66, 330, -125.5, 25, Math.log(910), 8, 0.9], [8.6, 240, 66, 430, -124, 23, Math.log(1040), 9, 0.9], [10.5, 256, 40, 385, -123, 20, Math.log(1240), 10, 0.9], [12.4, 268, -20, 372, -124, 19, Math.log(1390), 10.5, 0.92], [14.8, 240, 66, 470, -121, 23, Math.log(1230), 12, 0.92], [16.4, 240, 66, 465, -119, 21, Math.log(1180), 13, 0.9], [TOTAL, ...LAST],
-]);
-const WIDE = track([[0, ...FIRST], [1.2, ...FIRST], [8.4, 236, -60, 800, -131, 32, Math.log(1760), 3, 0.8], [12.2, 236, 20, 560, -127, 27, Math.log(1450), 7, 0.88], [15, 240, 60, 470, -122, 22, Math.log(1250), 11, 0.9], [TOTAL, ...LAST]]); // the way back: everything stays in the picture, nothing is left out
-/** Left out while the floors go up: 1 = the two walls. They are back just before their own step. */
-const AROUND = LAYERS.map((l) => (l.group === 'facade' ? 1 : 0)), BACK = [0, 10.75], without = (T) => BACK.map((t) => t && smooth((T - 0.25) / 0.7) * (1 - smooth((T - t) / 0.6)));
-const MODES = ['whole', ...Object.keys(GROUPS)];
-
-export function createBay(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene, camera } = stage, bay = buildBay(), kit = createSkin({ n: N, lamps: LAMPS });
-  const { u, way, put, geometry, skin, glass, depth } = kit;
-  const solid = geometry(bay.solid), clear = geometry(bay.clear), add = (g, m, order) => { const o = new Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; scene.add(o); return o; };
-  const body = add(solid, skin(0, false), 0); body.castShadow = body.receiveShadow = true; body.customDepthMaterial = depth();
-  const panes = add(clear, glass(), 2);
-  const veil = add(solid, skin(1, false, { colorWrite: false, transparent: true }), 3), pale = add(solid, skin(1, false, { transparent: true, depthWrite: false }), 4); pale.receiveShadow = false; // layers that step back: depth first, so that only their outside shows
-
-  const lights = []; scene.traverse((o) => { if (o.isDirectionalLight) lights.push(o); }); const key = lights.find((l) => l.castShadow), rim = lights.find((l) => !l.castShadow); key.shadow.bias = -0.0008; key.shadow.normalBias = 1.2; key.shadow.radius = 2; key.intensity = 3.1; rim.intensity = 2.1; rim.position.set(-1500, 500, 700);
-  const K = new Array(8).fill(0), at = new Vector3(), view = { target: new Vector3(), az: 0, el: 0, dist: 0, fov: 30, fit: 1 }, p3 = {}, weight = Object.fromEntries(MODES.map((m) => [m, m === 'whole' ? 1 : 0])), V = new Vector3(), open = Object.fromEntries(Object.entries(GROUPS).map(([g, { by }]) => { const keys = Object.keys(by).sort((a, b) => Math.hypot(...by[a]) - Math.hypot(...by[b])); return [g, Object.fromEntries(keys.map((k, i) => [k, i / keys.length]))]; }));
-  const part = (g, k, a) => ease(clamp(a * 1.5 - 0.5 * (1 - open[g][k]))); // the outer layers of a group set off first
-  let gold = 0, goldBy = new Float32Array(N);
-  const NONE = [0, 0], away = (g, l) => (g === 'stair' && (l.group === 'facade' || l.group === 'roof') ? 0 : 0.085); // what the stair does not need
-  /** state: { T, apart, w: weights of the modes, gold: number of the part that is touched } */
-  function layers(T, apart, w, dt, num, look = w, out = NONE) { // look: which groups are seen in full; the others step back. out: how far the parts around the stair are left out
-    const own = w.whole; u.uOwn.value = own;
-    LAYERS.forEach((l, i) => {
-      pose(l, T, p3); const j = i * 4; way[j] = p3.x * own; way[j + 1] = p3.y * own; way[j + 2] = p3.z * own; way[j + 3] = p3.q; let x = p3.u * own, y = p3.v * own, z = p3.up * own, see = (look.whole ?? 0) * (1 - out[AROUND[i]]);
-      for (const g in GROUPS) { const k = w[g], by = GROUPS[g].by[l.key]; if (look[g]) see += look[g] * (by ? 1 : away(g, l)); if (!k || !by) continue; const s = part(g, l.key, apart) * k; x += by[0] * s; y += by[1] * s; z += by[2] * s; }
-      goldBy[i] = clamp(goldBy[i] + clamp((l.num === num ? 1 : 0) - goldBy[i], -dt * 6, dt * 9)); put[j] = x; put[j + 1] = y; put[j + 2] = z; put[j + 3] = (see > 0.9985 ? 1 : see) + 2 * Math.round(goldBy[i] * 50);
-    }); kit.sync();
-  }
-  let copy = null; const { renderer } = stage, size = new Vector2(), over = new Scene(), sheet = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { map: { value: null }, k: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D map; uniform float k; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(map, v).rgb, k); }', transparent: true, depthTest: false, depthWrite: false })); sheet.frustumCulled = false; over.add(sheet);
-  function keep() { renderer.getDrawingBufferSize(size); if (!copy || copy.image.width !== size.x || copy.image.height !== size.y) { copy?.dispose(); copy = sheet.material.uniforms.map.value = new FramebufferTexture(size.x, size.y); } renderer.copyFramebufferToTexture(copy); }
-  const K2 = new Array(8).fill(0), camera_ = (mode, T, out, near) => { if (mode === 'whole') { CAM(T, out); if (near < 1) { WIDE(T, K2); out.forEach((v, i) => { out[i] = lerp(K2[i], v, near); }); } } else { const { cam, thin } = GROUPS[mode], small = stage.size[0] < 520; cam.forEach((v, i) => { out[i] = small && i < 3 ? thin[i] : small && i === 5 ? thin[3] : v; }); } return out; };
-  return {
-    stage, total: TOTAL, weight,
-    pose: () => [...K],
-    /** fly: { from: pose, w0: weights at the start, u } while the camera is on its way to another view; near: 1 = the film with its close look at the stair, 0 = the whole bay all the time */
-    frame(dt, { T, apart, mode, w = weight, fly = null, gold: num = 0, near = 1 }) {
-      const out = without(T).map((v) => { const o = v * near; return o < 0.002 ? 0 : o > 0.998 ? 1 : o; }), half = !fly && w.whole > 0.999 ? out.find((o) => o > 0 && o < 1) : undefined, two = fly && (out.some(Boolean) || (mode !== 'whole' && fly.w0.whole < 0.999)); layers(T, apart, w, dt, num, two ? { [mode]: 1 } : w, half ? out.map(Math.ceil) : out); camera_(mode, T, K, near); if (fly) K.forEach((v, i) => { K[i] = lerp(fly.from[i], v, fly.u); }); // from group to group, and wherever parts are left out in the film: both pictures are drawn and faded into each other, so that nothing pops
-      const all = 1 - w.whole; u.uDusk.value = smooth((T - 14.8) / 3.2) * w.whole; u.uGlow.value = smooth((T - 15.4) / 2.7) * w.whole; veil.visible = pale.visible = all > 0.0005;
-      view.target.set(K[0], K[1], K[2]); view.az = K[3] * RAD; view.el = K[4] * RAD; view.fov = K[6]; view.dist = Math.exp(K[5]) / (2 * Math.tan((K[6] * RAD) / 2)); view.fit = K[7];
-      const far = (view.dist * Math.max(1, view.fit / camera.aspect)) / stage.user.zoom; camera.near = Math.max(40, far - 2600); camera.far = far + 2600; at.copy(view.target); const r = Math.min(1500, Math.exp(K[5]) * 0.72 * Math.max(1, view.fit / camera.aspect)); stage.light(at, r); scene.environmentRotation.set(0, 0, (view.az + stage.user.az + 118 * RAD) * 0.8);
-      stage.look(view, dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); stage.render();
-      if (two || half) { keep(); layers(T, apart, w, 0, num, two ? fly.w0 : w, two ? out : out.map(Math.floor)); stage.render(); sheet.material.uniforms.k.value = two ? fly.u : half; renderer.autoClear = false; renderer.render(over, camera); renderer.autoClear = true; }
-    },
-    /** Place on the screen of a point given in the closed bay, on one layer. */
-    project(k, q) { const j = BY[k].i * 4, f = 1 - ease(way[j + 3]); V.set(q[0] + way[j] * f + put[j], q[1] + way[j + 1] * f + put[j + 1], q[2] + way[j + 2] * f + put[j + 2]).project(camera); const [w, h] = stage.size; return { x: (V.x + 1) * 0.5 * w, y: (1 - V.y) * 0.5 * h }; },
-    /** Which part lies under a point of the screen? Boxes first, then the triangles of the pieces whose box is hit. */
-    pick(x, y) {
-      const [w, h] = stage.size; V.set((x / w) * 2 - 1, 1 - (y / h) * 2, -1).unproject(camera); const o = V.toArray(); V.set((x / w) * 2 - 1, 1 - (y / h) * 2, 1).unproject(camera); const d = V.toArray().map((v, i) => v - o[i]); let best = 2, hit = null;
-      for (const p of bay.pieces) {
-        const j = p.layer * 4, see = put[j + 3] % 2; if (see < 0.9) continue; const f = 1 - ease(way[j + 3] - p.delay), e = [0, 1, 2].map((k) => o[k] - (way[j + k] + p.off[k] * u.uOwn.value) * f - put[j + k]); let a = 0, b = best; for (let k = 0; k < 3 && a < b; k++) { const v = d[k] || 1e-9, s = (p.lo[k] - 0.4 - e[k]) / v, t = (p.hi[k] + 0.4 - e[k]) / v; a = Math.max(a, Math.min(s, t)); b = Math.min(b, Math.max(s, t)); } if (a >= b) continue;
-        const { pos, idx } = p.glass ? bay.clear : bay.solid; for (let i = p.from; i < p.to; i += 3) { const t = shot(e, d, pos, idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3); if (t > 0 && t < best) { best = t; hit = p; } }
-      }
-      return hit && LAYERS[hit.layer];
-    },
-    /** A place on the screen where the part can be seen, near the middle of all such places. */
-    find(num) {
-      const own = bay.pieces.filter((p) => LAYERS[p.layer].num === num), n = Math.ceil(own.length / 40), hits = [];
-      own.forEach((p, i) => { if (i % n) return; const { pos, idx } = p.glass ? bay.clear : bay.solid, step = 3 * Math.ceil((p.to - p.from) / 36); for (let t = p.from; t < p.to; t += step) { const s = this.project(LAYERS[p.layer].key, [0, 1, 2].map((k) => (pos[idx[t] * 3 + k] + pos[idx[t + 1] * 3 + k] + pos[idx[t + 2] * 3 + k]) / 3)); if (this.pick(s.x, s.y)?.num === num) hits.push(s); } });
-      const x = hits.reduce((a, s) => a + s.x, 0) / hits.length, y = hits.reduce((a, s) => a + s.y, 0) / hits.length, d = (s) => Math.hypot(s.x - x, s.y - y); return hits.length ? hits.reduce((a, s) => (d(s) < d(a) ? s : a)) : null;
-    },
-    async warm() { veil.visible = pale.visible = true; await renderer.compileAsync(scene, camera); await renderer.compileAsync(over, camera); },
-    dispose() { copy?.dispose(); sheet.geometry.dispose(); sheet.material.dispose(); [solid, clear].forEach((g) => g.dispose()); kit.dispose(); stage.dispose(); },
-  };
+uniform float uShade; float bar_; // bar_: how far inside the mixing bar the point lies
+${list('PLAN', BAR)}
+${list('BLOCK', VOLUMES.flat())}
+float within(vec2 p) { // how far inside the outline of the mixing bar (0: outside)
+  float d = 1e9; bool in_ = false; for (int i = 0, j = ${BAR.length - 1}; i < ${BAR.length}; j = i++) { vec2 a = PLAN[i], e = PLAN[j] - a, w = p - a, q = w - e * clamp(dot(w, e) / dot(e, e), 0., 1.); d = min(d, dot(q, q)); if ((a.y > p.y) != (PLAN[j].y > p.y) && p.x < e.x * (p.y - a.y) / (abs(e.y) < .01 ? .01 : e.y) + a.x) in_ = !in_; } return in_ ? sqrt(d) : 0.;
 }
+float block_(vec2 p, int o) { float best = 0.; for (int k = 0; k < 3; k++) { float d = 1e9; for (int i = 0; i < 4; i++) { vec2 a = BLOCK[o + k * 4 + i], e = BLOCK[o + k * 4 + (i + 1) % 4] - a, w = p - a; d = min(d, (e.x * w.y - e.y * w.x) / length(e)); } best = max(best, d); } return best; }
+float deep(vec3 p) { return uShade < .002 ? 0. : smoothstep(0., 190., bar_) * (1. - smoothstep(540., 600., p.z)); } // little daylight reaches a point far inside, under the floors
+vec3 lamps(vec3 p, vec3 n) { // warm light on every floor inside the walls, from the ground up; what is left of it falls on the edges of the panels around the panes
+  if (uGlow + uBar < .002) return vec3(0.); float z = p.z / ${FT}, on = uGlow * smoothstep(0., 1., uGlow * 2. - z / 96.); vec3 warm = vec3(1., .69, .41) * on;
+  if (uBar > .002) return vLay.x > .5 && z > 28.1 && z < 57.6 ? vec3(1., .66, .33) * uBar * smoothstep(0., 24., bar_) * (.05 + .05 * abs(n.z)) : vec3(0.);
+  if (vLay.x < .5) return warm * .05 * pow(vEdge.y / vEdge.w, 2.); if (vLay.x > 13.5 || (vLay.x > 2.5 && vLay.x < 10.5)) return vec3(0.);
+  vec2 g = fract(p.xy / 148.) - .5; return warm * (.05 + .13 * max(n.z, 0.)) * (1.3 - 1.6 * dot(g, g)) * smoothstep(0., 24., z > 27.4 && z < 57.6 ? bar_ : block_(p.xy, z < 40. ? 0 : 12));
+}`;
+// CLT: panels of slightly different tone, in them the boards with their grain, joints and knots; a wall has them upright (11), with five layers at a cut edge, a floor lying, with three layers at its edge (12)
+const PLACES = /* glsl */ `
+  own = k > 10.5; bar_ = uShade < .002 && uGlow < .002 ? 0. : within(p.xy); vec2 s = k > 11.5 ? p.xy : m.x > m.y ? p.yz : p.xz; float board = floor(s.x / 6.4 + seed);
+  if (k > 13.5) A = p * vec3(.05, .05, .02) + seed; else if (k > 12.5) A = p * .02; else if (own) { A = vec3(s.x * 1.1, s.y * .024, seed + board); B = vec3(s.x * .17 + board * 2.7, s.y * .012, seed); }`;
+const BOARDS = /* glsl */ `
+  c *= 1. - .62 * uShade * deep(p);
+  if (k > 13.5) { rough = .46; metal = .42; c *= (.94 + .1 * na) * (vEdge.z < 60. ? 1. : 1. - .35 * seam(vEdge.x, 42.4, .7, px)); }
+  else if (k > 12.5) { rough = .9; c *= .94 + .1 * na; }
+  else if (own) {
+    rough = .78; bool lying = m.z > .5; float r = floor(s.x / 42. + seed), near = 1. - smoothstep(1.2, 3.2, px), thin = lying ? vEdge.w : vEdge.z, t = lying ? vEdge.y / vEdge.w : vEdge.x / vEdge.z;
+    c *= .92 + .09 * hh(r * 1.7 + seed) + near * (.11 * (hh(board * 2.3 + r) - .5) + .16 * (na - .5)) + .1 * (nb - .5);
+    if (k < 11.5 && thin < 13.) c *= mix(1.05, .7, mod(floor(t * 5.), 2.)) * (1. - .3 * seam(t * 5., 1., .12, px * 5. / thin)); // the cut edge of a wall
+    else if (k < 11.5 || lying) {
+      float a = fract(s.x / 6.4 + seed), v = s.y / 41. + hh(board * 3.3 + r), h = hh(board * 5.1 + floor(v) * 9.7 + seed); c *= (1. - .2 * seam(s.x + seed * 42., 42., .5, px)) * (1. - .16 * near * seam(s.x + seed * 6.4, 6.4, .14, px));
+      if (near > 0. && h > .74) c *= 1. - .42 * near * smoothstep(1.05, .3, length(vec2((a - .3 - .4 * fract(h * 57.)) * 6.4, (fract(v) - .5) * 24.))); // a knot
+    } else { t = vEdge.y / vEdge.w; c *= mix(1.05, .68, step(.34, t) * step(t, .66)); }
+    float d = min(min(vEdge.x, vEdge.z - vEdge.x), min(vEdge.y, vEdge.w - vEdge.y)), e = max(.38, px * .9); c *= 1. + .5 * (1. - smoothstep(e * .5, e, d)) * min(1., .9 / px);
+  }`;
 
-function shot(o, d, p, a, b, c) { // ray against one triangle
-  const e1 = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]], e2 = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]], h = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]], det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]; if (Math.abs(det) < 1e-9) return -1;
-  const s = [o[0] - p[a], o[1] - p[a + 1], o[2] - p[a + 2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < 0 || u > 1) return -1; const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det; if (v < 0 || u + v > 1) return -1; return (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det;
+// the well of the egress stair, for the shade in its corners: a surface is darker where another one stands against it
+const SIDES = SHAFTS[OWN].i.map((p, i, L) => { const q = L[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(p[1] - q[1]) / l, (q[0] - p[0]) / l], s = n[0] * (29 - p[0]) + n[1] * (-49 - p[1]) > 0 ? 1 : -1; return [n[0] * s, n[1] * s, (n[0] * p[0] + n[1] * p[1]) * s * FT]; }), CREASE = /* glsl */ `
+uniform vec4 uStand; const vec3 SIDE[4] = vec3[4](${SIDES.map((v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`).join(', ')});
+vec3 crease(vec3 p, vec3 n) { float a = 1., in_ = 1e3; for (int i = 0; i < 4; i++) { float d = dot(SIDE[i].xy, p.xy) - SIDE[i].z; in_ = min(in_, d); a *= 1. - .4 * uStand[i] * (1. - abs(dot(n.xy, SIDE[i].xy))) * exp(-max(d, 0.) / 15.); } a *= 1. - .4 * (1. - abs(n.z)) * exp(-max(p.z, 0.) / 15.); return in_ < -1.5 ? vec3(1.) : pow(vec3(a), vec3(.9, 1.05, 1.2)); }
+`;
+
+// camera: time, point looked at (scene units), azimuth, height angle (deg), height of the picture there (logarithm), opening angle, width over height that has to fit
+const feet = (...p) => p.map((v) => v * FT), bay = (x, y, z) => [x + (PLACE[0] + OUT[0]) * FT, y + (PLACE[1] + OUT[1]) * FT, z]; // bay: a point of the corner where it stands outside, in units of the drawing
+const { corner: C, egress: E } = STEPS, ln = Math.log, WELL = feet(29, -49, 7.5), BAY = [...bay(424, 72, 436), -125, 30, ln(1345), 8, 0.95], TOP = [...bay(295, 67, 1150), -125, 31, ln(850), 8, 0.95], CAM = track([
+  [0, ...feet(-38, 13.5, 11), -141, 38, ln(3150), 14, 1], [1.1, ...feet(-16, 9, 23), -141, 37, ln(3050), 14, 1], [2.6, ...feet(-26, 13.5, 14.4), -141, 37, ln(2950), 14, 1], [3.9, ...feet(-26, 13.5, 14.4), -141, 37, ln(2950), 14, 1], [TURN[0] + 0.2, ...feet(-3, 10, 28), -138, 36, ln(2660), 14, 1], [C, ...feet(9, 6.5, 35), -132, 34, ln(2300), 14, 1.04],
+  [CORNER.walls[0], ...BAY], [CORNER.slides[0], ...BAY], [CORNER.slides[0] + 0.1, ...bay(350, 71, 805), -125, 30.6, ln(1050), 8, 0.95], [CORNER.roof[0], ...TOP], [E, ...TOP], // the whole bay, still, while the units come; up to the roof
+  [E + 0.8, ...feet(-14, -40, 36), -116, 25, ln(1720), 12, 1], [E + 1.15, ...feet(-12, -41, 35), -115, 25.3, ln(1660), 12, 1], [E + 2, ...WELL, -106, 31, ln(345), 14, 1], [DUSK, ...WELL, -105, 31, ln(340), 14, 1], [DUSK + 1, ...feet(19, 7, 37), -114, 21, ln(1930), 14, 1.07], [TOTAL, ...feet(19, 7, 37), -115, 21, ln(1930), 14, 1.07],
+]);
+const NEARER = [...feet(36, -13.5, 4), 0, 0, -0.274], NEAR_TILL = 1.1; // a small picture begins nearer to the pads, so that their words can be read, and steps back as they rise
+/** What the picture holds: 0 = the whole building, 1 = the corner beside the building that lacks it. Between the two both pictures are drawn and faded into each other. */
+const LOOKS = [[CORNER.shows, 1], [CORNER.back, 0]], looks = (t) => { let now = 0; for (const [[at, d], to] of LOOKS) { const u = (t - at) / d; if (u <= 0) break; if (u < 1) return [now, to, smooth(u)]; now = to; } return [now, now, 0]; };
+
+export async function createParallel(canvas, quality) {
+  const frame = await inSlices(layBuilding()), stage = await openStage(canvas, quality), { scene, camera, renderer } = stage; await rest(); const mass = await createMassing(renderer); scene.add(mass.group); await rest();
+  const kit = createSkin({ n: N, lamps: LAMPS, places: PLACES, extra: BOARDS, fade: FADE, at: feet(...CUT), cut: true }), { u, way, put, geometry, skin, glass, depth } = kit, made = []; u.uShade = { value: 0 };
+  const solid = geometry(frame.solid), add = (g, m, order) => { const o = new Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; scene.add(o); return o; };
+  const base = skin(0, false, { colorWrite: false }), full = skin(0, false, { depthWrite: false }), first = skin(1, false, { colorWrite: false, transparent: true }), thin = skin(1, false, { transparent: true, depthWrite: false }), cast = depth(), coatOf = (g, order) => { const m = add(g, full, 2); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = cast; m.add(add(g, base, 1)); return [m, add(g, first, order), add(g, thin, order + 1)]; };
+  const timber = coatOf(solid, 3); let coat = null, panes = null, shell = null, corner = null; // each: the solid pieces, then the pieces on their way into view and the layers that step back; first the timber, then the metal over it
+  // `base` and `first` draw the depth alone, so that the surface, which costs far more, is drawn once per pixel
+  // what stands free: its pieces once more, in front of everything else, with a depth of their own and in full light; first the core, then the stairs over it, so that a step on its way in lets the wall behind it through
+  const free = new Float32Array(N), stand = { value: new Vector4(1, 1, 1, 1) }, SET = 'texelFetch(uMove, ivec2(l, 0), 0).w - aOff.w', ahead = (more) => { const m = skin(2, false, { transparent: true, ...more }), was = m.onBeforeCompile; m.customProgramCacheKey = () => `parallel-free-${more.colorWrite ?? true}`; m.onBeforeCompile = (s) => { was(s); Object.assign(s.uniforms, { uFree: { value: free }, uShade: { value: 0 }, uDusk: { value: 0 }, uStand: stand });
+    if (more.colorWrite !== false) s.fragmentShader = s.fragmentShader.replace('vec3 surface() {', `${CREASE}\nvec3 surface() {`).replace('diffuseColor.rgb = surface();', 'diffuseColor.rgb = surface() * crease(vP, normalize(vM) * (gl_FrontFacing ? 1. : -1.));');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uFree[${N}];`).replace(/if \(uPass[^;]*;/, `{ int l = int(aLay.x + .5); float f = uFree[l]; vAu = 0.; vSee = f * smoothstep(0., uFade, ${SET}); if (vSee < .004) gl_Position = vec4(0., 0., 2., 1.); else gl_Position.z = gl_Position.z * .28 - .7 * gl_Position.w; }`); }; return m; };
+  const only = (test) => { const g = new BufferGeometry(); for (const [k, a] of Object.entries(solid.attributes)) g.setAttribute(k, a); g.setIndex(frame.pieces.flatMap((p) => (test(LAYERS[p.layer]) ? [...solid.index.array.subarray(p.from, p.to)] : []))); return g; }, both = [ahead({ colorWrite: false }), ahead({ depthWrite: false })];
+  const front = [(l) => l.core, (l) => l.stair].flatMap((test, k) => { const g = only(test); return both.map((m, i) => Object.assign(add(g, m, 9 + 2 * k + i), { receiveShadow: true })); }), WALLS = SHAFTS[OWN].o.map((p, i, L) => { const q = L[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[1] - p[1]) / l, (p[0] - q[0]) / l]; }); // outward normals of the four walls of the core
+  { // the stair throws its shadow on the walls and the floor of its well; nothing else does
+    const m = front[3].customDepthMaterial = depth(), was = m.onBeforeCompile; m.customProgramCacheKey = () => 'parallel-free-depth'; m.onBeforeCompile = (s) => { was(s); s.uniforms.uFree = { value: free }; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uFree[${N}];`).replace('vThin = see;', `{ int l = int(aLay.x + .5); vThin = uFree[l] * smoothstep(0., uFade, ${SET}); }`).replace(/if \(uPass[^;]*;/, 'if (vThin < .004) gl_Position = vec4(0., 0., 2., 1.);'); };
+  }
+  const SAYS = ['Into the wall,', 'up the stair.'], ink = await letters(SAYS, renderer.capabilities.getMaxAnisotropy()), says = SAYS.map((w) => { const o = sign(ink, w, 0x2b1f16, true); scene.add(o); return o; }), RISE = 27 * RAD; // they lie on the wall behind the stair, the second one climbs with it
+  says[0].lies(feet(18.6, -43.36, 18.6), [1, 0, 0], [0, 0, 1], 2.6 * FT); says[1].lies(feet(24.9, -43.36, 8.9), [Math.cos(RISE), 0, Math.sin(RISE)], [-Math.sin(RISE), 0, Math.cos(RISE)], 2 * FT);
+  const lights = []; scene.traverse((o) => { if (o.isDirectionalLight) lights.push(o); }); const key = lights.find((l) => l.castShadow), rim = lights.find((l) => !l.castShadow); key.shadow.bias = -0.0009; key.shadow.radius = 3; key.intensity = 3.1; rim.intensity = 2.1; rim.position.set(-1500, 500, 700);
+  const K = new Array(8).fill(0), at = new Vector3(), V = new Vector3(), off = [0, 0, 0], view = { target: new Vector3(), az: 0, el: 0, dist: 0, fov: 14, fit: 1.1 }, now = {}, show = (list, on) => list?.forEach((m) => { m.visible = on; });
+  function layers(T) { LAYERS.forEach((l, i) => { const j = i * 4; way[j] = way[j + 1] = 0; way[j + 2] = l.fall; way[j + 3] = l.still ? 99 : T / l.travel; shown(l, T, now); if (l.way) carry(l, T, off); for (let k = 0; k < 3; k++) put[j + k] = l.way ? off[k] : 0; put[j + 3] = now.see > 0.9985 ? 1 : now.see; free[i] = now.free; if (l.shell) clad = now.see > 0.004; }); kit.sync(); }
+  const turnTo = () => { view.target.set(K[0], K[1], K[2]); view.az = K[3] * RAD; view.el = K[4] * RAD; view.fov = K[6]; view.dist = (Math.exp(K[5]) / (2 * Math.tan((K[6] * RAD) / 2))) * (1 + 0.09 * Math.min(1, Math.hypot(stage.user.az, stage.user.el) / 0.6)); view.fit = K[7]; }; // turned by the reader: a step back, so that no corner leaves the picture
+  let copy = null, job = null, clad = false; const size = new Vector2(), over = new Scene(), sheet = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { map: { value: null }, k: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D map; uniform float k; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(map, v).rgb, k); }', transparent: true, depthTest: false, depthWrite: false })); sheet.frustumCulled = false; over.add(sheet);
+  function keep() { renderer.getDrawingBufferSize(size); if (!copy || copy.image.width !== size.x || copy.image.height !== size.y) { copy?.dispose(); copy = sheet.material.uniforms.map.value = new FramebufferTexture(size.x, size.y); } renderer.copyFramebufferToTexture(copy); }
+  /** One picture of the film: 0 or 1 (LOOKS). */
+  function picture(look, dt, T, extra) {
+    const seen = extra.mode === 'film' && T > TURN[0] && around(T) > 0.004, whole = around(T) > 0.9985; u.uCut.value = look ? 1 : 0; if (corner) { corner.group.visible = look > 0; if (look) corner.set(dt, { t: T, bar: u.uBar.value, ...extra }); }
+    timber[0].visible = seen; show(timber.slice(1), seen && !whole); if (coat) { coat[0].visible = panes.visible = seen && clad; show(coat.slice(1), coat[0].visible && (T < shell.last || !whole)); } stage.render();
+  }
+  function blend(k) { sheet.material.uniforms.k.value = k; renderer.autoClear = false; renderer.render(over, camera); renderer.autoClear = true; }
+  function near() { // drawing goes on only in the part of the picture where the corner stands: the building with it and the building without it look the same everywhere else
+    const [w, h] = stage.size, x = [], y = [], q = corner.box; for (let i = 0; i < 8; i++) { V.set(q[i & 1][0], q[(i >> 1) & 1][1], q[i >> 2][2]).add(corner.group.position).project(camera); x.push((V.x + 1) * 0.5 * w); y.push((V.y + 1) * 0.5 * h); }
+    const a = clamp(Math.floor(Math.min(...x)) - 2, 0, w), b = clamp(Math.floor(Math.min(...y)) - 2, 0, h); renderer.setScissor(a, b, clamp(Math.ceil(Math.max(...x)) + 2, 0, w) - a, clamp(Math.ceil(Math.max(...y)) + 2, 0, h) - b); renderer.setScissorTest(true);
+  }
+  return {
+    stage, get corner() { return corner; }, get until() { return corner ? TOTAL : shell ? CORNER.shows[0] - 0.01 : TURN[0] - 0.01; }, pose: () => [...K], // until: how far the film can run with what is loaded
+    /** mode: 'film', or the group of parts of the corner that is opened up; fly: { from: pose, w0: weights at the start, u } while the camera is on its way there or back; open: how far a group is open; hot: number of the part that is pointed at */
+    draw(dt, T, { mode = 'film', fly = null, open = 1, hot = 0 } = {}) {
+      const film = mode === 'film', small = stage.size[0] < 520; CAM(T, K); if (film && small && T < NEAR_TILL) { const k = 1 - smooth(T / NEAR_TILL); NEARER.forEach((v, i) => { K[i] += v * k; }); } if (!film) { const { cam, thin } = corner.groups[mode], [x, y, z] = small ? thin : cam; [K[0], K[1], K[2]] = bay(x, y, z); for (let i = 3; i < 8; i++) K[i] = small && i === 5 ? thin[3] : cam[i]; } if (fly) K.forEach((v, i) => { K[i] = lerp(fly.from[i], v, fly.u); }); turnTo();
+      const late = T > E, upto = film ? mass.set(T, ...stage.size) : 0; mass.group.visible &&= film; u.uUpto.value = mass.group.visible ? upto * FT : 1e9; layers(T); u.uShade.value = 1; u.uNight.value = late ? 1 : 0; u.uDusk.value = late ? lerp(0.75, 1, smooth((T - DUSK) / 0.8)) : 0; u.uGlow.value = smooth((T - DUSK - 0.2) / 0.9); u.uBar.value = film ? smooth((T - TURN[0]) / 0.3) * (1 - smooth((T - GOES.bar[0]) / GOES.bar[1])) : 0; // what is left of the bar in the timber building: a warm light on its two floors
+      u.uMark.value = smooth((T - CORNER.marks[0]) / CORNER.marks[1]) * (1 - smooth((T - CORNER.out[0] - CORNER.out[1] - 0.05) / 0.4)); // the outline of the cut stays until the corner stands
+      const turn = view.az + stage.user.az; let some = 0; LAYERS.forEach((l, i) => { if (l.wall >= 0) free[i] *= 1 - smooth((WALLS[l.wall][0] * Math.cos(turn) + WALLS[l.wall][1] * Math.sin(turn) + 0.05) / 0.2); some = Math.max(some, free[i]); if (l.wall >= 0) stand.value.setComponent(l.wall, free[i]); }); show(front, film && some > 0.004); // the walls of the core on the side of the camera are cut away
+      says.forEach((o, i) => o.shows(film ? (T - CORE - [0.1, 1.55][i]) / [0.4, 0.75][i] : 0, free[BY.wall1.i])); const well = film && T > CORE - 0.3 && T < DUSK; timber[0].castShadow = !well; if (coat) coat[0].castShadow = !well; front[3].castShadow = well;
+      const far = (view.dist * Math.max(1, view.fit / camera.aspect)) / stage.user.zoom; camera.near = Math.max(far * 0.3, far - 2600); camera.far = far + 2600; at.copy(view.target); stage.light(at, clamp(Math.exp(K[5]) * 0.72 * Math.max(1, K[7] / camera.aspect), film ? lerp(lerp(400, 1100, clamp((T - E) / 0.5)), 250, clamp((T - CORE + 0.3) / 0.25) * (1 - clamp((T - DUSK) / 0.3))) : 400, 1500)); key.shadow.normalBias = lerp(9216 / key.shadow.mapSize.x, 1.5, film ? clamp((T - TURN[0]) / TURN[1]) : 1); /* the large plain faces of the opening need more */ scene.environmentRotation.set(0, 0, (view.az + stage.user.az + 118 * RAD) * 0.8);
+      stage.look(view, dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      const S = renderer.shadowMap; S.autoUpdate = true;
+      const extra = { mode, open, touched: hot }, [a, c, k] = film && corner ? looks(T) : [film ? 0 : 1, 0, 0];
+      if (k) { picture(c, dt, T, extra); keep(); S.autoUpdate = false; near(); picture(a, 0, T, extra); blend(k); renderer.setScissorTest(false); } // nothing pops; the corner in its place and the building itself cast the same shadow
+      else if (fly && !film && fly.w0.whole < 0.999) { picture(1, dt, T, { ...extra, look: { [mode]: 1 } }); keep(); picture(1, 0, T, { ...extra, look: fly.w0 }); blend(fly.u); } // from group to group
+      else picture(a, dt, T, extra);
+    },
+    /** Place on the screen of a point of the finished building (feet), or, with a layer of the corner, of a point there. */
+    project(q, layer) { if (layer) return corner.project(layer, q, camera, stage.size); V.set(q[0] * FT, q[1] * FT, q[2] * FT).project(camera); const [w, h] = stage.size; return { x: (V.x + 1) * 0.5 * w, y: (1 - V.y) * 0.5 * h }; },
+    pick: (x, y) => corner.pick(x, y, camera, stage.size), find: (num) => corner.find(num, camera, stage.size),
+    warm: () => stage.prepare([[scene], [over]]),
+    /** The facade, then the corner: loaded, made in slices and prepared one after the other. */
+    more: (gone) => (job ??= (async () => { // one that failed can be asked again
+      if (!shell) { const { layShell } = await import('./shell.js'), s = await inSlices(layShell()); if (gone()) return; const g = geometry(s.solid); await rest(); coat = coatOf(g, 5); panes = add(geometry(s.clear), glass(), 7); show([...coat, panes], false); await stage.prepare([[panes, scene]], gone); if (gone()) return; shell = s; }
+      if (!corner) { const { createCorner } = await import('./corner.js'), o = await createCorner(); if (gone()) return o.dispose(); o.group.visible = false; scene.add(o.group); await stage.prepare([[o.group, scene]], gone); if (gone()) return o.dispose(); corner = o; }
+    })().catch((e) => { job = null; throw e; })),
+    dispose() { corner?.dispose(); copy?.dispose(); sheet.geometry.dispose(); sheet.material.dispose(); mass.dispose(); says.forEach((o) => o.dispose()); ink.map.dispose(); [solid, coat?.[0].geometry, panes?.geometry, ...front.map((m) => m.geometry)].forEach((g) => g?.dispose()); made.forEach((m) => m.dispose()); kit.dispose(); stage.dispose(); },
+  };
 }

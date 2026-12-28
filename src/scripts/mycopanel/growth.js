@@ -24,11 +24,13 @@ float heap(vec2 p) { // thick white growth that rises over the strands towards t
 }
 `;
 // everything that does not change with time is drawn once into two maps of the panel
-export function bakeMaps(renderer, uniforms, size) {
-  const quad = new Mesh(new PlaneGeometry(2, 2)), scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), was = renderer.getRenderTarget(); scene.add(quad); quad.frustumCulled = false;
-  const draw = (n, out) => { const t = new WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); quad.material = new ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 vQ;\n${FATE}\nvoid main() { vec2 p = vQ * ${(SPAN / 2).toFixed(1)}; gl_FragColor = ${out}; }` }); renderer.setRenderTarget(t); renderer.render(scene, camera); quad.material.dispose(); return t; };
-  const A = draw(size, 'vec4(rays(clamp(p, -INSIDE, INSIDE), 2.3), late(p), fb(p * .33), clamp(spot(p), 0., 1.))'), B = draw(size / 2, 'vec4(heap(p), fb(p * .12), fb(p * .045 + 7.), vn(p * .62 + 80.))');
-  renderer.setRenderTarget(was); quad.geometry.dispose(); uniforms.uMapA.value = A.texture; uniforms.uMapB.value = B.texture; return () => { A.dispose(); B.dispose(); };
+export async function bakeMaps({ renderer, prepare }, uniforms, size) {
+  const plane = new PlaneGeometry(2, 2), scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), dry = new WebGLRenderTarget(4, 4, { depthBuffer: false });
+  const quad = (out) => { const q = new Mesh(plane, new ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 vQ;\n${FATE}\nvoid main() { vec2 p = vQ * ${(SPAN / 2).toFixed(1)}; gl_FragColor = ${out}; }` })); q.frustumCulled = false; scene.add(q); return q; };
+  const quads = [quad('vec4(rays(clamp(p, -INSIDE, INSIDE), 2.3), late(p), fb(p * .33), clamp(spot(p), 0., 1.))'), quad('vec4(heap(p), fb(p * .12), fb(p * .045 + 7.), vn(p * .62 + 80.))')];
+  await prepare([[scene, scene, null, { eye: camera, to: dry }]]); // its programs, beside the page
+  const [A, B] = quads.map((q, i) => { const n = size / (i + 1), t = new WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); for (const o of quads) o.visible = o === q; renderer.setRenderTarget(t); renderer.render(scene, camera); q.material.dispose(); return t; });
+  renderer.setRenderTarget(null); plane.dispose(); dry.dispose(); uniforms.uMapA.value = A.texture; uniforms.uMapB.value = B.texture; return () => { A.dispose(); B.dispose(); };
 }
 const LIFE = /* glsl */ `
 ${FATE}
@@ -167,7 +169,7 @@ export function* growThreads(count, seed = 11) { // walks every thread step by s
       const t0 = t + q * 0.07; put(P, t0, t0 + L / (20 + rnd() * 16), w, 0.84 + rnd() * 0.16);
     }
   }
-  const part = (f) => Math.min(count, Math.round(count * f)); let q = 0; const rest = () => ++q % 40 === 0;
+  const part = (f) => Math.min(count, Math.round(count * f)); let q = 0; const rest = () => ++q % 8 === 0;
   while (n < part(0.34)) { const [x, y] = spotIn(), d = rail(x, y).d; if (d < E + 0.4) continue; const t = arrival(x, y) - 0.06 + rnd() * 0.32, m = 2 + ((rnd() * 3) | 0), h = heading(x, y); for (let i = 0; i < m; i++) creep(x, y, -0.35, h + gauss() * 0.8, 6 + rnd() * 11, t + rnd() * 0.1, 24 + rnd() * 14, 0.05 + rnd() * 0.05, 1, 0.55, 0.16); if (rest()) yield n; }
   while (n < part(0.375)) { const [x, y] = spotIn(), t = arrival(x, y) + 0.7 + rnd() * 0.9, d = rail(x, y).d; const m = 2 + ((rnd() * 4) | 0), v = 30 + rnd() * 14, w = 0.12 + rnd() * 0.13; let e = [x, y, d < E ? TOP + 0.5 : 0.3, heading(x, y) + gauss() * 0.7, t]; for (let i = 0; i < m; i++) e = creep(e[0], e[1], e[2], e[3], 7.5 + rnd() * 3, e[4], v, w * (1 - 0.12 * i), 1, 0.32, 0.05); if (rest()) yield n; }
   while (n < part(0.55)) { const [x, y] = spotIn(), r = rail(x, y); if (r.d > 4.6) continue; const k = E + 0.32 - r.d; creep(x + r.gx * k, y + r.gy * k, 0.2 + rnd() * 1.4, Math.atan2(-near.gy, -near.gx) + gauss() * 0.9, 10 + rnd() * 10, arrival(x, y) + 0.2 + rnd() * 0.8, 20 + rnd() * 12, 0.05 + rnd() * 0.05, 1, 0.55, 0.05); if (rest()) yield n; }

@@ -1,7 +1,7 @@
 // Two towns with the same 2,468 bars, one bar per test shape, a block per class. Left (on a phone: above) the network trained on complete shapes,
 // right the one trained with points removed. A bar is as tall and as bright as the share of answers that are correct. World: mm, z up.
 import { BoxGeometry, CircleGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Raycaster, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp } from '../printcell/pack.js';
 
 const P = 10, BAR = 8.3, TOP = 58, FOOT = 2, GAP = 16, STREET = 20, MID = 34, FOV = 19; // pitch of the bars, their side, the height of "always correct", between two blocks, between two rows
@@ -26,8 +26,8 @@ export function town(count, order, rows) {
   return { W, D, blocks };
 }
 
-export function createTowns(canvas, quality, data) {
-  const stage = createStage(canvas, quality), { scene, camera } = stage, N = data.shapes, K = data.count.length, start = []; { let a = 0; for (const n of data.count) { start.push(a); a += n; } } scene.environmentIntensity = 0.8;
+export async function createTowns(canvas, quality, data) {
+  const stage = await openStage(canvas, quality), { scene, camera } = stage, N = data.shapes, K = data.count.length, start = []; { let a = 0; for (const n of data.count) { start.push(a); a += n; } } scene.environmentIntensity = 0.8;
   const ground = new Mesh(new CircleGeometry(4200, 96), new MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.96, metalness: 0 })); ground.receiveShadow = true; scene.add(ground); const uFade = { value: new Vector2(1, 1) };
   ground.material.onBeforeCompile = (s) => { s.uniforms.uFade = uFade; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xy;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform vec2 uFade;').replace('#include <opaque_fragment>', 'outgoingLight *= smoothstep(1.02, .55, length(vG / uFade));\n#include <opaque_fragment>'); };
   const DARK = new Color(0x23272d), GOLD = new Color(0xffbe3a), box = new BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
@@ -76,7 +76,7 @@ export function createTowns(canvas, quality, data) {
     tag(k, c, below = false) { const [w, H] = stage.size, b = T.blocks[c], v = p.set(b.x + at[k][0], b.y + at[k][1] + (below ? -b.d / 2 - 12 : b.d / 2), below ? 0 : TOP + 10).project(camera); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * H]; },
     /** the class under a point of the picture (CSS pixels), or -1 */
     hit(x, y) { const [w, H] = stage.size; ray.setFromCamera(m2.set((x / w) * 2 - 1, 1 - (y / H) * 2), camera); const { origin: o, direction: q } = ray.ray, t = (TOP * 0.42 - o.z) / q.z, X = o.x + q.x * t, Y = o.y + q.y * t; for (let k = 0; k < 2; k++) for (const b of T.blocks) if (Math.abs(X - at[k][0] - b.x) < b.w / 2 + 8 && Math.abs(Y - at[k][1] - b.y) < b.d / 2 + 8) return b.c; return -1; },
-    async warm() { await stage.renderer.compileAsync(scene, camera); },
+    async warm() { await stage.prepare(); },
     dispose() { for (const m of [mat, ground.material, plates.material, rail.material]) m.dispose(); for (const m of [bars, plates, rail]) m.dispose(); stage.dispose(); },
   };
   const ray = new Raycaster(), m2 = new Vector2(); stage.leave(0.001); return S;

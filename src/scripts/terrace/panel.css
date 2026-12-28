@@ -1,0 +1,2 @@
+/* Terrace Villa: before the panel folds away its words are gone, and they come when it stands again, so that its edge never cuts a word. The words begin 12px from the edge, 4% of the width; --dock: 1 open, 0 folded (revitview/mount.js) */
+[data-files='/media/terrace-villa/model.json'] .rv-dock:not(.is-short) > * { opacity: clamp(0, (var(--dock, 1) - 0.965) * 29, 1); }

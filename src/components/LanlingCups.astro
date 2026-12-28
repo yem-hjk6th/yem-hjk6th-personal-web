@@ -76,7 +76,7 @@ const [small, large] = await Promise.all([1600, 2400].map((width) => getImage({ 
   .side { position: absolute; bottom: 1.1rem; left: 1.3rem; margin: 0; font-size: .9375rem; font-weight: 600; line-height: 1.3; color: var(--ink); pointer-events: none; transition: opacity .25s; }
   .side.r { left: auto; right: 1.3rem; }
   .is-left .l, .is-right .r { opacity: 0; }
-  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' 90; }
+  button { font: inherit; font-size: .9375rem; font-weight: 600; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font-variation-settings: 'wdth' var(--w-text); }
   /* the controls look and work like those of the Xiayan figure (SkylineStation.astro) */
   button b { font-weight: 600; color: var(--muted); margin-right: .22rem; font-variant-numeric: tabular-nums; }
   button:hover { border-color: var(--ink); }
@@ -95,6 +95,7 @@ const [small, large] = await Promise.all([1600, 2400].map((width) => getImage({ 
   .spare:not(:empty) { margin-top: 1.2rem; }
   figcaption { margin-top: .6rem; color: var(--muted); font-size: .9375rem; max-width: 66ch; }
   .is-small button { padding: 0 .8rem; font-size: .875rem; }
+  .is-small .views button { padding: 0 .55rem; }
   @media (max-width: 42.5rem) { /* the same limit as the narrow still */
     .stage { aspect-ratio: 10 / 9; order: -2; }
     .lanling { display: flex; flex-direction: column; } /* the comparison is started directly under the picture */

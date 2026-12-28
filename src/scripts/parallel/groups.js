@@ -1,7 +1,5 @@
 // The five groups of the corner, each opened up on its own.
 const LEVELS = [2, 3, 4, 5], each = (list, make) => Object.fromEntries(list.flatMap(make));
-/** What is made of what: the names that stand in the film while the finished frame is seen without walls and roof (s from, s to). */
-export const NAMED = { from: 8.9, to: 10.9, names: { front5: [[45, -6.6, 543], -1, -0.02], clt4: [[-31, 100, 420.5], -1], post: [[-8.7, 0, 330], -1, 0.02], string4: [[348.6, 24.5, 492.4], 1, -0.02], step3: [[388.8, 11.9, 394], 1, 0.02] } };
 /** Each group opened up: the view on it, how far its layers part (x, y, z), and the names that are shown: point on the part, side of the picture, shift down (share of the height).
  *  side: where the two columns of names end and begin (share of the width). */
 export const GROUPS = {

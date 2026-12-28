@@ -2,11 +2,11 @@
 // Units: the bead is 10 wide when the speeds match. Its width is the only quantity shown; the height stays the same,
 // except that a strand narrower than it is high is drawn round.
 import { BoxGeometry, BufferAttribute, BufferGeometry, DataTexture, DoubleSide, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, RedFormat, RepeatWrapping, Vector2, Vector3 } from 'three';
-import { createStage } from '../printcell/stage.js';
+import { openStage } from '../printcell/stage.js';
 import { clamp, lerp, smooth } from '../printcell/pack.js';
 
 export const WIDTH = 10, HEIGHT = 5;
-const PACE = 2; // board units per mm of robot travel
+const PACE = 1.2; // board units per mm of robot travel
 const STEP = 0.75, TRAIL = 236, NOSE = 12, ROWS = NOSE + TRAIL, SIDES = 19, GRID = 50, SKIN = 64;
 // cross-section of a bead pressed onto the board: across -1..1, height 0..1
 const PROFILE = Array.from({ length: SIDES }, (_, i) => { const a = Math.PI * (1 - i / (SIDES - 1)), c = Math.cos(a), s = Math.abs(Math.sin(a)); return [Math.sign(c) * Math.abs(c) ** 0.86, i % (SIDES - 1) ? s ** 0.9 : 0]; });
@@ -23,7 +23,7 @@ function grain() { // tileable grey noise, drawn out along the bead
 // board and bead fade into the black of the page at both ends
 const GLSL = /* glsl */`
 uniform float uB; varying vec3 vMm;
-float ends(float x) { return smoothstep(-168., -104., x) * (1. - smoothstep(30., 74., x)); }
+float ends(float x) { return smoothstep(-150., -110., x) * (1. - smoothstep(30., 74., x)); }
 `;
 const patch = (m, uniforms, decl, body) => {
   m.customProgramCacheKey = () => body;
@@ -37,8 +37,8 @@ const patch = (m, uniforms, decl, body) => {
 };
 const lathe = (pts) => { const g = new LatheGeometry(pts.map(([r, z]) => new Vector2(r, z)), 96); g.rotateX(Math.PI / 2); return g; };
 
-export function createBench(canvas, quality) {
-  const stage = createStage(canvas, quality), { scene } = stage, uB = { value: 0 }, tex = grain();
+export async function createBench(canvas, quality) {
+  const stage = await openStage(canvas, quality), { scene } = stage, uB = { value: 0 }, tex = grain();
   const board = new Mesh(new BoxGeometry(300, 96, 5), patch(new MeshStandardMaterial({ color: 0x26272b, roughness: 0.78, metalness: 0.05 }), { uB }, /* glsl */`
 float grid(vec2 p, float w) { vec2 f = abs(fract(p - .5) - .5), d = fwidth(p); vec2 g = 1. - smoothstep(vec2(0.), d * w + 1e-5, f); return max(g.x, g.y) * (1. - smoothstep(.25, .6, max(d.x, d.y))); }
 `, /* glsl */`
@@ -60,11 +60,11 @@ float grid(vec2 p, float w) { vec2 f = abs(fract(p - .5) - .5), d = fwidth(p); v
 
   const steel = new MeshStandardMaterial({ color: 0xc4c7ce, metalness: 0.55, roughness: 0.34 }), dark = new MeshStandardMaterial({ color: 0x4b4e55, metalness: 0.4, roughness: 0.46 }), h = HEIGHT;
   const parts = [
-    new Mesh(lathe([[3.8, h + 0.02], [5.25, h + 0.02], [5.6, h + 0.35], [5.65, h + 3.2], [5.8, h + 3.5], [6.35, h + 3.7], [6.6, h + 4.1], [11.6, h + 32], [11.8, h + 32.4], [11.2, h + 32.7], [11.1, h + 34.3], [11.9, h + 34.6], [12.2, h + 35.1], [12.3, h + 38]]), steel),
+    new Mesh(lathe([[3.8, h + 0.02], [5.25, h + 0.02], [5.6, h + 0.35], [5.65, h + 3.2], [5.95, h + 4.4], [6.2, h + 5.4], [11.6, h + 32], [11.8, h + 32.4], [11.2, h + 32.7], [11.1, h + 34.3], [11.9, h + 34.6], [12.2, h + 35.1], [12.3, h + 38]]), steel),
     new Mesh(lathe([[12, h + 38], [16.4, h + 38], [17, h + 38.6], [17, h + 42.4], [16.5, h + 42.8], [16.5, h + 43.6], [17, h + 44], [17, h + 52.4], [16.4, h + 53], [12, h + 53]]), steel),
     new Mesh(lathe([[14, h + 53], [20.8, h + 53], [21.6, h + 53.8], [21.6, h + 160]]), dark),
   ];
-  for (const p of parts) { p.material.side = DoubleSide; p.receiveShadow = true; p.castShadow = p === parts[0]; } // the parts above would only darken the board
+  for (const p of parts) { p.material.side = DoubleSide; p.receiveShadow = true; } // their shadow would only lie as a dark patch beside the bead
   scene.add(board, bead, neck, ...parts);
 
   // ---- the bead remembers what was laid down: one ratio per step of board travel
@@ -90,10 +90,13 @@ float grid(vec2 p, float w) { vec2 f = abs(fract(p - .5) - .5), d = fwidth(p); v
     neckGeo.attributes.position.needsUpdate = neckGeo.attributes.normal.needsUpdate = true; uB.value = B % GRID;
   }
   const tag = new Vector3();
-  const VIEW = { target: new Vector3(-24, 0, 9), az: -2.2, el: 0.64, dist: 168, fov: 27, fit: 1.4 }, C = new Vector3(-40, 0, 6);
+  // from behind, along the bead, through a very long lens: far and near parts have the same scale, so their widths can be compared
+  const VIEW = { target: new Vector3(-46, 0, 9), az: -2.6, el: 0.66, dist: 654, fov: 7, fit: 1.48 }, C = new Vector3(-40, 0, 6);
   stage.light(C, 104);
   return {
     stage,
+    /** how far the board has moved */
+    get travel() { return B; },
     /** the robot moves for dt seconds at v mm/s while the ratio goes to r */
     advance(dt, v, r) { const to = B + v * PACE * dt, from = B, r0 = now; now = r; B = to; while ((laid + 1) * STEP <= B) { laid += 1; past[laid % past.length] = lerp(r0, r, (laid * STEP - from) / (to - from || 1)); } },
     /** the whole visible bead at one ratio (still pictures) */
@@ -101,7 +104,7 @@ float grid(vec2 p, float w) { vec2 f = abs(fract(p - .5) - .5), d = fwidth(p); v
     frame(dt) { const u = stage.user; u.az = clamp(u.az, -0.9, 0.9); u.el = clamp(u.el, -0.35, 0.6); shape(); stage.look(VIEW, dt); stage.render(); },
     /** where a point of the board is in the picture (px) */
     place(x, y) { const [w, h] = stage.size; tag.set(x, y, 0).project(stage.camera); return [(tag.x * 0.5 + 0.5) * w, (0.5 - tag.y * 0.5) * h]; },
-    async warm() { shape(); stage.look(VIEW, 1); await stage.renderer.compileAsync(scene, stage.camera); stage.render(); },
+    async warm() { shape(); stage.look(VIEW, 1); await stage.prepare(); },
     VIEW,
     dispose() { for (const m of [clay, steel, dark, board.material]) m.dispose(); tex.dispose(); stage.dispose(); },
   };

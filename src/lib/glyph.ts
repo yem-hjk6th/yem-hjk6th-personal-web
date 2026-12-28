@@ -21,7 +21,6 @@ const bySlug: Record<string, Motif> = {
   'vision-guided-pellet-extrusion': 'raster',
   'rsi-proj-ros': 'graph',
   'mycelium-mineral-panels': 'hilbert',
-  'living-column': 'contour',
   'clay-paste-extruder': 'spiral',
   'wood-hygroscopic-ml': 'arcs',
   'heat-flux-test-box': 'flux',

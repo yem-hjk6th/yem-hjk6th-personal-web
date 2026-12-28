@@ -1,0 +1,20 @@
+---
+// One line above a figure that says what it shows (`kind:` in projects.yaml): the real robot (full disc), a simulation (empty disc), or an offline replay, in which
+// software runs on the recording of a real print (half a disc). The words that some figures carry in the picture for the same purpose then show in full screen only.
+import type { FigureKindData } from '../lib/media';
+interface Props { kind: FigureKindData }
+const { kind } = Astro.props;
+---
+<p class:list={['kind', { real: kind.is === 'Real robot', half: kind.is === 'Offline replay' }]}><i aria-hidden="true"></i><b>{kind.is}</b>{kind.of && <span>{kind.of}</span>}</p>
+
+<style>
+  .kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .55rem; margin: 0; font-size: .9375rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  i { flex: none; width: .7rem; height: .7rem; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 50%; }
+  .real i { background: var(--ink); }
+  .half i { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+  b { font-weight: 700; }
+  span { color: var(--muted); }
+  .kind + :global(figure:not(:fullscreen, .is-full) .sim) { display: none; }
+  :global(:is(.lead, details > div)) > .kind { margin-bottom: .8rem; }
+  :global(.story) > .kind { margin-bottom: -.45rem; } /* near its figure: the grid of a section adds 1.25rem */
+</style>

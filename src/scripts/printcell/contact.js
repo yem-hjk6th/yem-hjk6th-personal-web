@@ -17,7 +17,7 @@ export function createContact(renderer, { at = [0, 0, 0], size = [600, 600], rea
   const pass = (from, to, x, y) => { blur.uniforms.t.value = from.texture; blur.uniforms.s.value.set(x / size[0], y / size[1]); renderer.setRenderTarget(to); renderer.render(quads, flat); };
   let was = NaN; const room = new Box3();
   return {
-    film,
+    film, /** for stage.prepare(): what is drawn here besides the scene */ looks: [[parts, parts, null, { eye: below, to: A }], [quads, quads, null, { eye: flat, to: B }]],
     /** all parts of an object that throw a shadow and stand low; k: how far the object is there, 0 .. 1; all: also parts that throw none */
     add(object, k = () => 1, all = false) { object.updateMatrixWorld(true); object.traverse((o) => { if (!o.isMesh || !(o.castShadow || all) || o.isInstancedMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (room.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.z > at[2] + reach) return; const m = new Mesh(o.geometry, shade()); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; parts.add(m); list.push({ o, m, k }); }); return this; },
     /** before each picture; key: a number that changes when a part changes its form. Nothing moved: nothing is drawn */
@@ -26,7 +26,7 @@ export function createContact(renderer, { at = [0, 0, 0], size = [600, 600], rea
       for (const q of list) { let on = true; for (let p = q.o; p; p = p.parent) if (!p.visible) { on = false; break; } const k = on ? q.k() : 0, e = q.o.matrixWorld.elements; q.m.visible = k > 0.004; q.m.material.uniforms.k.value = k; q.m.matrixWorld = q.o.matrixWorld; mix(k * 100); if (q.m.visible) { mix(e[12] * 10); mix(e[13] * 10); mix(e[14] * 10); mix(e[0] * 1000); } }
       if (now === was) return false; was = now;
       const old = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(A); renderer.clear(); renderer.render(parts, below);
-      pass(A, B, soft, 0); pass(B, A, 0, soft); pass(A, B, soft * 0.4, 0); pass(B, A, 0, soft * 0.4); renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = auto; return true;
+      pass(A, B, soft, 0); pass(B, A, 0, soft); pass(A, B, soft * 0.4, 0); pass(B, A, 0, soft * 0.4); blur.uniforms.t.value = null; renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = auto; return true;
     },
     dispose() { A.dispose(); B.dispose(); blur.dispose(); film.material.dispose(); film.geometry.dispose(); quad.geometry.dispose(); list.forEach((q) => q.m.material.dispose()); },
   };
